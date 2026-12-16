@@ -1,0 +1,42 @@
+# Cover pipeline settings (README §8). Sizes and ratios per MEDIUM are in library/defaults/media.toml.
+
+[storage]
+# WebP quality of the full / tile / thumb derivatives (0-100).
+webp_quality = 85
+# Transparent pixels of an original are flattened onto this colour (RGB).
+alpha_background = [0, 0, 0]
+
+[autocrop]
+# A source within this relative difference of the target ratio is only resized.
+ratio_tolerance = 0.01
+# Saliency and face detection run on a copy scaled down to this longest side (pixels).
+analysis_max_side = 480
+# Haar cascade file from OpenCV's data folder.
+face_cascade = "haarcascade_frontalface_default.xml"
+face_scale_factor = 1.1
+face_min_neighbors = 4
+# The smallest face searched for, as a fraction of the image's shorter side.
+face_min_size = 0.1
+# How much the face boxes outweigh the saliency map (both normalised to a total of 1).
+face_weight = 3.0
+# A saliency map (scaled 0-1 by OpenCV) spanning less than this is treated as no signal.
+min_saliency_range = 0.1
+# Saliency below this confidence is too weak: the entropy window is used instead.
+min_saliency_confidence = 0.1
+# Number of window positions tried by the entropy fallback.
+entropy_steps = 24
+# COVERS TO CHECK: flag a crop below this confidence ...
+check_below_confidence = 0.25
+# ... or one that discards more than this fraction of the image area.
+check_above_ratio_change = 0.4
+
+[title_tile]
+# The background hue comes from a hash of the title; saturation and lightness are fixed (0-1).
+saturation = 0.45
+lightness = 0.32
+# A TrueType font file; empty = Pillow's built-in font.
+font_path = ""
+# Title text height as a fraction of the tile width; the year is drawn at 70 % of it.
+title_size = 0.09
+# Inner margin as a fraction of the tile width.
+margin = 0.08

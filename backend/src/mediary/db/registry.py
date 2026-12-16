@@ -6,6 +6,7 @@ from mediary.db.base import Base
 
 
 def load_metadata() -> MetaData:
+    import mediary.covers.models
     import mediary.hall_of_fame.models
     import mediary.imports.links
     import mediary.imports.review

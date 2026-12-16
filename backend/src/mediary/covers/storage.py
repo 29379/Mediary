@@ -1,0 +1,138 @@
+"""Cover files under data/covers/, named by content hash (README §8).
+
+- `orig/<sha256>.<ext>`: the downloaded or uploaded original, byte for byte (needed for re-crops).
+- `full/`, `tile/`, `thumb/` `<key>.webp`: derivatives at the MEDIUM's sizes. The key is the hash of
+  the `full` WebP's bytes, so one crop of one original always gives the same three files.
+
+Crop boxes are in the pixels of the original after its EXIF orientation is applied.
+"""
+
+import hashlib
+import io
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, Self
+
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from mediary.covers.autocrop import Box
+from mediary.covers.settings import StorageSettings, load_cover_settings
+from mediary.library.media import CoverSizes
+
+type DerivativeKind = Literal["full", "tile", "thumb"]
+
+COVERS_DIR = "covers"
+ORIGINALS_DIR = "orig"
+DERIVATIVE_KINDS: tuple[DerivativeKind, ...] = ("full", "tile", "thumb")
+# Pillow format name -> file extension of a stored original.
+_EXTENSIONS: Mapping[str, str] = {
+    "JPEG": "jpg",
+    "PNG": "png",
+    "WEBP": "webp",
+    "GIF": "gif",
+    "BMP": "bmp",
+    "TIFF": "tif",
+    "AVIF": "avif",
+}
+
+
+class CoverStoreError(Exception):
+    """The bytes are not an image Pillow can read."""
+
+
+@dataclass(frozen=True)
+class StoredOriginal:
+    hash: str
+    file_name: str
+    width: int
+    height: int
+
+
+def content_hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def decode_image(data: bytes, background: tuple[int, int, int] = (0, 0, 0)) -> Image.Image:
+    """Decode to RGB with the EXIF orientation applied and transparency flattened."""
+    try:
+        with Image.open(io.BytesIO(data)) as raw:
+            raw.load()
+            image = ImageOps.exif_transpose(raw)
+    except (UnidentifiedImageError, OSError, ValueError) as error:
+        raise CoverStoreError(f"not a readable image: {error}") from error
+    if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
+        rgba = image.convert("RGBA")
+        flat = Image.new("RGBA", rgba.size, (*background, 255))
+        flat.alpha_composite(rgba)
+        return flat.convert("RGB")
+    return image.convert("RGB")
+
+
+def render(image: Image.Image, box: Box, size: tuple[int, int]) -> Image.Image:
+    """Crop to `box`, then resize to exactly `size` (as resizer.resize_and_crop_to_target)."""
+    cropped = image.crop(box)
+    if cropped.size == size:
+        return cropped
+    return cropped.resize(size, Image.Resampling.LANCZOS)
+
+
+def encode_webp(image: Image.Image, quality: int) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, format="WEBP", quality=quality, method=6)
+    return buffer.getvalue()
+
+
+class CoverStore:
+    """Reads and writes the cover files of one data folder."""
+
+    def __init__(self, root: Path, settings: StorageSettings | None = None) -> None:
+        self.root = root
+        self.settings = settings or load_cover_settings().storage
+
+    @classmethod
+    def for_data_dir(cls, data_dir: Path) -> Self:
+        return cls(data_dir / COVERS_DIR)
+
+    def original_path(self, file_name: str) -> Path:
+        return self.root / ORIGINALS_DIR / file_name
+
+    def derivative_path(self, kind: DerivativeKind, key: str) -> Path:
+        return self.root / kind / f"{key}.webp"
+
+    def save_original(self, data: bytes) -> StoredOriginal:
+        """Store the bytes unchanged under their hash; storing the same bytes again is a no-op."""
+        image = decode_image(data, self.settings.alpha_background)
+        with Image.open(io.BytesIO(data)) as raw:
+            image_format = raw.format or ""
+        digest = content_hash(data)
+        extension = _EXTENSIONS.get(image_format, image_format.lower() or "bin")
+        file_name = f"{digest}.{extension}"
+        _write_once(self.original_path(file_name), data)
+        return StoredOriginal(digest, file_name, image.width, image.height)
+
+    def open_original(self, file_name: str) -> Image.Image:
+        return decode_image(
+            self.original_path(file_name).read_bytes(), self.settings.alpha_background
+        )
+
+    def write_derivatives(self, image: Image.Image, box: Box, sizes: CoverSizes) -> str:
+        """Write full / tile / thumb WebPs of `box` and return their shared key."""
+        encoded = {
+            kind: encode_webp(render(image, box, getattr(sizes, kind)), self.settings.webp_quality)
+            for kind in DERIVATIVE_KINDS
+        }
+        key = content_hash(encoded["full"])
+        for kind, data in encoded.items():
+            _write_once(self.derivative_path(kind, key), data)
+        return key
+
+
+def _write_once(path: Path, data: bytes) -> None:
+    """Write atomically, unless the file exists (content-hash names never change content)."""
+    if path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_bytes(data)
+    temporary.replace(path)
