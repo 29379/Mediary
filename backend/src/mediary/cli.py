@@ -1,12 +1,23 @@
 """The `mediary` console script."""
 
 import argparse
+import io
+import sys
+from pathlib import Path
 
 import uvicorn
 
 from mediary.app import create_app
 from mediary.config import load_settings
-from mediary.db import create_db_engine, database_url, session_factory
+from mediary.db import (
+    NotMigratedError,
+    create_db_engine,
+    database_url,
+    require_migrated,
+    session_factory,
+)
+from mediary.imports import spreadsheet
+from mediary.imports.report import ImportReport
 from mediary.library.seed import seed_platforms
 
 
@@ -25,6 +36,33 @@ def _seed(_: argparse.Namespace) -> None:
     print(f"Platforms added: {', '.join(added) if added else 'none (already seeded)'}")
 
 
+def _print_report(report: ImportReport) -> None:
+    # A redirected Windows console may not encode 🏆 / ❤️; never crash on output.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")
+    print(report.summary())
+    for name, count in report.counts.items():
+        print(f"  {name}: {count}")
+    for over_cap in report.over_cap:
+        print(f"  OVER CAP: {over_cap.list_name} has {over_cap.count} (cap {over_cap.cap})")
+    for warning in report.warnings:
+        print(f"  warning: {warning}")
+
+
+def _import_spreadsheet(args: argparse.Namespace) -> None:
+    engine = create_db_engine(database_url(load_settings().data_dir))
+    try:
+        require_migrated(engine)
+        report = spreadsheet.run_import(
+            session_factory(engine), Path(args.path), dry_run=args.dry_run
+        )
+    except (NotMigratedError, spreadsheet.SpreadsheetError) as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    _print_report(report)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mediary")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -32,6 +70,13 @@ def build_parser() -> argparse.ArgumentParser:
     serve.set_defaults(handler=_serve)
     seed = commands.add_parser("seed", help="add missing reference data (run after migrating)")
     seed.set_defaults(handler=_seed)
+    importers = commands.add_parser("import", help="run an importer").add_subparsers(
+        dest="importer", required=True
+    )
+    sheet = importers.add_parser("spreadsheet", help="the games spreadsheet (.xlsx)")
+    sheet.add_argument("path", help="path to the .xlsx file")
+    sheet.add_argument("--dry-run", action="store_true", help="report only, change nothing")
+    sheet.set_defaults(handler=_import_spreadsheet)
     return parser
 
 

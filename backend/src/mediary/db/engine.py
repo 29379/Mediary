@@ -4,7 +4,7 @@ from pathlib import Path
 from sqlite3 import Connection as SQLiteConnection
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
 
 DB_FILE_NAME = "mediary.db"
@@ -28,6 +28,17 @@ def create_db_engine(url: str) -> Engine:
     engine = create_engine(url)
     event.listen(engine, "connect", _enable_foreign_keys)
     return engine
+
+
+class NotMigratedError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("the database is not migrated: run `uv run alembic upgrade head`")
+
+
+def require_migrated(engine: Engine) -> None:
+    """Raise NotMigratedError unless Alembic has created the schema."""
+    if not inspect(engine).has_table("jobs"):
+        raise NotMigratedError()
 
 
 def session_factory(engine: Engine) -> sessionmaker[Session]:

@@ -7,6 +7,7 @@ from mediary.db.base import Base
 
 def load_metadata() -> MetaData:
     import mediary.hall_of_fame.models
+    import mediary.imports.links
     import mediary.imports.review
     import mediary.jobs.models
     import mediary.library.models  # noqa: F401

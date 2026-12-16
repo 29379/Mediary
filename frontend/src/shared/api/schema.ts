@@ -95,6 +95,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/imports/spreadsheet': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Spreadsheet
+     * @description Start a spreadsheet import job. Its result is the ImportReport (poll /api/jobs/{id}).
+     */
+    post: operations['import_spreadsheet_api_imports_spreadsheet_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -139,6 +159,14 @@ export interface components {
        * Format: date-time
        */
       updated_at: string;
+    };
+    /** JobStarted */
+    JobStarted: {
+      /**
+       * Job Id
+       * Format: uuid
+       */
+      job_id: string;
     };
     /**
      * JobStatus
@@ -201,6 +229,16 @@ export interface components {
      * @enum {string}
      */
     ReviewState: 'open' | 'confirmed' | 'picked' | 'unmatched';
+    /** SpreadsheetImport */
+    SpreadsheetImport: {
+      /** Path */
+      path: string;
+      /**
+       * Dry Run
+       * @default false
+       */
+      dry_run: boolean;
+    };
     /** ValidationError */
     ValidationError: {
       /** Location */
@@ -358,6 +396,39 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ReviewItemOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_spreadsheet_api_imports_spreadsheet_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SpreadsheetImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
         };
       };
       /** @description Validation Error */

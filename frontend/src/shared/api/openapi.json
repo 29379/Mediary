@@ -224,6 +224,48 @@
           }
         }
       }
+    },
+    "/api/imports/spreadsheet": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Import Spreadsheet",
+        "description": "Start a spreadsheet import job. Its result is the ImportReport (poll /api/jobs/{id}).",
+        "operationId": "import_spreadsheet_api_imports_spreadsheet_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpreadsheetImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -323,6 +365,20 @@
           "updated_at"
         ],
         "title": "JobOut"
+      },
+      "JobStarted": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "title": "JobStarted"
       },
       "JobStatus": {
         "type": "string",
@@ -467,6 +523,24 @@
           "unmatched"
         ],
         "title": "ReviewState"
+      },
+      "SpreadsheetImport": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "SpreadsheetImport"
       },
       "ValidationError": {
         "properties": {

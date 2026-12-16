@@ -1,0 +1,49 @@
+# Layout of the games spreadsheet (Google Sheets export) for the spreadsheet IMPORTER.
+
+# "Hours to finish" placeholder for unreleased games: imported as unknown LENGTH.
+placeholder_hours = 1700
+# Year cells meaning "not known yet" (case-insensitive); the WORK gets no release date.
+unknown_years = ["n/a", "tba", "tbd", "?"]
+# The sheet's Rating column: 0 = not rated, 1-5 = an IMPORTED SCORE on this scale.
+rating_scale = [1, 5]
+
+# Favourite column symbols. Any other non-empty value is reported as a warning.
+[favourites]
+all_time = "🏆" # ALL-TIME LIST
+period = "❤️" # PERIOD FAVOURITES of the sheet's PERIOD
+none = ["♡"] # the spreadsheet's default; imported as nothing
+
+# Header text(s) of each column in row 1. Columns are found by header, not by letter.
+[headers]
+title = ["Title"]
+year = ["Year"]
+platform = ["Platform"]
+hours = ["Hours to finish"]
+priority = ["Priority"]
+started = ["Started"]
+finished = ["Finished"]
+dropped = ["Dropped"]
+rating = ["Rating"]
+favourite = ["Favourite", "Favourites"]
+notes = ["Notes"]
+
+# Period sheets, OLDEST FIRST: a title on several sheets becomes one ENTRY whose SESSIONS
+# follow this order. `year` = the yearly PERIOD; otherwise `period` names a custom PERIOD
+# with optional `start` / `end` dates.
+[[sheets]]
+name = "Ancient_history"
+period = "Childhood"
+
+[[sheets]]
+name = "2022-2024"
+period = "2022-2024"
+start = 2022-01-01
+end = 2024-12-31
+
+[[sheets]]
+name = "2025"
+year = 2025
+
+[[sheets]]
+name = "2026"
+year = 2026

@@ -118,9 +118,14 @@ class EntrySession(Record):
     progress: Mapped[float | None]
     # THOUGHTS NOTE (Private by default).
     note: Mapped[str | None] = mapped_column(Text)
+    # The PLATFORM played / watched / read on. Says nothing about ownership (that is COPY).
+    platform_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("platforms.id", ondelete="SET NULL"), index=True
+    )
 
     entry: Mapped[Entry] = relationship(back_populates="sessions")
     period: Mapped[Period | None] = relationship()
+    platform: Mapped[Platform | None] = relationship()
     imported_scores: Mapped[list[ImportedScore]] = relationship(
         back_populates="session", cascade="all, delete-orphan"
     )

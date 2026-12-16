@@ -33,9 +33,14 @@ class ImportReport(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     over_cap: list[OverCapList] = Field(default_factory=list)
     unmatched: list[UnmatchedRow] = Field(default_factory=list)
+    # Importer-specific tallies (e.g. rows per sheet, merged works).
+    counts: dict[str, int] = Field(default_factory=dict)
 
     def warn(self, message: str) -> None:
         self.warnings.append(message)
+
+    def count(self, name: str, amount: int = 1) -> None:
+        self.counts[name] = self.counts.get(name, 0) + amount
 
     def add_over_cap(self, list_name: str, count: int, cap: int) -> None:
         self.over_cap.append(OverCapList(list_name=list_name, count=count, cap=cap))
