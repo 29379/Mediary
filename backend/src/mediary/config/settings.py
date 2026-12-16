@@ -1,0 +1,72 @@
+"""Settings: built-in defaults overlaid with the untracked data/config.local.toml."""
+
+import os
+import tomllib
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+DATA_DIR_ENV = "MEDIARY_DATA_DIR"
+LOCAL_CONFIG_NAME = "config.local.toml"
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ServerSettings(_Frozen):
+    host: str
+    port: int
+
+
+class ApiKeys(_Frozen):
+    rawg: str
+    tmdb: str
+    steam: str
+    discogs: str
+
+
+class Settings(_Frozen):
+    server: ServerSettings
+    keys: ApiKeys
+    data_dir: Path
+    frontend_dist: Path
+
+
+def default_data_dir() -> Path:
+    override = os.environ.get(DATA_DIR_ENV)
+    return Path(override) if override else REPO_ROOT / "data"
+
+
+def merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Recursively overlay `override` on `base` without mutating either."""
+    result = dict(base)
+    for key, value in override.items():
+        current = result.get(key)
+        if isinstance(current, dict) and isinstance(value, dict):
+            result[key] = merge(current, value)
+        else:
+            result[key] = value
+    return result
+
+
+def _read_defaults() -> dict[str, Any]:
+    text = resources.files("mediary.config").joinpath("defaults.toml").read_text("utf-8")
+    return tomllib.loads(text)
+
+
+def load_settings(data_dir: Path | None = None) -> Settings:
+    data_dir = data_dir or default_data_dir()
+    values = _read_defaults()
+    local_file = data_dir / LOCAL_CONFIG_NAME
+    if local_file.is_file():
+        with local_file.open("rb") as handle:
+            values = merge(values, tomllib.load(handle))
+    return Settings(
+        **values,
+        data_dir=data_dir,
+        frontend_dist=REPO_ROOT / "frontend" / "dist",
+    )

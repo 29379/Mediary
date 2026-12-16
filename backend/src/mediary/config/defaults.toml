@@ -1,0 +1,12 @@
+# Built-in defaults. data/config.local.toml overrides any of these values.
+
+[server]
+host = "127.0.0.1"
+port = 8765
+
+# API keys stay empty here; put real ones in data/config.local.toml (git-ignored).
+[keys]
+rawg = ""
+tmdb = ""
+steam = ""
+discogs = ""

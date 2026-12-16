@@ -1,0 +1,12 @@
+# Copy this file to data/config.local.toml (at the repository root) and fill in what you need.
+# data/ is git-ignored, so keys never reach the repository. Every value is optional.
+
+[server]
+host = "127.0.0.1"
+port = 8765
+
+[keys]
+rawg = ""
+tmdb = ""
+steam = ""
+discogs = ""
