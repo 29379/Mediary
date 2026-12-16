@@ -1,0 +1,62 @@
+# Outgoing HTTP: identification, retries and per-host rate limits (README §1.5, §7).
+# rate = requests per second (token refill), burst = bucket size.
+# cache_days = how long a cached JSON response stays fresh; 0 = until refreshed by hand.
+
+[client]
+contact_url = "https://github.com/29379/Mediary"
+timeout_seconds = 30.0
+max_retries = 3
+backoff_seconds = 2.0          # doubles on every retry without a Retry-After header
+max_retry_after_seconds = 300.0
+# Query parameters that hold API keys: left out of cache keys and never written to disk.
+secret_params = ["key", "api_key", "token"]
+
+[default]
+rate = 1.0
+burst = 1
+cache_days = 0
+
+[hosts."store.steampowered.com"]   # ~200 requests / 5 min (unofficial)
+rate = 0.66
+burst = 5
+
+[hosts."api.steampowered.com"]
+rate = 1.0
+burst = 5
+
+[hosts."api.rawg.io"]
+rate = 2.0
+burst = 5
+
+[hosts."www.wikidata.org"]
+rate = 2.0
+burst = 5
+
+[hosts."query.wikidata.org"]
+rate = 1.0
+burst = 2
+
+[hosts."api.themoviedb.org"]       # TMDB terms: cache at most 6 months
+rate = 10.0
+burst = 20
+cache_days = 180
+
+[hosts."api.tvmaze.com"]           # 20 calls / 10 s
+rate = 2.0
+burst = 10
+
+[hosts."openlibrary.org"]          # 3 req/s with an identified User-Agent
+rate = 3.0
+burst = 3
+
+[hosts."musicbrainz.org"]          # 1 req/s
+rate = 1.0
+burst = 1
+
+[hosts."coverartarchive.org"]
+rate = 1.0
+burst = 2
+
+[hosts."api.discogs.com"]          # 60 / min with a token
+rate = 1.0
+burst = 5
