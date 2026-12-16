@@ -13,10 +13,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
+from mediary.covers.storage import CoverStore
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.hall_of_fame.rules import add_period_favourite, add_to_all_time, is_over_cap
 from mediary.imports.links import ImportLink, load_links
 from mediary.imports.report import ImportReport
+from mediary.imports.spreadsheet.covers import import_covers
 from mediary.imports.spreadsheet.mapper import (
     Favourite,
     GameGroup,
@@ -263,9 +265,15 @@ class _Import:
 
 
 def import_spreadsheet(
-    db: Session, path: Path, *, dry_run: bool = False, spec: SpreadsheetSpec | None = None
+    db: Session,
+    path: Path,
+    *,
+    dry_run: bool = False,
+    spec: SpreadsheetSpec | None = None,
+    covers: CoverStore | None = None,
 ) -> ImportReport:
-    """Import the period sheets into `db` (flushed, not committed: the caller decides)."""
+    """Import the period sheets into `db` (flushed, not committed: the caller decides).
+    With `covers`, each row's picture is imported too (only counted in a dry run)."""
     spec = spec or load_spec()
     report = ImportReport(importer=IMPORTER, dry_run=dry_run)
     rows = list(read_rows(path, spec, report))
@@ -278,13 +286,23 @@ def import_spreadsheet(
         run.group(group, sheets)
     db.flush()
     run.report_over_cap()
+    if covers is not None:
+        store = None if dry_run else covers
+        import_covers(db, path, spec, rows, run.links, report, store)
+        db.flush()
     return report
 
 
-def run_import(sessions: sessionmaker[Session], path: Path, *, dry_run: bool) -> ImportReport:
+def run_import(
+    sessions: sessionmaker[Session],
+    path: Path,
+    *,
+    dry_run: bool,
+    covers: CoverStore | None = None,
+) -> ImportReport:
     """Run the import in one transaction: committed, or rolled back for a dry run."""
     with sessions() as db:
-        report = import_spreadsheet(db, path, dry_run=dry_run)
+        report = import_spreadsheet(db, path, dry_run=dry_run, covers=covers)
         if dry_run:
             db.rollback()
         else:

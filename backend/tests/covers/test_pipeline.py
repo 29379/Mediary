@@ -1,0 +1,288 @@
+"""The cover pipeline with fake SOURCES and mocked HTTP (no network)."""
+
+import io
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+
+import httpx
+import pytest
+from PIL import Image
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from mediary.covers import service
+from mediary.covers.models import Cover
+from mediary.covers.pipeline import CoverPipeline, FetchStatus
+from mediary.covers.storage import CoverStore, content_hash
+from mediary.library.enums import Medium
+from mediary.library.models import Work, WorkExternalId
+from mediary.library.rules import new_entry
+from mediary.metadata.http import HttpClient, load_sources_settings
+from mediary.metadata.types import CoverCandidate, SourceError, WorkCandidate
+
+CDN = "https://img.example.test"
+
+
+def png(colour: str, size: tuple[int, int] = (800, 600)) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", size, colour).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+class FakeSource:
+    """`details` returns a candidate with the given cover URLs; records lookups."""
+
+    def __init__(self, name: str, urls: list[str], *, error: str = "") -> None:
+        self.name = name
+        self.urls = urls
+        self.error = error
+        self.lookups: list[str] = []
+
+    @property
+    def disabled_reason(self) -> str | None:
+        return None
+
+    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+        raise AssertionError("the pipeline never searches")
+
+    def details(self, source_id: str) -> WorkCandidate | None:
+        self.lookups.append(source_id)
+        if self.error:
+            raise SourceError(self.name, self.error)
+        covers = tuple(CoverCandidate(f"{CDN}/{url}", self.name, "header") for url in self.urls)
+        return WorkCandidate(self.name, source_id, "Outer Wilds", covers=covers)
+
+
+class FakeCdn:
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+        self.requests: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request.url.path.lstrip("/"))
+        data = self.files.get(request.url.path.lstrip("/"))
+        return httpx.Response(200, content=data) if data else httpx.Response(404)
+
+
+@pytest.fixture
+def cdn() -> FakeCdn:
+    return FakeCdn()
+
+
+@pytest.fixture
+def http(tmp_path: Path, cdn: FakeCdn) -> Iterator[HttpClient]:
+    with HttpClient(
+        load_sources_settings(),
+        tmp_path / "cache",
+        transport=httpx.MockTransport(cdn),
+        clock=lambda: 0.0,
+        sleep=lambda _: None,
+    ) as client:
+        yield client
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> CoverStore:
+    return CoverStore.for_data_dir(tmp_path / "data")
+
+
+@pytest.fixture
+def entry_id(sessions: sessionmaker[Session]) -> uuid.UUID:
+    with sessions.begin() as db:
+        work = Work(medium=Medium.GAME, original_title="Outer Wilds")
+        work.external_ids.append(WorkExternalId(source="steam", value="753640"))
+        work.external_ids.append(WorkExternalId(source="wikidata", value="Q55346576"))
+        entry = new_entry(work)
+        db.add(entry)
+        db.flush()
+        return entry.id
+
+
+def make_pipeline(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, *sources: FakeSource
+) -> CoverPipeline:
+    return CoverPipeline(sessions, store, http, {Medium.GAME: list(sources)})
+
+
+def covers_of(sessions: sessionmaker[Session], entry_id: uuid.UUID) -> list[Cover]:
+    with sessions() as db:
+        return service.entry_covers(db, entry_id)
+
+
+def test_fetch_takes_the_first_candidate_and_makes_it_current(
+    sessions: sessionmaker[Session],
+    store: CoverStore,
+    http: HttpClient,
+    cdn: FakeCdn,
+    entry_id: uuid.UUID,
+) -> None:
+    cdn.files = {"a.png": png("red"), "b.png": png("blue")}
+    steam = FakeSource("steam", ["a.png", "b.png"])
+    rawg = FakeSource("rawg", ["c.png"])  # the WORK has no RAWG id: never asked
+
+    result = make_pipeline(sessions, store, http, steam, rawg).fetch(entry_id)
+
+    assert result.status is FetchStatus.FETCHED
+    assert result.message == "new cover from steam (header)"
+    assert (steam.lookups, rawg.lookups, cdn.requests) == (["753640"], [], ["a.png"])
+    (cover,) = covers_of(sessions, entry_id)
+    assert cover.id == result.cover_id
+    assert (cover.source, cover.url, cover.current) == ("steam", f"{CDN}/a.png", True)
+    assert cover.original_hash == content_hash(cdn.files["a.png"])
+    assert cover.derivative_key is not None
+    for kind in ("full", "tile", "thumb"):
+        assert store.derivative_path(kind, cover.derivative_key).is_file()
+
+
+def test_refetch_never_returns_a_tried_hash_and_then_reports_exhaustion(
+    sessions: sessionmaker[Session],
+    store: CoverStore,
+    http: HttpClient,
+    cdn: FakeCdn,
+    entry_id: uuid.UUID,
+) -> None:
+    # b.png is the same image as a.png under another URL.
+    cdn.files = {"a.png": png("red"), "b.png": png("red"), "c.png": png("green")}
+    pipeline = make_pipeline(
+        sessions,
+        store,
+        http,
+        FakeSource("steam", ["a.png"]),
+        FakeSource("wikidata", ["b.png", "c.png"]),
+    )
+
+    first = pipeline.fetch(entry_id)
+    second = pipeline.fetch(entry_id)
+    third = pipeline.fetch(entry_id)
+
+    assert first.status is second.status is FetchStatus.FETCHED
+    assert third.status is FetchStatus.EXHAUSTED
+    assert third.message == "no new cover candidate for Outer Wilds; the cover is unchanged"
+    covers = covers_of(sessions, entry_id)
+    assert [c.url for c in covers] == [f"{CDN}/a.png", f"{CDN}/c.png"]
+    assert [c.current for c in covers] == [False, True]
+    # Tried URLs are not downloaded again.
+    assert cdn.requests == ["a.png", "b.png", "c.png", "b.png"]
+
+
+def test_rejected_cover_is_skipped_next_time(
+    sessions: sessionmaker[Session],
+    store: CoverStore,
+    http: HttpClient,
+    cdn: FakeCdn,
+    entry_id: uuid.UUID,
+) -> None:
+    cdn.files = {"a.png": png("red"), "b.png": png("blue")}
+    pipeline = make_pipeline(sessions, store, http, FakeSource("steam", ["a.png", "b.png"]))
+    pipeline.fetch(entry_id)
+    with sessions.begin() as db:
+        covers = service.entry_covers(db, entry_id)
+        assert service.reject(covers, covers[0]) is None  # nothing left to fall back to
+
+    views, _ = pipeline.candidates(entry_id)
+    result = pipeline.fetch(entry_id)
+
+    assert [(v.candidate.url[-5:], v.tried, v.rejected) for v in views] == [
+        ("a.png", True, True),
+        ("b.png", False, False),
+    ]
+    assert result.status is FetchStatus.FETCHED
+    covers = covers_of(sessions, entry_id)
+    assert [(c.url, c.rejected, c.current) for c in covers] == [
+        (f"{CDN}/a.png", True, False),
+        (f"{CDN}/b.png", False, True),
+    ]
+    assert cdn.requests == ["a.png", "b.png"]
+
+
+def test_exhausted_without_ids_says_to_enrich(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient
+) -> None:
+    with sessions.begin() as db:
+        entry = new_entry(Work(medium=Medium.GAME, original_title="Bokura"))
+        db.add(entry)
+        db.flush()
+        entry_id = entry.id
+
+    result = make_pipeline(sessions, store, http, FakeSource("steam", ["a.png"])).fetch(entry_id)
+
+    assert result.status is FetchStatus.EXHAUSTED
+    assert result.message.endswith("(the work has no source IDs yet: run enrichment first)")
+
+
+def test_source_errors_and_failed_downloads_fall_through(
+    sessions: sessionmaker[Session],
+    store: CoverStore,
+    http: HttpClient,
+    cdn: FakeCdn,
+    entry_id: uuid.UUID,
+) -> None:
+    cdn.files = {"good.png": png("red"), "junk.png": b"not an image"}
+    pipeline = make_pipeline(
+        sessions,
+        store,
+        http,
+        FakeSource("steam", [], error="HTTP 500"),
+        FakeSource("wikidata", ["gone.png", "junk.png", "good.png"]),
+    )
+
+    result = pipeline.fetch(entry_id)
+
+    assert result.status is FetchStatus.FETCHED
+    assert result.message == "new cover from wikidata (header)"
+    assert result.warnings[0] == "steam: HTTP 500"
+    assert result.warnings[1] == f"download failed: HTTP 404 ({CDN}/gone.png)"
+    assert result.warnings[2].startswith("unusable image: not a readable image")
+
+
+def test_choose_a_candidate_or_an_earlier_cover(
+    sessions: sessionmaker[Session],
+    store: CoverStore,
+    http: HttpClient,
+    cdn: FakeCdn,
+    entry_id: uuid.UUID,
+) -> None:
+    cdn.files = {"a.png": png("red"), "b.png": png("blue"), "c.png": png("green")}
+    pipeline = make_pipeline(
+        sessions, store, http, FakeSource("steam", ["a.png", "b.png", "c.png"])
+    )
+    pipeline.fetch(entry_id)
+
+    chosen = pipeline.fetch(entry_id, f"{CDN}/c.png")
+    back = pipeline.fetch(entry_id, f"{CDN}/a.png")
+    stranger = pipeline.fetch(entry_id, "https://elsewhere.test/x.png")
+
+    assert chosen.status is FetchStatus.FETCHED
+    assert back.message == "earlier cover chosen"
+    assert stranger.status is FetchStatus.FAILED
+    covers = covers_of(sessions, entry_id)
+    assert [(c.url[-5:], c.current) for c in covers] == [("a.png", True), ("c.png", False)]
+    assert cdn.requests == ["a.png", "c.png"]
+
+
+def test_bulk_refetch_reports_each_entry(
+    sessions: sessionmaker[Session],
+    store: CoverStore,
+    http: HttpClient,
+    cdn: FakeCdn,
+    entry_id: uuid.UUID,
+) -> None:
+    cdn.files = {"a.png": png("red")}
+    pipeline = make_pipeline(sessions, store, http, FakeSource("steam", ["a.png"]))
+    progress: list[float] = []
+    missing = uuid.uuid4()
+
+    results = pipeline.bulk_refetch(
+        [entry_id, entry_id, missing], lambda share, _: progress.append(share)
+    )
+
+    assert [r.status for r in results] == [
+        FetchStatus.FETCHED,
+        FetchStatus.EXHAUSTED,
+        FetchStatus.FAILED,
+    ]
+    assert results[2].as_dict()["message"] == "entry not found"
+    assert progress == [pytest.approx(1 / 3), pytest.approx(2 / 3), 1.0]
+    with sessions() as db:
+        assert len(db.scalars(select(Cover)).all()) == 1

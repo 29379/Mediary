@@ -1,7 +1,8 @@
 """A minimal streaming .xlsx reader: zipfile + ElementTree, standard library only.
 
-Sheets are found by name through the workbook relationships. Shared strings are read once,
-sheet rows are streamed with iterparse, and nothing under xl/media is ever opened.
+Sheets are found by name through the workbook relationships. Shared strings are read once and
+sheet rows are streamed with iterparse. Pictures are found through the sheet → drawing → image
+relationships; an image file under xl/media is read only when `read_part` asks for it.
 """
 
 import posixpath
@@ -18,6 +19,10 @@ MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
 SHARED_STRINGS_TYPE = REL_NS + "/sharedStrings"
+DRAWING_TYPE = REL_NS + "/drawing"
+IMAGE_TYPE = REL_NS + "/image"
+DRAWING_NS = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+DRAWINGML_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 
 _ROW = f"{{{MAIN_NS}}}row"
 _CELL = f"{{{MAIN_NS}}}c"
@@ -27,6 +32,11 @@ _RUN = f"{{{MAIN_NS}}}r"
 _INLINE = f"{{{MAIN_NS}}}is"
 _SHARED_ITEM = f"{{{MAIN_NS}}}si"
 _COLUMN = re.compile(r"[A-Z]+")
+# Anchors with a top-left cell; an absoluteAnchor has none and is not tied to a row.
+_CELL_ANCHORS = (f"{{{DRAWING_NS}}}oneCellAnchor", f"{{{DRAWING_NS}}}twoCellAnchor")
+_FROM_ROW = f"{{{DRAWING_NS}}}from/{{{DRAWING_NS}}}row"
+_BLIP = f".//{{{DRAWING_NS}}}pic//{{{DRAWINGML_NS}}}blip"
+_EMBED = f"{{{REL_NS}}}embed"
 
 # A cell as read: text, number, checkbox (bool) or empty / error (None).
 type CellValue = str | float | bool | None
@@ -40,6 +50,14 @@ class SpreadsheetError(ValueError):
 class SheetRow:
     number: int  # 1-based, as shown in the spreadsheet
     cells: Mapping[str, CellValue]  # by column letter; empty cells are left out
+
+
+@dataclass(frozen=True)
+class AnchoredImage:
+    """A picture placed on a sheet: the row of its top-left cell and its image part."""
+
+    row: int  # 1-based, as shown in the spreadsheet
+    part: str  # e.g. xl/media/image12.png
 
 
 def column_letters(index: int) -> str:
@@ -102,6 +120,40 @@ class Workbook:
                 element.clear()
                 if cells:
                     yield SheetRow(number=number, cells=cells)
+
+    def images(self, sheet_name: str) -> list[AnchoredImage]:
+        """The pictures anchored to cells of a sheet, in drawing order."""
+        part = self._sheets.get(sheet_name)
+        if part is None:
+            raise SpreadsheetError(f"the workbook has no sheet named {sheet_name!r}")
+        found: list[AnchoredImage] = []
+        for drawing in self._related(part, DRAWING_TYPE).values():
+            images = self._related(drawing, IMAGE_TYPE)
+            for anchor in self._parse(drawing):
+                if anchor.tag not in _CELL_ANCHORS:
+                    continue
+                row = anchor.findtext(_FROM_ROW)
+                blip = anchor.find(_BLIP)
+                target = images.get(blip.get(_EMBED, "")) if blip is not None else None
+                if row is not None and target is not None:
+                    # Drawing rows are 0-based.
+                    found.append(AnchoredImage(row=int(row) + 1, part=target))
+        return found
+
+    def read_part(self, part: str) -> bytes:
+        with self._open(part) as stream:
+            return stream.read()
+
+    def _related(self, part: str, kind: str) -> dict[str, str]:
+        """Relationship id → resolved target part, for the relationships of one type."""
+        rels = _rels_path(part)
+        if rels not in self._archive.namelist():
+            return {}
+        return {
+            rel.get("Id", ""): _resolve(part, rel.get("Target", ""))
+            for rel in self._parse(rels)
+            if rel.get("Type") == kind and rel.get("TargetMode") != "External"
+        }
 
     def _open(self, part: str) -> IO[bytes]:
         try:

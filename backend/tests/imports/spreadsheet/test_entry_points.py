@@ -1,10 +1,12 @@
 """The CLI command and the job API around the spreadsheet importer."""
 
+import io
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
 from mediary.cli import main
@@ -63,3 +65,18 @@ def test_cli_refuses_an_unmigrated_database(
     monkeypatch.setenv("MEDIARY_DATA_DIR", str(tmp_path / "empty"))
     with pytest.raises(SystemExit, match="not migrated"):
         main(["import", "spreadsheet", str(make_xlsx({"2026": [row("Celeste")]}))])
+
+
+def test_api_imports_covers_when_asked(
+    app_client: TestClient, make_xlsx: Any, row: Any, settings: Settings
+) -> None:
+    buffer = io.BytesIO()
+    Image.new("RGB", (960, 720), "red").save(buffer, format="PNG")
+    path = make_xlsx({"2026": [row("Celeste")]}, images={"2026": [(2, buffer.getvalue())]})
+
+    response = app_client.post("/api/imports/spreadsheet", json={"path": str(path), "covers": True})
+    app_client.app.state.jobs.wait_idle()
+
+    job = app_client.get(f"/api/jobs/{response.json()['job_id']}").json()
+    assert job["result"]["counts"]["covers added"] == 1
+    assert len(list((settings.data_dir / "covers" / "thumb").iterdir())) == 1

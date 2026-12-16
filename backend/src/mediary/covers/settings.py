@@ -6,6 +6,8 @@ from importlib import resources
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt
 
+from mediary.library.enums import Medium
+
 type Rgb = tuple[int, int, int]
 
 
@@ -41,10 +43,17 @@ class TitleTileSettings(_Frozen):
     margin: float = Field(ge=0, lt=0.5)
 
 
+class PipelineSettings(_Frozen):
+    sources: dict[Medium, tuple[str, ...]]
+    max_image_bytes: PositiveInt
+    manual_ratio_tolerance: float = Field(ge=0, lt=1)
+
+
 class CoverSettings(_Frozen):
     storage: StorageSettings
     autocrop: AutocropSettings
     title_tile: TitleTileSettings
+    pipeline: PipelineSettings
 
 
 @cache

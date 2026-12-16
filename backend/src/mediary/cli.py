@@ -9,6 +9,7 @@ import uvicorn
 
 from mediary.app import create_app
 from mediary.config import load_settings
+from mediary.covers.storage import CoverStore
 from mediary.db import (
     NotMigratedError,
     create_db_engine,
@@ -22,6 +23,7 @@ from mediary.library.seed import seed_platforms
 from mediary.metadata.games import game_sources
 from mediary.metadata.http import create_http_client
 from mediary.metadata.types import SourceError, WorkCandidate
+from mediary.views.service import seed_policies
 
 
 def _serve(_: argparse.Namespace) -> None:
@@ -34,9 +36,11 @@ def _seed(_: argparse.Namespace) -> None:
     try:
         with session_factory(engine).begin() as db:
             added = seed_platforms(db)
+            policies = seed_policies(db)
     finally:
         engine.dispose()
     print(f"Platforms added: {', '.join(added) if added else 'none (already seeded)'}")
+    print(f"Sort policies added: {', '.join(policies) if policies else 'none (already seeded)'}")
 
 
 def _print_report(report: ImportReport) -> None:
@@ -53,11 +57,13 @@ def _print_report(report: ImportReport) -> None:
 
 
 def _import_spreadsheet(args: argparse.Namespace) -> None:
-    engine = create_db_engine(database_url(load_settings().data_dir))
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+    covers = CoverStore.for_data_dir(settings.data_dir) if args.covers else None
     try:
         require_migrated(engine)
         report = spreadsheet.run_import(
-            session_factory(engine), Path(args.path), dry_run=args.dry_run
+            session_factory(engine), Path(args.path), dry_run=args.dry_run, covers=covers
         )
     except (NotMigratedError, spreadsheet.SpreadsheetError) as error:
         sys.exit(f"error: {error}")
@@ -136,6 +142,9 @@ def build_parser() -> argparse.ArgumentParser:
     sheet = importers.add_parser("spreadsheet", help="the games spreadsheet (.xlsx)")
     sheet.add_argument("path", help="path to the .xlsx file")
     sheet.add_argument("--dry-run", action="store_true", help="report only, change nothing")
+    sheet.add_argument(
+        "--covers", action="store_true", help="also import each row's picture as its cover"
+    )
     sheet.set_defaults(handler=_import_spreadsheet)
     enrich = commands.add_parser(
         "enrich", help="match unmatched games to metadata sources (unsure ones → import review)"

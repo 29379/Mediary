@@ -40,3 +40,12 @@ font_path = ""
 title_size = 0.09
 # Inner margin as a fraction of the tile width.
 margin = 0.08
+
+[pipeline]
+# COVER CANDIDATES per MEDIUM: SOURCE names in order. Only sources the WORK has an ID for are asked
+# (IDs come from enrichment); each source lists its own images in its own order.
+sources = { game = ["steam", "rawg", "wikidata"] }
+# A downloaded or uploaded image larger than this is refused (bytes).
+max_image_bytes = 25_000_000
+# A manual crop box may differ from the MEDIUM's ratio by this fraction (pixel rounding).
+manual_ratio_tolerance = 0.02

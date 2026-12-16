@@ -1,0 +1,253 @@
+"""The cover pipeline: COVER CANDIDATES → download → auto-crop → derivatives → current (README §8).
+
+Candidates come from the MEDIUM's SOURCES in the order set in covers.toml, looked up by the
+external IDs the WORK already has (enrichment stores them). A fetch skips every URL and every
+original hash the entry has had, rejected or not, so a re-fetch never returns an image it already
+tried; when nothing new is left the result is `exhausted` and the current cover is unchanged.
+
+Network work happens outside any database transaction; each stored cover is one short one.
+"""
+
+import enum
+import uuid
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+from sqlalchemy.orm import Session, sessionmaker
+
+from mediary.config import ApiKeys, Settings
+from mediary.covers import service
+from mediary.covers.models import Cover, set_current
+from mediary.covers.settings import CoverSettings, load_cover_settings
+from mediary.covers.storage import CoverStore, CoverStoreError, content_hash
+from mediary.library.enums import Medium
+from mediary.metadata.games import game_match_sources
+from mediary.metadata.http import HttpClient, create_http_client
+from mediary.metadata.types import CoverCandidate, MetadataSource, SourceError
+
+type Progress = Callable[[float, str], None]
+
+
+class FetchStatus(enum.StrEnum):
+    FETCHED = "fetched"  # a new (or chosen) cover is now current
+    EXHAUSTED = "exhausted"  # no candidate left that was not tried; nothing changed
+    FAILED = "failed"  # the entry is gone or the chosen candidate could not be used
+
+
+@dataclass(frozen=True)
+class FetchResult:
+    entry_id: uuid.UUID
+    status: FetchStatus
+    message: str
+    cover_id: uuid.UUID | None = None
+    warnings: tuple[str, ...] = ()
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "entry_id": str(self.entry_id),
+            "status": self.status.value,
+            "message": self.message,
+            "cover_id": str(self.cover_id) if self.cover_id else None,
+            "warnings": list(self.warnings),
+        }
+
+
+@dataclass(frozen=True)
+class EntrySnapshot:
+    """What a fetch needs to know about an entry, read before any network call."""
+
+    entry_id: uuid.UUID
+    title: str
+    medium: Medium
+    external_ids: Mapping[str, str]
+    tried_urls: frozenset[str]
+    tried_hashes: frozenset[str]
+    rejected_urls: frozenset[str] = field(default_factory=frozenset)
+
+
+@dataclass(frozen=True)
+class CandidateView:
+    candidate: CoverCandidate
+    tried: bool  # the entry already has (or had) a cover from this URL
+    rejected: bool  # ... and the user rejected it
+
+
+def snapshot(db: Session, entry_id: uuid.UUID) -> EntrySnapshot:
+    entry = service.load_entry(db, entry_id)
+    covers = service.entry_covers(db, entry_id)
+    return EntrySnapshot(
+        entry_id=entry.id,
+        title=entry.work.original_title,
+        medium=entry.work.medium,
+        external_ids={ext.source: ext.value for ext in entry.work.external_ids},
+        tried_urls=frozenset(c.url for c in covers if c.url),
+        tried_hashes=frozenset(c.original_hash for c in covers),
+        rejected_urls=frozenset(c.url for c in covers if c.url and c.rejected),
+    )
+
+
+def gather_candidates(
+    entry: EntrySnapshot, sources: Sequence[MetadataSource]
+) -> tuple[list[CoverCandidate], list[str]]:
+    """Every source's images for the WORK, in source order, without repeated URLs."""
+    found: list[CoverCandidate] = []
+    warnings: list[str] = []
+    seen: set[str] = set()
+    for source in sources:
+        source_id = entry.external_ids.get(source.name)
+        if source_id is None or source.disabled_reason:
+            continue
+        try:
+            candidate = source.details(source_id)
+        except SourceError as error:
+            warnings.append(str(error))
+            continue
+        for cover in candidate.covers if candidate else ():
+            if cover.url not in seen:
+                seen.add(cover.url)
+                found.append(cover)
+    return found, warnings
+
+
+class CoverPipeline:
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        store: CoverStore,
+        http: HttpClient,
+        sources: Mapping[Medium, Sequence[MetadataSource]],
+        settings: CoverSettings | None = None,
+    ) -> None:
+        self.sessions = sessions
+        self.store = store
+        self.http = http
+        self.sources = sources
+        self.settings = settings or load_cover_settings()
+
+    def candidates(self, entry_id: uuid.UUID) -> tuple[list[CandidateView], list[str]]:
+        """Every candidate ("choose another"), marked when already tried or rejected."""
+        with self.sessions() as db:
+            entry = snapshot(db, entry_id)
+        found, warnings = gather_candidates(entry, self.sources.get(entry.medium, ()))
+        views = [
+            CandidateView(c, c.url in entry.tried_urls, c.url in entry.rejected_urls) for c in found
+        ]
+        return views, warnings
+
+    def fetch(self, entry_id: uuid.UUID, url: str | None = None) -> FetchResult:
+        """Fetch a new cover (the first untried candidate), or the candidate with `url`."""
+        try:
+            with self.sessions() as db:
+                entry = snapshot(db, entry_id)
+        except service.NotFoundError as error:
+            return FetchResult(entry_id, FetchStatus.FAILED, str(error))
+        if url is not None and url in entry.tried_urls:
+            return self._make_current(entry_id, url)
+        found, warnings = gather_candidates(entry, self.sources.get(entry.medium, ()))
+        if url is not None:
+            found = [c for c in found if c.url == url]
+            if not found:
+                message = "that image is not one of this entry's cover candidates"
+                return FetchResult(entry_id, FetchStatus.FAILED, message, warnings=tuple(warnings))
+        for candidate in found:
+            if candidate.url in entry.tried_urls:
+                continue
+            data = self._download(candidate.url, warnings)
+            if data is None:
+                continue
+            if url is None and content_hash(data) in entry.tried_hashes:
+                continue  # the same image under another URL
+            cover = self._store(entry_id, candidate, data, warnings)
+            if cover is not None:
+                message = f"new cover from {candidate.source} ({candidate.kind})"
+                return FetchResult(entry_id, FetchStatus.FETCHED, message, cover, tuple(warnings))
+        if url is not None:
+            return FetchResult(
+                entry_id, FetchStatus.FAILED, "the image could not be used", None, tuple(warnings)
+            )
+        message = f"no new cover candidate for {entry.title}; the cover is unchanged"
+        if not any(source in entry.external_ids for source in self._source_names(entry.medium)):
+            message += " (the work has no source IDs yet: run enrichment first)"
+        return FetchResult(entry_id, FetchStatus.EXHAUSTED, message, None, tuple(warnings))
+
+    def bulk_refetch(
+        self, entry_ids: Sequence[uuid.UUID], progress: Progress | None = None
+    ) -> list[FetchResult]:
+        results: list[FetchResult] = []
+        for done, entry_id in enumerate(entry_ids):
+            results.append(self.fetch(entry_id))
+            if progress is not None:
+                progress((done + 1) / len(entry_ids), results[-1].message)
+        return results
+
+    def _source_names(self, medium: Medium) -> list[str]:
+        return [source.name for source in self.sources.get(medium, ())]
+
+    def _download(self, url: str, warnings: list[str]) -> bytes | None:
+        try:
+            response = self.http.get(url)
+        except httpx.HTTPStatusError as error:
+            warnings.append(f"download failed: HTTP {error.response.status_code} ({url})")
+            return None
+        except httpx.HTTPError as error:
+            warnings.append(f"download failed: {type(error).__name__} ({url})")
+            return None
+        return response.content
+
+    def _store(
+        self, entry_id: uuid.UUID, candidate: CoverCandidate, data: bytes, warnings: list[str]
+    ) -> uuid.UUID | None:
+        with self.sessions.begin() as db:
+            entry = service.load_entry(db, entry_id)
+            covers = service.entry_covers(db, entry_id)
+            try:
+                cover = service.add_image(
+                    db,
+                    self.store,
+                    entry,
+                    covers,
+                    data,
+                    source=candidate.source,
+                    url=candidate.url,
+                    settings=self.settings,
+                )
+            except CoverStoreError as error:
+                warnings.append(f"unusable image: {error} ({candidate.url})")
+                return None
+            db.flush()
+            return cover.id
+
+    def _make_current(self, entry_id: uuid.UUID, url: str) -> FetchResult:
+        with self.sessions.begin() as db:
+            covers = service.entry_covers(db, entry_id)
+            chosen: Cover = next(c for c in covers if c.url == url)
+            set_current(covers, chosen)
+            return FetchResult(entry_id, FetchStatus.FETCHED, "earlier cover chosen", chosen.id)
+
+
+def cover_sources(http: HttpClient, keys: ApiKeys) -> dict[Medium, list[MetadataSource]]:
+    """The SOURCE clients per MEDIUM, in the order covers.toml gives."""
+    available: dict[Medium, list[MetadataSource]] = {
+        Medium.GAME: game_match_sources(http, keys),
+    }
+    order = load_cover_settings().pipeline.sources
+    picked: dict[Medium, list[MetadataSource]] = {}
+    for medium, names in order.items():
+        by_name = {source.name: source for source in available.get(medium, [])}
+        picked[medium] = [by_name[name] for name in names if name in by_name]
+    return picked
+
+
+@contextmanager
+def open_pipeline(sessions: sessionmaker[Session], settings: Settings) -> Iterator[CoverPipeline]:
+    """A pipeline with the real SOURCE clients and an HTTP client that is closed afterwards."""
+    with create_http_client(settings.data_dir) as http:
+        yield CoverPipeline(
+            sessions,
+            CoverStore.for_data_dir(settings.data_dir),
+            http,
+            cover_sources(http, settings.keys),
+        )

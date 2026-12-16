@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, PositiveInt
 
 from mediary.api.deps import Jobs
+from mediary.covers.storage import CoverStore
 from mediary.imports import enrichment, spreadsheet
 from mediary.jobs import JobContext
 
@@ -15,6 +16,7 @@ router = APIRouter(prefix="/api/imports", tags=["imports"])
 class SpreadsheetImport(BaseModel):
     path: str  # the .xlsx file on the PC running the server
     dry_run: bool = False
+    covers: bool = False  # also import each row's picture as its COVER
 
 
 class JobStarted(BaseModel):
@@ -28,9 +30,12 @@ def import_spreadsheet(body: SpreadsheetImport, request: Request, jobs: Jobs) ->
     if not path.is_file():
         raise HTTPException(422, f"no file at {body.path}")
     sessions = request.app.state.sessions
+    store = CoverStore.for_data_dir(request.app.state.settings.data_dir) if body.covers else None
 
     def run(_: JobContext) -> dict[str, Any]:
-        return spreadsheet.run_import(sessions, path, dry_run=body.dry_run).as_result()
+        return spreadsheet.run_import(
+            sessions, path, dry_run=body.dry_run, covers=store
+        ).as_result()
 
     return JobStarted(job_id=jobs.submit("import:spreadsheet", run))
 

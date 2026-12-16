@@ -1,0 +1,33 @@
+# Default SORT POLICIES, seeded by `uv run mediary seed` (added by name when missing).
+# default_for: the scopes this policy becomes the default of, when the scope has none yet:
+# "all" (the mixed view) or a MEDIUM.
+#
+# groups: an ordered list of group rules. An item goes to the FIRST rule it matches, and groups
+# are shown in this order. A rule matches when every condition it sets holds:
+#   hof_tier   = "all_time" (on the ALL-TIME LIST) | "period" (any PERIOD FAVOURITE)
+#   status     = list of STATUS values (the ENTRY's latest session)
+#   unreleased = true | false (future or unknown release date)
+#   pinned     = true | false
+# Items that match no rule go to a trailing "Other" group.
+# sort: keys applied in order (score, quality, enjoyment, title, release_year, finish_date,
+# added_date); ties always break by title, then release year. Missing values sort last.
+
+[score]
+# The PRIORITY assumed for an entry without one (1 = most wanted), flagged in the breakdown.
+unknown_priority = 10
+
+[[policy]]
+name = "Spreadsheet order"
+default_for = ["all", "game", "book", "film", "tv", "album"]
+weights = { length = 0.05, priority = 1.5, owned = 0.0 }
+sort = [{ key = "score" }]
+groups = [
+    { key = "all_time", label = "🏆 All-time", hof_tier = "all_time" },
+    { key = "period_favourites", label = "❤️ Period favourites", hof_tier = "period" },
+    { key = "finished", label = "Finished", status = ["finished"] },
+    { key = "dropped", label = "Dropped", status = ["dropped"] },
+    { key = "in_progress", label = "In progress", status = ["in_progress"] },
+    { key = "paused", label = "Paused", status = ["paused"] },
+    { key = "backlog", label = "Backlog", status = ["backlog"], unreleased = false },
+    { key = "unreleased", label = "Unreleased", status = ["backlog"], unreleased = true },
+]

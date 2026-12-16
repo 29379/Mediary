@@ -7,7 +7,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import Engine, inspect
 
-from mediary.db import create_db_engine, database_url
+from mediary.db import NotMigratedError, create_db_engine, database_url, require_migrated
 from mediary.db.registry import load_metadata
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -56,4 +56,19 @@ def test_downgrade_round_trip(alembic_config: Config, engine: Engine) -> None:
 
     command.upgrade(alembic_config, "head")
     assert "entries" in inspect(engine).get_table_names()
+    engine.dispose()
+
+
+def test_require_migrated_refuses_a_database_behind_head(
+    alembic_config: Config, engine: Engine
+) -> None:
+    with pytest.raises(NotMigratedError, match="not migrated"):
+        require_migrated(engine)  # empty database
+
+    command.upgrade(alembic_config, "head")
+    require_migrated(engine)
+
+    command.downgrade(alembic_config, "-1")
+    with pytest.raises(NotMigratedError, match=r"\(at \d{4}, latest \d{4}\)"):
+        require_migrated(engine)
     engine.dispose()

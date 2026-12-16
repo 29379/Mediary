@@ -4,10 +4,15 @@ from pathlib import Path
 from sqlite3 import Connection as SQLiteConnection
 from typing import Any
 
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
 
+from mediary.config.settings import REPO_ROOT
+
 DB_FILE_NAME = "mediary.db"
+MIGRATIONS_DIR = REPO_ROOT / "backend" / "alembic"
 
 
 def database_url(data_dir: Path) -> str:
@@ -31,14 +36,31 @@ def create_db_engine(url: str) -> Engine:
 
 
 class NotMigratedError(RuntimeError):
-    def __init__(self) -> None:
-        super().__init__("the database is not migrated: run `uv run alembic upgrade head`")
+    def __init__(self, detail: str = "") -> None:
+        super().__init__(
+            f"the database is not migrated{detail}: run `uv run alembic upgrade head` in backend/"
+        )
+
+
+def migration_heads() -> set[str]:
+    return set(ScriptDirectory(str(MIGRATIONS_DIR)).get_heads())
 
 
 def require_migrated(engine: Engine) -> None:
-    """Raise NotMigratedError unless Alembic has created the schema."""
-    if not inspect(engine).has_table("jobs"):
-        raise NotMigratedError()
+    """Raise NotMigratedError unless the database is at the latest Alembic revision.
+
+    A database without an `alembic_version` table (only test databases built with
+    `create_all`) passes when the schema exists."""
+    if not inspect(engine).has_table("alembic_version"):
+        if not inspect(engine).has_table("jobs"):
+            raise NotMigratedError()
+        return
+    with engine.connect() as connection:
+        current = set(MigrationContext.configure(connection).get_current_heads())
+    heads = migration_heads()
+    if current != heads:
+        at = ", ".join(sorted(current)) or "none"
+        raise NotMigratedError(f" (at {at}, latest {', '.join(sorted(heads))})")
 
 
 def session_factory(engine: Engine) -> sessionmaker[Session]:
