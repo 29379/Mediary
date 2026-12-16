@@ -1,0 +1,47 @@
+"""Per-MEDIUM settings loaded from defaults/media.toml."""
+
+import tomllib
+from collections.abc import Mapping
+from functools import cache
+from importlib import resources
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, PositiveFloat, PositiveInt
+
+from mediary.library.enums import Medium
+
+type Size = tuple[PositiveInt, PositiveInt]
+
+
+class CoverSizes(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    full: Size
+    tile: Size
+    thumb: Size
+
+
+class MediumSettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    length_unit: Literal["hours", "pages", "minutes"]
+    cover_ratio: Size
+    cover_sizes: CoverSizes
+    hof_all_time_cap: PositiveInt
+    hof_period_cap: PositiveInt
+    # Reading speed, for converting pages to estimated hours (books only).
+    pages_per_hour: PositiveFloat | None = None
+
+
+def parse_media_settings(values: dict[str, object]) -> dict[Medium, MediumSettings]:
+    unknown = set(values) - set(Medium)
+    missing = set(Medium) - set(values)
+    if unknown or missing:
+        raise ValueError(f"media settings: unknown {sorted(unknown)}, missing {sorted(missing)}")
+    return {medium: MediumSettings.model_validate(values[medium]) for medium in Medium}
+
+
+@cache
+def load_media_settings() -> Mapping[Medium, MediumSettings]:
+    text = resources.files("mediary.library").joinpath("defaults/media.toml").read_text("utf-8")
+    return parse_media_settings(tomllib.loads(text))

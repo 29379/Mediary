@@ -1,0 +1,1 @@
+"""HALL OF FAME: the ALL-TIME LIST and PERIOD FAVOURITES, set by hand (README §5)."""

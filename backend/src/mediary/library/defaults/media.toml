@@ -1,0 +1,39 @@
+# Per-MEDIUM settings. Cover sizes are [width, height] in pixels.
+# length_unit is the unit of Work.length and EntrySession.progress.
+
+[game]
+length_unit = "hours"
+cover_ratio = [4, 3]
+cover_sizes = { full = [960, 720], tile = [240, 180], thumb = [120, 90] }
+hof_all_time_cap = 10
+hof_period_cap = 10
+
+[book]
+length_unit = "pages"
+pages_per_hour = 40
+cover_ratio = [2, 3]
+cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
+hof_all_time_cap = 10
+hof_period_cap = 10
+
+[film]
+length_unit = "minutes"
+cover_ratio = [2, 3]
+cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
+hof_all_time_cap = 10
+hof_period_cap = 10
+
+# Length = episodes x episode runtime.
+[tv]
+length_unit = "minutes"
+cover_ratio = [2, 3]
+cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
+hof_all_time_cap = 10
+hof_period_cap = 10
+
+[album]
+length_unit = "minutes"
+cover_ratio = [1, 1]
+cover_sizes = { full = [1000, 1000], tile = [240, 240], thumb = [120, 120] }
+hof_all_time_cap = 10
+hof_period_cap = 10

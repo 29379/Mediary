@@ -1,0 +1,12 @@
+"""Imports every model module so Base.metadata knows all tables (Alembic, tests)."""
+
+from sqlalchemy import MetaData
+
+from mediary.db.base import Base
+
+
+def load_metadata() -> MetaData:
+    import mediary.hall_of_fame.models
+    import mediary.library.models  # noqa: F401
+
+    return Base.metadata

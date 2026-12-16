@@ -1,0 +1,156 @@
+from datetime import date
+
+import pytest
+from sqlalchemy.orm import Session
+
+from mediary.library.enums import DatePrecision, Medium, PeriodKind, Status
+from mediary.library.models import Entry, EntrySession, Period, Work
+from mediary.library.rules import (
+    assign_period,
+    ensure_yearly_period,
+    entry_status,
+    latest_session,
+    new_entry,
+    period_for_date,
+    queue_replay,
+    rating_to_stars,
+    representative_ratings,
+    stars_to_rating,
+)
+
+
+def make_entry() -> Entry:
+    return new_entry(Work(medium=Medium.GAME, original_title="Outer Wilds"))
+
+
+def test_new_entry_gets_one_backlog_session() -> None:
+    entry = new_entry(Work(medium=Medium.GAME, original_title="Skyrim"), priority=3)
+
+    assert [(s.sequence, s.status) for s in entry.sessions] == [(1, Status.BACKLOG)]
+    assert entry.priority == 3
+
+
+def test_queue_replay_adds_a_backlog_session_after_the_latest() -> None:
+    entry = make_entry()
+    entry.sessions[0].status = Status.FINISHED
+
+    replay = queue_replay(entry)
+
+    assert replay.sequence == 2
+    assert replay.status == Status.BACKLOG
+    assert entry.sessions[-1] is replay
+
+
+def test_entry_status_is_the_latest_sessions() -> None:
+    entry = make_entry()
+    entry.sessions[0].status = Status.FINISHED
+    assert entry_status(entry) == Status.FINISHED
+
+    queue_replay(entry)
+    assert entry_status(entry) == Status.BACKLOG
+
+
+def test_latest_session_uses_sequence_not_list_order() -> None:
+    sessions = [EntrySession(sequence=3), EntrySession(sequence=1), EntrySession(sequence=2)]
+
+    assert latest_session(sessions).sequence == 3
+    with pytest.raises(ValueError, match="at least one session"):
+        latest_session([])
+
+
+def test_entry_ratings_come_from_the_latest_rated_session() -> None:
+    entry = make_entry()
+    assert representative_ratings(entry) is None
+
+    first = entry.sessions[0]
+    first.quality, first.enjoyment = 8, 6
+    queue_replay(entry)  # unrated replay does not hide the earlier ratings
+
+    ratings = representative_ratings(entry)
+    assert ratings is not None
+    assert (ratings.session, ratings.quality, ratings.enjoyment) == (first, 8, 6)
+
+    replay = entry.sessions[-1]
+    replay.enjoyment = 10
+    ratings = representative_ratings(entry)
+    assert ratings is not None
+    assert (ratings.session, ratings.quality, ratings.enjoyment) == (replay, None, 10)
+
+
+def test_star_conversion() -> None:
+    assert stars_to_rating(0.5) == 1
+    assert stars_to_rating(3.5) == 7
+    assert rating_to_stars(10) == 5.0
+    for bad in (0, 0.25, 5.5):
+        with pytest.raises(ValueError, match="half steps"):
+            stars_to_rating(bad)
+    with pytest.raises(ValueError, match="1-10"):
+        rating_to_stars(11)
+
+
+def test_yearly_period_is_created_once() -> None:
+    created = ensure_yearly_period(2025, [])
+
+    assert (created.name, created.kind) == ("2025", PeriodKind.YEARLY)
+    assert (created.start_date, created.end_date) == (date(2025, 1, 1), date(2025, 12, 31))
+    assert ensure_yearly_period(2025, [created]) is created
+
+
+def test_dated_session_goes_to_the_narrowest_containing_period() -> None:
+    childhood = Period(name="Childhood", kind=PeriodKind.CUSTOM)
+    range_2022_2024 = Period(
+        name="2022-2024", start_date=date(2022, 1, 1), end_date=date(2024, 12, 31)
+    )
+    year_2023 = ensure_yearly_period(2023, [])
+    periods = [childhood, range_2022_2024, year_2023]
+
+    assert period_for_date(date(2023, 6, 1), periods) is year_2023
+    assert period_for_date(date(2022, 6, 1), periods) is range_2022_2024
+
+
+def test_dated_session_without_a_period_creates_a_yearly_one() -> None:
+    session = EntrySession(
+        sequence=1, finish_date=date(2026, 3, 1), finish_precision=DatePrecision.MONTH
+    )
+
+    period = assign_period(session, [Period(name="Childhood")])
+
+    assert period is not None
+    assert period.name == "2026"
+    assert session.period is period
+
+
+def test_finish_date_wins_over_start_date_and_unknown_dates_are_ignored() -> None:
+    session = EntrySession(
+        sequence=1,
+        start_date=date(2024, 12, 20),
+        start_precision=DatePrecision.DAY,
+        finish_date=date(2025, 1, 3),
+        finish_precision=DatePrecision.DAY,
+    )
+    assert assign_period(session, []).name == "2025"  # type: ignore[union-attr]
+
+    session.finish_precision = DatePrecision.UNKNOWN
+    assert assign_period(session, []).name == "2024"  # type: ignore[union-attr]
+
+
+def test_undated_session_keeps_its_hand_set_period() -> None:
+    childhood = Period(name="Childhood")
+    session = EntrySession(sequence=1, period=childhood)
+
+    assert assign_period(session, [childhood]) is childhood
+
+
+def test_new_yearly_period_is_saved_with_the_session(db: Session) -> None:
+    entry = make_entry()
+    session = entry.sessions[0]
+    session.status = Status.FINISHED
+    session.finish_date, session.finish_precision = date(2026, 5, 4), DatePrecision.DAY
+    assign_period(session, [])
+    db.add(entry)
+    db.commit()
+
+    stored = db.query(Period).one()
+    assert stored.name == "2026"
+    assert db.get(EntrySession, session.id) is not None
+    assert session.period_id == stored.id

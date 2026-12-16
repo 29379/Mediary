@@ -35,6 +35,10 @@ target-version = "py313"
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "N", "C4", "PTH"]
 
+[tool.ruff.lint.isort]
+# backend/alembic/ (migrations) would otherwise make ruff treat the package as first-party.
+known-third-party = ["alembic"]
+
 [tool.mypy]
 python_version = "3.13"
 strict = true
