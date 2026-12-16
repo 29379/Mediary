@@ -19,6 +19,9 @@ from mediary.db import (
 from mediary.imports import spreadsheet
 from mediary.imports.report import ImportReport
 from mediary.library.seed import seed_platforms
+from mediary.metadata.games import game_sources
+from mediary.metadata.http import create_http_client
+from mediary.metadata.types import SourceError, WorkCandidate
 
 
 def _serve(_: argparse.Namespace) -> None:
@@ -63,6 +66,39 @@ def _import_spreadsheet(args: argparse.Namespace) -> None:
     _print_report(report)
 
 
+def _describe(candidate: WorkCandidate) -> str:
+    year = candidate.year or "?"
+    ids = ", ".join(f"{name}={value}" for name, value in candidate.external_ids.items())
+    parts = [f"{candidate.title} ({year})", ids]
+    if candidate.polish_title:
+        parts.append(f"pl: {candidate.polish_title}")
+    if candidate.length_hours is not None:
+        parts.append(f"{candidate.length_hours:g} h")
+    parts.append(f"{len(candidate.covers)} cover candidates")
+    return " | ".join(parts)
+
+
+def _meta_search(args: argparse.Namespace) -> None:
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")
+    settings = load_settings()
+    with create_http_client(settings.data_dir) as http:
+        for source in game_sources(http, settings.keys):
+            print(f"== {source.name}")
+            if source.disabled_reason:
+                print(f"  disabled: {source.disabled_reason}")
+                continue
+            try:
+                found = source.search(args.query, limit=args.limit)
+            except SourceError as error:
+                print(f"  error: {error}")
+                continue
+            for candidate in found or []:
+                print(f"  {_describe(candidate)}")
+            if not found:
+                print("  no candidates")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mediary")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -77,6 +113,14 @@ def build_parser() -> argparse.ArgumentParser:
     sheet.add_argument("path", help="path to the .xlsx file")
     sheet.add_argument("--dry-run", action="store_true", help="report only, change nothing")
     sheet.set_defaults(handler=_import_spreadsheet)
+    meta = commands.add_parser("meta", help="query metadata sources").add_subparsers(
+        dest="action", required=True
+    )
+    search = meta.add_parser("search", help="print candidates from every source")
+    search.add_argument("medium", choices=["game"], help="only games so far")
+    search.add_argument("query", help="title to search for")
+    search.add_argument("--limit", type=int, default=5, help="candidates per source")
+    search.set_defaults(handler=_meta_search)
     return parser
 
 

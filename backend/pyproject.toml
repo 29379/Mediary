@@ -12,6 +12,7 @@ dependencies = [
     "httpx>=0.28",
     "pillow>=11.0",
     "opencv-contrib-python>=4.10",
+    "howlongtobeatpy>=1.0.25",
 ]
 
 [project.scripts]
@@ -43,6 +44,11 @@ known-third-party = ["alembic"]
 python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# howlongtobeatpy ships no type hints; mediary.metadata.hltb types the part it uses.
+module = ["howlongtobeatpy", "howlongtobeatpy.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

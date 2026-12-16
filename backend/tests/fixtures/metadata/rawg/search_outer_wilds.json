@@ -1,0 +1,40 @@
+{
+ "count": 2,
+ "next": null,
+ "previous": null,
+ "results": [
+  {
+   "id": 113,
+   "slug": "outer-wilds",
+   "name": "Outer Wilds",
+   "released": "2019-05-28",
+   "tba": false,
+   "background_image": "https://media.rawg.io/media/games/example/outer-wilds-bg.jpg",
+   "rating": 4.4,
+   "playtime": 12,
+   "platforms": [
+    {"platform": {"id": 4, "name": "PC", "slug": "pc"}},
+    {"platform": {"id": 7, "name": "Nintendo Switch", "slug": "nintendo-switch"}}
+   ],
+   "genres": [{"id": 3, "name": "Adventure", "slug": "adventure"}],
+   "short_screenshots": [
+    {"id": -1, "image": "https://media.rawg.io/media/games/example/outer-wilds-bg.jpg"},
+    {"id": 1, "image": "https://media.rawg.io/media/screenshots/example/ow-1.jpg"},
+    {"id": 2, "image": "https://media.rawg.io/media/screenshots/example/ow-2.jpg"},
+    {"id": 3, "image": "https://media.rawg.io/media/screenshots/example/ow-3.jpg"},
+    {"id": 4, "image": "https://media.rawg.io/media/screenshots/example/ow-4.jpg"}
+   ]
+  },
+  {
+   "id": 999001,
+   "slug": "outer-wilds-2",
+   "name": "Outer Wilds 2",
+   "released": null,
+   "tba": true,
+   "background_image": null,
+   "platforms": null,
+   "genres": [],
+   "short_screenshots": []
+  }
+ ]
+}

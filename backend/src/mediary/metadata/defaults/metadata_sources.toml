@@ -1,0 +1,63 @@
+# SOURCE client settings: endpoints, image candidates and Wikidata mappings (README §7).
+# Rate limits and cache lifetimes per host live in sources.toml.
+
+[steam]
+search_url = "https://store.steampowered.com/api/storesearch/"
+details_url = "https://store.steampowered.com/api/appdetails"
+language = "english"
+country = "US"
+# Only these appdetails types become candidates (no soundtracks, demos, videos).
+types = ["game", "dlc"]
+max_screenshots = 3
+
+# Extra images built from the app id (the store payload only links the header).
+# {appid} is replaced; width/height are the published sizes.
+[[steam.images]]
+kind = "capsule"
+url = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/capsule_616x353.jpg"
+width = 616
+height = 353
+
+[[steam.images]]
+kind = "hero"
+url = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/library_hero.jpg"
+width = 3840
+height = 1240
+
+[rawg]
+base_url = "https://api.rawg.io/api"
+max_screenshots = 3
+
+[wikidata]
+api_url = "https://www.wikidata.org/w/api.php"
+sparql_url = "https://query.wikidata.org/sparql"
+search_languages = ["en", "pl"]
+image_width = 1200   # Commons thumbnails are requested at this width
+
+# Wikidata property → Mediary external-id source name.
+[wikidata.properties]
+steam = "P1733"
+igdb = "P5794"
+rawg = "P9968"       # RAWG slug
+hltb = "P2816"
+tmdb_movie = "P4947"
+tmdb_tv = "P4983"
+musicbrainz_release_group = "P436"
+openlibrary = "P648"
+filmweb = "P5032"
+imdb = "P345"
+
+# A search hit counts for a MEDIUM only if it is an instance of one of these classes.
+[wikidata.classes]
+game = [
+  "Q7889",       # video game
+  "Q209163",     # expansion add-on
+  "Q1066707",    # downloadable content
+  "Q21125433",   # free and open-source video game
+  "Q111223304",  # video game reboot
+  "Q60997816",   # video game edition
+]
+
+[hltb]
+minimum_similarity = 0.4
+host = "howlongtobeat.com"   # for the rate limit and the cache folder

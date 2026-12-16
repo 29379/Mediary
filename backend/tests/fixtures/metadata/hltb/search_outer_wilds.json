@@ -1,0 +1,26 @@
+[
+ {
+  "game_id": 57527,
+  "game_name": "Outer Wilds",
+  "game_alias": "",
+  "game_type": "game",
+  "release_world": 2019,
+  "main_story": 17.1
+ },
+ {
+  "game_id": 96280,
+  "game_name": "Outer Wilds: Echoes of the Eye",
+  "game_alias": "",
+  "game_type": "dlc",
+  "release_world": 2021,
+  "main_story": 10.58
+ },
+ {
+  "game_id": 151694,
+  "game_name": "​Outer Wilds Text Adventure",
+  "game_alias": "",
+  "game_type": "game",
+  "release_world": 2024,
+  "main_story": 0.57
+ }
+]

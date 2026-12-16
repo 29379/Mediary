@@ -1,0 +1,62 @@
+"""The common shape every SOURCE client returns (README §7)."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Protocol
+
+from mediary.library.enums import DatePrecision
+
+
+class SourceError(Exception):
+    """A SOURCE could not be reached or answered with something unusable."""
+
+    def __init__(self, source: str, message: str) -> None:
+        super().__init__(f"{source}: {message}")
+        self.source = source
+
+
+@dataclass(frozen=True)
+class CoverCandidate:
+    url: str
+    source: str
+    kind: str  # header, capsule, hero, background, screenshot, image, ...
+    width: int | None = None
+    height: int | None = None
+
+
+@dataclass(frozen=True)
+class WorkCandidate:
+    """One WORK as one SOURCE describes it. `external_ids` maps a source name to its ID."""
+
+    source: str
+    source_id: str
+    title: str
+    polish_title: str | None = None
+    aliases: tuple[str, ...] = ()
+    release_date: date | None = None
+    release_precision: DatePrecision = DatePrecision.UNKNOWN
+    external_ids: Mapping[str, str] = field(default_factory=dict)
+    length_hours: float | None = None
+    covers: tuple[CoverCandidate, ...] = ()
+    # Medium-specific metadata (developers, publishers, genres, platforms, kind, ...).
+    details: Mapping[str, Any] = field(default_factory=dict)
+
+    @property
+    def year(self) -> int | None:
+        if self.release_date is None or self.release_precision is DatePrecision.UNKNOWN:
+            return None
+        return self.release_date.year
+
+
+class MetadataSource(Protocol):
+    """A SOURCE client. `disabled_reason` is None when the source can be used."""
+
+    name: str
+
+    @property
+    def disabled_reason(self) -> str | None: ...
+
+    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]: ...
+
+    def details(self, source_id: str) -> WorkCandidate | None: ...

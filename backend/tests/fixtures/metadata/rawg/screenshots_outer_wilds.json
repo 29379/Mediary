@@ -1,0 +1,7 @@
+{
+ "count": 2,
+ "results": [
+  {"id": 1, "image": "https://media.rawg.io/media/screenshots/example/ow-1.jpg", "width": 1920, "height": 1080},
+  {"id": 2, "image": "https://media.rawg.io/media/screenshots/example/ow-2.jpg", "width": 1920, "height": 1080}
+ ]
+}

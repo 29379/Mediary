@@ -30,6 +30,7 @@ from pydantic import (
 
 from mediary import __version__
 from mediary.db import utcnow
+from mediary.metadata.types import SourceError
 
 RETRY_STATUSES = frozenset({429, 503})
 CACHE_DIR_NAME = "cache"
@@ -207,12 +208,29 @@ class HttpClient:
     ) -> CachedJson:
         """A GET whose JSON body is cached on disk; fresh cache hits make no request."""
         request_url = httpx.URL(url, params=params)
-        cache_key = self._redacted(request_url)
+        return self._cached(
+            self._redacted(request_url), lambda: self.get(url, params).json(), refresh=refresh
+        )
+
+    def cached_json(
+        self, cache_url: str, produce: Callable[[], Any], *, refresh: bool = False
+    ) -> CachedJson:
+        """Caches what `produce` returns (JSON-serialisable) under `cache_url`, for SOURCES
+        reached through a third-party library instead of `get`. Call `throttle` inside it."""
+        return self._cached(self._redacted(httpx.URL(cache_url)), produce, refresh=refresh)
+
+    def throttle(self, host: str) -> None:
+        """Waits for the host's rate limit, for requests that don't go through `get`."""
+        self._bucket(host).acquire()
+
+    def _cached(
+        self, cache_key: httpx.URL, produce: Callable[[], Any], *, refresh: bool
+    ) -> CachedJson:
         if not refresh:
             cached = self._cache.read(cache_key)
-            if cached is not None and self._is_fresh(request_url.host, cached.fetched_at):
+            if cached is not None and self._is_fresh(cache_key.host, cached.fetched_at):
                 return cached
-        data = self.get(url, params).json()
+        data = produce()
         fetched_at = utcnow()
         self._cache.write(cache_key, data, fetched_at)
         return CachedJson(data, fetched_at, False)
@@ -234,6 +252,28 @@ class HttpClient:
                     limits.rate, limits.burst, self._clock, self._sleep
                 )
             return self._buckets[host]
+
+
+def fetch_json(
+    http: HttpClient,
+    source: str,
+    url: str,
+    params: Params | None = None,
+    *,
+    missing_ok: bool = False,
+) -> Any:
+    """`get_json` for SOURCE clients: failures become `SourceError` (a 404 becomes None when
+    `missing_ok`). Messages never contain the URL, which may carry an API key."""
+    try:
+        return http.get_json(url, params).data
+    except httpx.HTTPStatusError as error:
+        if missing_ok and error.response.status_code == 404:
+            return None
+        raise SourceError(source, f"HTTP {error.response.status_code}") from error
+    except httpx.HTTPError as error:
+        raise SourceError(source, type(error).__name__) from error
+    except ValueError as error:
+        raise SourceError(source, "response is not JSON") from error
 
 
 def create_http_client(

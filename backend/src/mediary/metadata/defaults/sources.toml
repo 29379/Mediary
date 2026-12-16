@@ -16,9 +16,9 @@ rate = 1.0
 burst = 1
 cache_days = 0
 
-[hosts."store.steampowered.com"]   # ~200 requests / 5 min (unofficial)
+[hosts."store.steampowered.com"]   # ~200 requests / 5 min (unofficial): ~1 per 1.5 s
 rate = 0.66
-burst = 5
+burst = 1
 
 [hosts."api.steampowered.com"]
 rate = 1.0
@@ -35,6 +35,10 @@ burst = 5
 [hosts."query.wikidata.org"]
 rate = 1.0
 burst = 2
+
+[hosts."howlongtobeat.com"]        # scraped via howlongtobeatpy; one search = 2-3 requests
+rate = 0.5
+burst = 1
 
 [hosts."api.themoviedb.org"]       # TMDB terms: cache at most 6 months
 rate = 10.0

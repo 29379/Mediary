@@ -1,0 +1,405 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "key",
+   "value",
+   "precision"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "value": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q7889"
+    },
+    "key": {
+     "type": "literal",
+     "value": "instance_of"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q108827615"
+    },
+    "value": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q209163"
+    },
+    "key": {
+     "type": "literal",
+     "value": "instance_of"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q110853997"
+    },
+    "value": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q60997816"
+    },
+    "key": {
+     "type": "literal",
+     "value": "instance_of"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q125279578"
+    },
+    "value": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q17424312"
+    },
+    "key": {
+     "type": "literal",
+     "value": "instance_of"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "key": {
+     "type": "literal",
+     "value": "imdb"
+    },
+    "value": {
+     "type": "literal",
+     "value": "tt10949454"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "key": {
+     "type": "literal",
+     "value": "steam"
+    },
+    "value": {
+     "type": "literal",
+     "value": "753640"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "key": {
+     "type": "literal",
+     "value": "hltb"
+    },
+    "value": {
+     "type": "literal",
+     "value": "57527"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "key": {
+     "type": "literal",
+     "value": "igdb"
+    },
+    "value": {
+     "type": "literal",
+     "value": "outer-wilds"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "key": {
+     "type": "literal",
+     "value": "rawg"
+    },
+    "value": {
+     "type": "literal",
+     "value": "outer-wilds"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q108827615"
+    },
+    "key": {
+     "type": "literal",
+     "value": "steam"
+    },
+    "value": {
+     "type": "literal",
+     "value": "1622100"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q108827615"
+    },
+    "key": {
+     "type": "literal",
+     "value": "hltb"
+    },
+    "value": {
+     "type": "literal",
+     "value": "96280"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q108827615"
+    },
+    "key": {
+     "type": "literal",
+     "value": "igdb"
+    },
+    "value": {
+     "type": "literal",
+     "value": "outer-wilds-echoes-of-the-eye"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q108827615"
+    },
+    "key": {
+     "type": "literal",
+     "value": "rawg"
+    },
+    "value": {
+     "type": "literal",
+     "value": "outer-wilds-echoes-of-the-eye"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q110853997"
+    },
+    "key": {
+     "type": "literal",
+     "value": "igdb"
+    },
+    "value": {
+     "type": "literal",
+     "value": "outer-wilds-archaeologist-edition"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "value": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2019-05-28T00:00:00Z"
+    },
+    "precision": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "key": {
+     "type": "literal",
+     "value": "released"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "value": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2022-09-15T00:00:00Z"
+    },
+    "precision": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "key": {
+     "type": "literal",
+     "value": "released"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "value": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2019-10-15T00:00:00Z"
+    },
+    "precision": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "key": {
+     "type": "literal",
+     "value": "released"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "value": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2019-05-29T00:00:00Z"
+    },
+    "precision": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "key": {
+     "type": "literal",
+     "value": "released"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q108827615"
+    },
+    "value": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2021-09-28T00:00:00Z"
+    },
+    "precision": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "key": {
+     "type": "literal",
+     "value": "released"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q110853997"
+    },
+    "value": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2021-09-28T00:00:00Z"
+    },
+    "precision": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "key": {
+     "type": "literal",
+     "value": "released"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "value": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Outer Wilds"
+    },
+    "key": {
+     "type": "literal",
+     "value": "label:en"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q19631660"
+    },
+    "value": {
+     "xml:lang": "pl",
+     "type": "literal",
+     "value": "Outer Wilds"
+    },
+    "key": {
+     "type": "literal",
+     "value": "label:pl"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q108827615"
+    },
+    "value": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Outer Wilds: Echoes of the Eye"
+    },
+    "key": {
+     "type": "literal",
+     "value": "label:en"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q110853997"
+    },
+    "value": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Outer Wilds: Archaeologist Edition"
+    },
+    "key": {
+     "type": "literal",
+     "value": "label:en"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q125279578"
+    },
+    "value": {
+     "xml:lang": "en",
+     "type": "literal",
+     "value": "Outer Wilds solar system"
+    },
+    "key": {
+     "type": "literal",
+     "value": "label:en"
+    }
+   }
+  ]
+ }
+}

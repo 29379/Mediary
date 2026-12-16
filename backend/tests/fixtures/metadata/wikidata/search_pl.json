@@ -1,0 +1,108 @@
+{
+ "searchinfo": {
+  "search": "Outer Wilds"
+ },
+ "search": [
+  {
+   "id": "Q19631660",
+   "title": "Q19631660",
+   "pageid": 21230793,
+   "concepturi": "http://www.wikidata.org/entity/Q19631660",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q19631660",
+   "display": {
+    "label": {
+     "value": "Outer Wilds",
+     "language": "pl"
+    },
+    "description": {
+     "value": "gra komputerowa z 2019 roku",
+     "language": "pl"
+    }
+   },
+   "label": "Outer Wilds",
+   "description": "gra komputerowa z 2019 roku",
+   "match": {
+    "type": "label",
+    "language": "pl",
+    "text": "Outer Wilds"
+   }
+  },
+  {
+   "id": "Q125279578",
+   "title": "Q125279578",
+   "pageid": 119412722,
+   "concepturi": "http://www.wikidata.org/entity/Q125279578",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q125279578",
+   "display": {
+    "label": {
+     "value": "Outer Wilds solar system",
+     "language": "en"
+    },
+    "description": {
+     "value": "fictional planetary system in the 2019 video game Outer Wilds",
+     "language": "en"
+    }
+   },
+   "label": "Outer Wilds solar system",
+   "description": "fictional planetary system in the 2019 video game Outer Wilds",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "Outer Wilds solar system"
+   }
+  },
+  {
+   "id": "Q108827615",
+   "title": "Q108827615",
+   "pageid": 104063278,
+   "concepturi": "http://www.wikidata.org/entity/Q108827615",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q108827615",
+   "display": {
+    "label": {
+     "value": "Outer Wilds: Echoes of the Eye",
+     "language": "en"
+    },
+    "description": {
+     "value": "2021 expansion pack",
+     "language": "en"
+    }
+   },
+   "label": "Outer Wilds: Echoes of the Eye",
+   "description": "2021 expansion pack",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "Outer Wilds: Echoes of the Eye"
+   }
+  },
+  {
+   "id": "Q110853997",
+   "title": "Q110853997",
+   "pageid": 105877664,
+   "concepturi": "http://www.wikidata.org/entity/Q110853997",
+   "repository": "wikidata",
+   "url": "//www.wikidata.org/wiki/Q110853997",
+   "display": {
+    "label": {
+     "value": "Outer Wilds: Archaeologist Edition",
+     "language": "en"
+    },
+    "description": {
+     "value": "2021 video game edition",
+     "language": "en"
+    }
+   },
+   "label": "Outer Wilds: Archaeologist Edition",
+   "description": "2021 video game edition",
+   "match": {
+    "type": "label",
+    "language": "en",
+    "text": "Outer Wilds: Archaeologist Edition"
+   }
+  }
+ ],
+ "success": 1
+}
