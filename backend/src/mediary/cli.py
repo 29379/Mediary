@@ -16,7 +16,7 @@ from mediary.db import (
     require_migrated,
     session_factory,
 )
-from mediary.imports import spreadsheet
+from mediary.imports import enrichment, spreadsheet
 from mediary.imports.report import ImportReport
 from mediary.library.seed import seed_platforms
 from mediary.metadata.games import game_sources
@@ -66,6 +66,30 @@ def _import_spreadsheet(args: argparse.Namespace) -> None:
     _print_report(report)
 
 
+def _enrich(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+
+    def progress(share: float, title: str) -> None:
+        print(f"[{share:4.0%}] {title}", flush=True)
+
+    try:
+        require_migrated(engine)
+        report = enrichment.run_game_enrichment(
+            session_factory(engine),
+            settings,
+            limit=args.limit,
+            progress=progress if args.verbose else None,
+        )
+    except NotMigratedError as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    _print_report(report)
+    for row in report.unmatched:
+        print(f"  unmatched: {row.title} ({row.reason})")
+
+
 def _describe(candidate: WorkCandidate) -> str:
     year = candidate.year or "?"
     ids = ", ".join(f"{name}={value}" for name, value in candidate.external_ids.items())
@@ -113,6 +137,13 @@ def build_parser() -> argparse.ArgumentParser:
     sheet.add_argument("path", help="path to the .xlsx file")
     sheet.add_argument("--dry-run", action="store_true", help="report only, change nothing")
     sheet.set_defaults(handler=_import_spreadsheet)
+    enrich = commands.add_parser(
+        "enrich", help="match unmatched games to metadata sources (unsure ones → import review)"
+    )
+    enrich.add_argument("medium", choices=["game"], help="only games so far")
+    enrich.add_argument("--limit", type=int, help="at most this many works")
+    enrich.add_argument("--verbose", action="store_true", help="print each work as it goes")
+    enrich.set_defaults(handler=_enrich)
     meta = commands.add_parser("meta", help="query metadata sources").add_subparsers(
         dest="action", required=True
     )

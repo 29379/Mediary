@@ -146,6 +146,29 @@ def test_rerun_updates_changed_rows(
         assert (session.status, session.quality, session.unsplit) == (Status.FINISHED, 8, True)
 
 
+def test_rerun_keeps_what_enrichment_found(
+    sessions: sessionmaker[Session], make_xlsx: Any, row: Any
+) -> None:
+    path = make_xlsx({"2026": [row("Celeste", year=2018.0, hours="1700")]})
+    run_import(sessions, path, dry_run=False)
+    with sessions.begin() as db:
+        work = _work(db, "Celeste")
+        work.release_date, work.release_precision = date(2018, 1, 25), DatePrecision.DAY
+        work.length = 8.5
+
+    report = run_import(sessions, path, dry_run=False)
+
+    assert report.skipped == 1
+    with sessions() as db:
+        work = _work(db, "Celeste")
+        assert (work.release_date, work.release_precision) == (date(2018, 1, 25), DatePrecision.DAY)
+        assert work.length == 8.5
+    # A different year in the sheet still wins.
+    run_import(sessions, make_xlsx({"2026": [row("Celeste", year=2019.0)]}), dry_run=False)
+    with sessions() as db:
+        assert _work(db, "Celeste").release_date == date(2019, 1, 1)
+
+
 def test_rerun_keeps_ratings_split_in_the_app(
     sessions: sessionmaker[Session], make_xlsx: Any, row: Any
 ) -> None:

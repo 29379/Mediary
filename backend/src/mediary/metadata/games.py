@@ -10,10 +10,14 @@ from mediary.metadata.types import MetadataSource
 from mediary.metadata.wikidata import WikidataClient
 
 
+def game_match_sources(http: HttpClient, keys: ApiKeys) -> list[MetadataSource]:
+    """The SOURCES a game WORK is matched against, in order."""
+    return [SteamClient(http), RawgClient(http, keys.rawg), WikidataClient(http, Medium.GAME)]
+
+
+def game_length_source(http: HttpClient) -> MetadataSource:
+    return HltbClient(http)
+
+
 def game_sources(http: HttpClient, keys: ApiKeys) -> list[MetadataSource]:
-    return [
-        SteamClient(http),
-        RawgClient(http, keys.rawg),
-        WikidataClient(http, Medium.GAME),
-        HltbClient(http),
-    ]
+    return [*game_match_sources(http, keys), game_length_source(http)]

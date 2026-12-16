@@ -1,0 +1,408 @@
+"""Enrichment: match unmatched game WORKS to SOURCES and fill in what they are missing.
+
+A WORK is unmatched while it has no external ID from any matching SOURCE (Steam, RAWG,
+Wikidata). For each one the sources are searched in order and the hits matched
+(`mediary.imports.matching`). An accepted hit stores its external IDs, and its Polish
+title, release date, details and (through HLTB) LENGTH fill the gaps. A hit carrying an ID
+another hit was accepted with (e.g. Wikidata's Steam ID) is accepted by that ID. Nothing is
+accepted → an IMPORT REVIEW item with the top candidates; its decision is applied on the
+next run.
+
+Network calls happen outside transactions; each WORK is written in its own short one, so
+job progress can be reported and an interrupted run loses at most one WORK. Re-runnable:
+matched WORKS are skipped, and repeated searches come from the HTTP cache.
+"""
+
+import logging
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload, sessionmaker
+
+from mediary.config import Settings
+from mediary.imports.matching import (
+    Decision,
+    LocalWork,
+    MatchSettings,
+    Reason,
+    Scored,
+    load_match_settings,
+    match,
+    rank,
+    work_with_shared_id,
+)
+from mediary.imports.report import ImportReport
+from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState, queue_review
+from mediary.library.enums import DatePrecision, Medium
+from mediary.library.models import Work, WorkExternalId
+from mediary.metadata.games import game_length_source, game_match_sources
+from mediary.metadata.http import create_http_client
+from mediary.metadata.types import MetadataSource, SourceError, WorkCandidate
+
+IMPORTER = "enrichment"
+MEDIUM = Medium.GAME
+
+log = logging.getLogger(__name__)
+
+type Progress = Callable[[float, str], None]
+
+_PRECISION_RANK = {
+    DatePrecision.UNKNOWN: 0,
+    DatePrecision.YEAR: 1,
+    DatePrecision.MONTH: 2,
+    DatePrecision.DAY: 3,
+}
+
+
+@dataclass(frozen=True)
+class WorkSnapshot:
+    id: uuid.UUID
+    local: LocalWork
+    release_date: date | None
+    release_precision: DatePrecision
+    length: float | None
+
+
+@dataclass
+class Outcome:
+    """What the SOURCES said about one WORK. Built without touching the database."""
+
+    accepted: list[WorkCandidate] = field(default_factory=list)  # in SOURCE order
+    review: tuple[Scored, ...] = ()
+    errors: list[str] = field(default_factory=list)
+    duplicates: list[str] = field(default_factory=list)
+    length: WorkCandidate | None = None
+    reasons: list[Reason] = field(default_factory=list)  # why each of `accepted` was
+
+
+def candidate_payload(item: Scored) -> dict[str, Any]:
+    """An IMPORT REVIEW candidate: enough to show it and to fetch it again."""
+    candidate = item.candidate
+    return {
+        "source": candidate.source,
+        "source_id": candidate.source_id,
+        "title": candidate.title,
+        "polish_title": candidate.polish_title,
+        "year": candidate.year,
+        "external_ids": dict(candidate.external_ids),
+        "cover_url": candidate.covers[0].url if candidate.covers else None,
+        "kind": candidate.details.get("kind"),
+        "score": item.score,
+    }
+
+
+def best_release(candidates: Sequence[WorkCandidate]) -> WorkCandidate | None:
+    """The earliest known release year; within it, the most precise date."""
+    known = [c for c in candidates if c.release_date and c.year is not None]
+    return min(
+        known,
+        key=lambda c: (c.year, -_PRECISION_RANK[c.release_precision]),
+        default=None,
+    )
+
+
+class Enricher:
+    """Searches and matches one WORK at a time. Holds no database session."""
+
+    def __init__(
+        self,
+        sources: Sequence[MetadataSource],
+        length_source: MetadataSource | None,
+        settings: MatchSettings,
+        id_index: dict[tuple[str, str], uuid.UUID],
+    ) -> None:
+        self.sources = [source for source in sources if not source.disabled_reason]
+        self.length_source = length_source
+        self.settings = settings
+        self.id_index = id_index
+
+    def search(self, work: WorkSnapshot) -> Outcome:
+        outcome = Outcome()
+        hits: dict[str, list[WorkCandidate]] = {}
+        for source in self.sources:
+            try:
+                hits[source.name] = source.search(work.local.title, self.settings.search_limit)
+            except SourceError as error:
+                outcome.errors.append(str(error))
+        known = dict(work.local.external_ids)
+        pending = list(hits)
+        # Repeat while something is accepted: a later hit's IDs can confirm an earlier one.
+        progress = True
+        while progress:
+            progress = False
+            for name in list(pending):
+                local = LocalWork(work.local.title, work.local.year, work.local.polish_title, known)
+                result = match(local, hits[name], self.settings)
+                if result.decision is not Decision.ACCEPT or result.accepted is None:
+                    continue
+                pending.remove(name)
+                if self.accept(work, result.accepted, known, outcome):
+                    outcome.reasons.append(result.reason)
+                    progress = True
+        if not outcome.accepted:
+            every_hit = [c for name in hits for c in hits[name]]
+            outcome.review = rank(work.local, every_hit, self.settings)
+        outcome.length = self.find_length(work, known)
+        return outcome
+
+    def apply_choice(self, work: WorkSnapshot, choice: Mapping[str, Any]) -> Outcome:
+        """The candidate the user confirmed or picked in IMPORT REVIEW, fetched in full."""
+        outcome = Outcome()
+        source = next((s for s in self.sources if s.name == choice.get("source")), None)
+        if source is None:
+            outcome.errors.append(f"{choice.get('source')}: source not available")
+            return outcome
+        try:
+            candidate = source.details(str(choice.get("source_id")))
+        except SourceError as error:
+            outcome.errors.append(str(error))
+            return outcome
+        if candidate is None:
+            outcome.errors.append(f"{source.name}: {choice.get('source_id')} no longer exists")
+            return outcome
+        known = dict(work.local.external_ids)
+        self.accept(work, candidate, known, outcome)
+        outcome.length = self.find_length(work, known)
+        return outcome
+
+    def accept(
+        self,
+        work: WorkSnapshot,
+        candidate: WorkCandidate,
+        known: dict[str, str],
+        outcome: Outcome,
+    ) -> bool:
+        """Accept unless one of the candidate's IDs already belongs to another WORK."""
+        same = work_with_shared_id(candidate.external_ids, self.id_index, exclude=work.id)
+        if same is not None and same.shared is not None:
+            source, value = same.shared
+            outcome.duplicates.append(
+                f"{candidate.source} hit {candidate.title!r} shares {source}:{value} "
+                f"with another work ({same.work_id})"
+            )
+            return False
+        outcome.accepted.append(candidate)
+        for name, value in candidate.external_ids.items():
+            known.setdefault(name, value)
+        return True
+
+    def find_length(self, work: WorkSnapshot, known: Mapping[str, str]) -> WorkCandidate | None:
+        source = self.length_source
+        if source is None or source.disabled_reason or work.length is not None:
+            return None
+        try:
+            source_id = known.get(source.name)
+            if source_id is not None:
+                found = source.details(source_id)
+                return found if found and found.length_hours else None
+            hits = source.search(work.local.title, self.settings.search_limit)
+        except SourceError as error:
+            log.warning("length lookup failed: %s", error)
+            return None
+        result = match(LocalWork(work.local.title, work.local.year), hits, self.settings)
+        accepted = result.accepted if result.decision is Decision.ACCEPT else None
+        return accepted if accepted and accepted.length_hours else None
+
+
+def _snapshot(work: Work) -> WorkSnapshot:
+    year = (
+        work.release_date.year
+        if work.release_date and work.release_precision is not DatePrecision.UNKNOWN
+        else None
+    )
+    ids = {external.source: external.value for external in work.external_ids}
+    return WorkSnapshot(
+        id=work.id,
+        local=LocalWork(work.original_title, year, work.polish_title, ids),
+        release_date=work.release_date,
+        release_precision=work.release_precision,
+        length=work.length,
+    )
+
+
+def _store(
+    db: Session,
+    work: Work,
+    outcome: Outcome,
+    settings: MatchSettings,
+    index: dict[tuple[str, str], uuid.UUID],
+) -> bool:
+    """Write an outcome's IDs and missing metadata onto `work`. Returns whether it changed."""
+    changed = False
+    found = [*outcome.accepted, *([outcome.length] if outcome.length else [])]
+    have = {external.source for external in work.external_ids}
+    for candidate in found:
+        for source, value in candidate.external_ids.items():
+            if source in have or (source, value) in index:
+                continue
+            work.external_ids.append(WorkExternalId(source=source, value=value))
+            index[(source, value)] = work.id
+            have.add(source)
+            changed = True
+    if work.polish_title is None:
+        polish = next((c.polish_title for c in outcome.accepted if c.polish_title), None)
+        if polish is not None:
+            work.polish_title = polish
+            changed = True
+    release = best_release(outcome.accepted)
+    if release is not None and _better_date(work, release):
+        work.release_date = release.release_date
+        work.release_precision = release.release_precision
+        changed = True
+    details = dict(work.details)
+    for key in settings.detail_keys:
+        detail = next((c.details[key] for c in outcome.accepted if c.details.get(key)), None)
+        if key not in details and detail is not None:
+            details[key] = detail
+    if details != work.details:
+        work.details = details
+        changed = True
+    if work.length is None and outcome.length is not None:
+        work.length = outcome.length.length_hours
+        changed = True
+    db.flush()
+    return changed
+
+
+def _better_date(work: Work, candidate: WorkCandidate) -> bool:
+    """Fill an unknown date, or refine a known year with a more precise date in that year."""
+    if work.release_date is None or work.release_precision is DatePrecision.UNKNOWN:
+        return True
+    finer = _PRECISION_RANK[candidate.release_precision] > _PRECISION_RANK[work.release_precision]
+    return finer and candidate.year == work.release_date.year
+
+
+def unmatched_works(db: Session, source_names: set[str], limit: int | None) -> list[WorkSnapshot]:
+    works = db.scalars(
+        select(Work)
+        .where(Work.medium == MEDIUM)
+        .options(selectinload(Work.external_ids))
+        .order_by(Work.original_title)
+    )
+    found = [
+        _snapshot(work)
+        for work in works
+        if not source_names & {external.source for external in work.external_ids}
+    ]
+    return found[:limit] if limit is not None else found
+
+
+def run_enrichment(
+    sessions: sessionmaker[Session],
+    sources: Sequence[MetadataSource],
+    length_source: MetadataSource | None = None,
+    *,
+    limit: int | None = None,
+    progress: Progress | None = None,
+    settings: MatchSettings | None = None,
+) -> ImportReport:
+    """Enrich every unmatched game WORK (at most `limit`). Commits after each WORK."""
+    settings = settings or load_match_settings()
+    report = ImportReport(importer=IMPORTER)
+    for source in sources:
+        if source.disabled_reason:
+            report.warn(f"{source.name} skipped: {source.disabled_reason}")
+    with sessions() as db:
+        works = unmatched_works(db, {source.name for source in sources}, limit)
+        index: dict[tuple[str, str], uuid.UUID] = {
+            (row.source, row.value): row.work_id for row in db.scalars(select(WorkExternalId))
+        }
+        decisions = {
+            item.source_key: item
+            for item in db.scalars(
+                select(ImportReviewItem).where(ImportReviewItem.importer == IMPORTER)
+            )
+        }
+    report.read = len(works)
+    enricher = Enricher(sources, length_source, settings, index)
+    for number, work in enumerate(works):
+        if progress is not None:
+            progress(number / max(len(works), 1), work.local.title)
+        _enrich_one(sessions, enricher, work, decisions.get(str(work.id)), settings, report)
+    if progress is not None:
+        progress(1.0, "done")
+    return report
+
+
+def run_game_enrichment(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    *,
+    limit: int | None = None,
+    progress: Progress | None = None,
+) -> ImportReport:
+    """Enrichment with the real game SOURCES (Steam → RAWG → Wikidata, HLTB for length)."""
+    with create_http_client(settings.data_dir) as http:
+        return run_enrichment(
+            sessions,
+            game_match_sources(http, settings.keys),
+            game_length_source(http),
+            limit=limit,
+            progress=progress,
+        )
+
+
+def _enrich_one(
+    sessions: sessionmaker[Session],
+    enricher: Enricher,
+    work: WorkSnapshot,
+    decision: ImportReviewItem | None,
+    settings: MatchSettings,
+    report: ImportReport,
+) -> None:
+    title = work.local.title
+    if decision is not None and decision.state is ReviewState.UNMATCHED:
+        report.count("kept unmatched")
+        report.skipped += 1
+        return
+    if decision is not None and decision.choice is not None:
+        outcome = enricher.apply_choice(work, decision.choice)
+    else:
+        outcome = enricher.search(work)
+    for duplicate in outcome.duplicates:
+        report.warn(f"{title!r}: possible duplicate: {duplicate}")
+        report.count("possible duplicates")
+    if not outcome.accepted and outcome.errors:
+        # Don't send a WORK to review on half the evidence; the next run retries it.
+        report.warn(f"{title!r}: {'; '.join(outcome.errors)}; retried next run")
+        report.skipped += 1
+        return
+    with sessions.begin() as db:
+        row = db.get(Work, work.id, options=[selectinload(Work.external_ids)])
+        if row is None:  # deleted while the job ran
+            report.skipped += 1
+            return
+        changed = _store(db, row, outcome, settings, enricher.id_index)
+        if outcome.accepted:
+            if decision is not None and decision.choice is not None:
+                report.count("matched from review")
+            else:
+                first, *linked = outcome.reasons
+                by_id = first is Reason.EXTERNAL_ID
+                report.count("matched by id" if by_id else "matched by title + year")
+                # Further sources accepted through an ID an earlier hit carried.
+                if Reason.EXTERNAL_ID in linked:
+                    report.count("linked by id", linked.count(Reason.EXTERNAL_ID))
+        elif outcome.review:
+            queue_review(
+                db,
+                importer=IMPORTER,
+                kind=ReviewKind.MATCH,
+                source_key=str(work.id),
+                title=title,
+                payload={"work_id": str(work.id), "title": title, "year": work.local.year},
+                candidates=[candidate_payload(item) for item in outcome.review],
+            )
+            report.count("sent to review")
+        else:
+            report.add_unmatched(str(work.id), title, "no candidate from any source")
+        if outcome.length is not None and work.length is None:
+            report.count("lengths filled")
+    if changed:
+        report.updated += 1
+    else:
+        report.skipped += 1

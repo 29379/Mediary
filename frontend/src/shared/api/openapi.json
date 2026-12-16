@@ -266,10 +266,70 @@
           }
         }
       }
+    },
+    "/api/imports/enrichment": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Enrich Games",
+        "description": "Match unmatched game WORKS to metadata sources (a job; its result is the ImportReport).\nUnsure matches go to IMPORT REVIEW; decisions made there are applied on the next run.",
+        "operationId": "enrich_games_api_imports_enrichment_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enrichment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Enrichment": {
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "title": "Enrichment"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {

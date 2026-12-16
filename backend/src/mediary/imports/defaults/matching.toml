@@ -1,0 +1,20 @@
+# Matching and enrichment settings (mediary.imports.matching / mediary.imports.enrichment).
+
+# "Exact title + year" also accepts a year this far off: sources disagree on release years
+# (Outer Wilds: Steam 2020 for the PC store page, Wikidata / HLTB 2019).
+year_tolerance = 1
+
+# Candidates shown in an IMPORT REVIEW item.
+review_candidates = 5
+
+# Fuzzy candidates below this title similarity (0-1) are not worth reviewing.
+min_similarity = 0.5
+
+# A candidate whose year is outside the tolerance keeps this share of its similarity.
+year_mismatch_factor = 0.85
+
+# Hits asked from each SOURCE per search (Steam costs one request per hit).
+search_limit = 5
+
+# WORK.details keys copied from matched candidates (first SOURCE in order wins).
+detail_keys = ["developers", "publishers", "genres", "platforms"]

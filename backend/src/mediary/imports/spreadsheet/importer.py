@@ -30,7 +30,7 @@ from mediary.imports.spreadsheet.mapper import (
     release,
 )
 from mediary.imports.spreadsheet.reader import open_workbook
-from mediary.library.enums import Medium, PeriodKind
+from mediary.library.enums import DatePrecision, Medium, PeriodKind
 from mediary.library.media import load_media_settings
 from mediary.library.models import Entry, EntrySession, ImportedScore, Period, Platform, Work
 from mediary.library.rules import ensure_yearly_period, new_entry, queue_replay, stars_to_rating
@@ -72,6 +72,16 @@ def _set(target: Any, field: str, value: object) -> bool:
         return False
     setattr(target, field, value)
     return True
+
+
+def _refines_year(work: Work, year: int | None) -> bool:
+    """The WORK already has a month or day date (from enrichment) in the sheet's year."""
+    return (
+        year is not None
+        and work.release_date is not None
+        and work.release_date.year == year
+        and work.release_precision in (DatePrecision.DAY, DatePrecision.MONTH)
+    )
 
 
 class _Import:
@@ -149,12 +159,15 @@ class _Import:
             self.report.count("merged works")
 
         release_date, precision = release(group.year)
+        if _refines_year(work, group.year):
+            release_date, precision = work.release_date, work.release_precision
         entry_changed = any(
             [
                 _set(work, "original_title", group.latest.title),
                 _set(work, "release_date", release_date),
                 _set(work, "release_precision", precision),
-                _set(work, "length", group.hours),
+                # No hours in the sheet keeps a LENGTH found by enrichment.
+                _set(work, "length", group.hours if group.hours is not None else work.length),
                 _set(entry, "priority", group.priority),
             ]
         )

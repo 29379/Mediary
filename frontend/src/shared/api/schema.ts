@@ -115,10 +115,36 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/imports/enrichment': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Enrich Games
+     * @description Match unmatched game WORKS to metadata sources (a job; its result is the ImportReport).
+     *     Unsure matches go to IMPORT REVIEW; decisions made there are applied on the next run.
+     */
+    post: operations['enrich_games_api_imports_enrichment_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** Enrichment */
+    Enrichment: {
+      /** Limit */
+      limit?: number | null;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -419,6 +445,39 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['SpreadsheetImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  enrich_games_api_imports_enrichment_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Enrichment'];
       };
     };
     responses: {
