@@ -7,7 +7,17 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from mediary import __version__
-from mediary.api import covers, health, import_review, imports, jobs, views
+from mediary.api import (
+    covers,
+    entries,
+    hall_of_fame,
+    health,
+    import_review,
+    imports,
+    jobs,
+    library,
+    views,
+)
 from mediary.config import Settings, load_settings
 from mediary.db import create_db_engine, database_url, require_migrated, session_factory
 from mediary.jobs import JobQueue
@@ -43,6 +53,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(covers.router)
     app.include_router(views.policy_router)
     app.include_router(views.router)
+    app.include_router(library.router)
+    app.include_router(entries.router)
+    app.include_router(entries.session_router)
+    app.include_router(entries.copy_router)
+    app.include_router(entries.pin_router)
+    app.include_router(hall_of_fame.router)
     # Mounted last so /api routes take precedence over the static frontend.
     if settings.frontend_dist.is_dir():
         app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")

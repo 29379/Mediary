@@ -1,0 +1,215 @@
+"""The library list: ENTRIES turned into `SortItem`s, sorted and grouped by a SORT POLICY.
+
+A fixed number of queries whatever the library size (no N+1): entries with their work,
+sessions, platforms, copies and tags; current covers; the HALL OF FAME memberships; the policy.
+"""
+
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
+from urllib.parse import urlencode
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from mediary.covers.models import Cover
+from mediary.covers.service import derivative_url
+from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
+from mediary.library.enums import Medium, Want
+from mediary.library.models import Entry, EntrySession, Work
+from mediary.library.rules import latest_session, representative_ratings
+from mediary.preferences.service import Preferences, display_title, load_preferences
+from mediary.sorting.policy import (
+    Group,
+    SortItem,
+    SortPolicyConfig,
+    is_unreleased,
+    release_year,
+    sort_items,
+)
+from mediary.sorting.settings import load_sort_defaults
+from mediary.views import service as views
+from mediary.views.models import SortPolicy, View
+
+NOTE_EXCERPT_CHARS = 140
+TITLE_TILE_URL = "/api/covers/title-tile"
+
+
+@dataclass(frozen=True)
+class CoverUrls:
+    thumb: str
+    tile: str
+    generated: bool  # True = a TITLE TILE (the entry has no cover)
+
+
+@dataclass(frozen=True)
+class RowInfo:
+    """What the table shows beyond the `SortItem`."""
+
+    work_id: uuid.UUID
+    original_title: str
+    polish_title: str | None
+    want: Want
+    tags: tuple[str, ...]
+    platform: str | None  # the latest SESSION's PLATFORM
+    unsplit: bool  # the representative SESSION is UNSPLIT
+    unreleased: bool
+    note_excerpt: str | None  # the newest THOUGHTS NOTE, shortened
+    cover: CoverUrls
+
+
+@dataclass(frozen=True)
+class Library:
+    policy_id: uuid.UUID | None  # None = the built-in default (nothing seeded yet)
+    policy_name: str
+    groups: list[Group]
+    rows: Mapping[uuid.UUID, RowInfo]
+
+
+class PolicyNotFoundError(LookupError):
+    pass
+
+
+def title_tile_url(title: str, year: int | None, medium: Medium, kind: str) -> str:
+    params: dict[str, str | int] = {"title": title, "medium": medium.value, "kind": kind}
+    if year is not None:
+        params["year"] = year
+    return f"{TITLE_TILE_URL}?{urlencode(params)}"
+
+
+def excerpt(text: str, limit: int = NOTE_EXCERPT_CHARS) -> str:
+    flat = " ".join(text.split())
+    return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"
+
+
+def _newest_note(sessions: list[EntrySession]) -> str | None:
+    for session in sorted(sessions, key=lambda s: s.sequence, reverse=True):
+        if session.note and session.note.strip():
+            return excerpt(session.note)
+    return None
+
+
+def build_item(
+    entry: Entry, preferences: Preferences, *, all_time: bool, period_favourite: bool
+) -> SortItem:
+    work = entry.work
+    latest = latest_session(entry.sessions)
+    ratings = representative_ratings(entry)
+    finished = [s.finish_date for s in entry.sessions if s.finish_date is not None]
+    return SortItem(
+        entry_id=entry.id,
+        medium=work.medium,
+        title=display_title(work.original_title, work.polish_title, preferences),
+        release_date=work.release_date,
+        release_precision=work.release_precision,
+        length=work.length,
+        priority=entry.priority,
+        owned=bool(entry.copies),
+        status=latest.status,
+        quality=ratings.quality if ratings else None,
+        enjoyment=ratings.enjoyment if ratings else None,
+        finish_date=max(finished) if finished else None,
+        added=entry.created_at,
+        all_time=all_time,
+        period_favourite=period_favourite,
+        pin_position=entry.pin_position,
+    )
+
+
+def cover_urls(item: SortItem, key: str | None) -> CoverUrls:
+    """The current cover's thumb / tile, else TITLE TILE URLs."""
+    if key is not None:
+        return CoverUrls(derivative_url("thumb", key), derivative_url("tile", key), False)
+    year = release_year(item)
+    return CoverUrls(
+        title_tile_url(item.title, year, item.medium, "thumb"),
+        title_tile_url(item.title, year, item.medium, "tile"),
+        True,
+    )
+
+
+def resolve_config(
+    db: Session, medium: Medium | None, view: View | None, policy: SortPolicy | None
+) -> tuple[uuid.UUID | None, str, SortPolicyConfig]:
+    """The explicit policy, else the VIEW's / MEDIUM's / global default, else the built-in one."""
+    chosen = policy or views.resolve_policy(db, medium, view)
+    if chosen is not None:
+        return chosen.id, chosen.name, views.policy_config(chosen)
+    builtin = load_sort_defaults().policy[0]
+    return None, builtin.name, builtin.config()
+
+
+def load_library(
+    db: Session,
+    *,
+    medium: Medium | None = None,
+    view_id: uuid.UUID | None = None,
+    policy_id: uuid.UUID | None = None,
+    today: date | None = None,
+) -> Library:
+    view = None if view_id is None else views.get_view(db, view_id)
+    if view_id is not None and view is None:
+        raise PolicyNotFoundError("view not found")
+    policy = None if policy_id is None else views.get_policy(db, policy_id)
+    if policy_id is not None and policy is None:
+        raise PolicyNotFoundError("sort policy not found")
+    if medium is None and view is not None:
+        medium = view.medium
+    chosen_id, chosen_name, config = resolve_config(db, medium, view, policy)
+    preferences = load_preferences(db)
+
+    query = (
+        select(Entry)
+        .join(Work, Work.id == Entry.work_id)
+        .options(
+            joinedload(Entry.work),
+            selectinload(Entry.sessions).selectinload(EntrySession.platform),
+            selectinload(Entry.copies),
+            selectinload(Entry.tags),
+        )
+    )
+    if medium is not None:
+        query = query.where(Work.medium == medium)
+    entries = list(db.scalars(query).unique())
+
+    current_covers = select(Cover.entry_id, Cover.derivative_key).where(
+        Cover.current.is_(True), Cover.rejected.is_(False)
+    )
+    covers: dict[uuid.UUID, str | None] = dict(db.execute(current_covers).all())
+    all_time = set(db.scalars(select(AllTimeItem.entry_id)))
+    favourite_sessions = set(db.scalars(select(PeriodFavourite.session_id)))
+
+    items: list[SortItem] = []
+    rows: dict[uuid.UUID, RowInfo] = {}
+    day = today or date.today()
+    for entry in entries:
+        item = build_item(
+            entry,
+            preferences,
+            all_time=entry.id in all_time,
+            period_favourite=any(s.id in favourite_sessions for s in entry.sessions),
+        )
+        items.append(item)
+        latest = latest_session(entry.sessions)
+        ratings = representative_ratings(entry)
+        rows[entry.id] = RowInfo(
+            work_id=entry.work.id,
+            original_title=entry.work.original_title,
+            polish_title=entry.work.polish_title,
+            want=entry.want,
+            tags=tuple(sorted(tag.name for tag in entry.tags)),
+            platform=latest.platform.name if latest.platform else None,
+            unsplit=ratings.session.unsplit if ratings else False,
+            unreleased=is_unreleased(item, day),
+            note_excerpt=_newest_note(entry.sessions),
+            cover=cover_urls(item, covers.get(entry.id)),
+        )
+
+    groups = sort_items(
+        items,
+        config,
+        today=day,
+        unknown_priority=load_sort_defaults().score.unknown_priority,
+    )
+    return Library(chosen_id, chosen_name, groups, rows)

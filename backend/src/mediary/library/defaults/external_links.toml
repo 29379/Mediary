@@ -1,0 +1,13 @@
+# Link templates for a WORK's external IDs on the entry page. `{id}` is the stored value.
+# A source without a template is listed without a link.
+steam = "https://store.steampowered.com/app/{id}"
+rawg = "https://rawg.io/games/{id}"
+wikidata = "https://www.wikidata.org/wiki/{id}"
+hltb = "https://howlongtobeat.com/game/{id}"
+igdb = "https://www.igdb.com/games/{id}"
+imdb = "https://www.imdb.com/title/{id}"
+tmdb_movie = "https://www.themoviedb.org/movie/{id}"
+tmdb_tv = "https://www.themoviedb.org/tv/{id}"
+musicbrainz_release_group = "https://musicbrainz.org/release-group/{id}"
+openlibrary = "https://openlibrary.org/works/{id}"
+filmweb = "https://www.filmweb.pl/{id}"

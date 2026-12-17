@@ -1,0 +1,223 @@
+"""Entry, session, copy and pin routes, and the library list re-sorting after changes."""
+
+import uuid
+from typing import Any
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
+from mediary.library.models import EntrySession, Platform
+
+
+def add_game(client: TestClient, title: str, **fields: Any) -> dict[str, Any]:
+    """A released game (2020) unless the fields say otherwise."""
+    body = {"medium": "game", "title": title, "release_date": "2020-01-01", **fields}
+    response = client.post("/api/entries", json=body)
+    assert response.status_code == 201, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def library_titles(client: TestClient) -> dict[str, list[str]]:
+    groups = client.get("/api/library", params={"medium": "game"}).json()["groups"]
+    return {group["key"]: [item["title"] for item in group["items"]] for group in groups}
+
+
+def platform_id(sessions: sessionmaker[Session], name: str = "PC") -> str:
+    with sessions.begin() as db:
+        platform = Platform(name=name)
+        db.add(platform)
+        db.flush()
+        return str(platform.id)
+
+
+def test_create_and_get_entry(app_client: TestClient) -> None:
+    created = add_game(
+        app_client,
+        "Hollow Knight",
+        polish_title="Pusty Rycerz",
+        release_date="2017-06-15",
+        release_precision="year",
+        length=27.5,
+        external_ids={"steam": "367520", "wikidata": "Q21652366"},
+        priority=2,
+    )
+    assert created["work"]["release_date"] == "2017-01-01"
+    assert created["status"] == "backlog"
+    assert len(created["sessions"]) == 1
+    assert created["cover"]["generated"] is True
+    assert "title-tile" in created["cover"]["thumb"]
+    links = {i["source"]: i["url"] for i in created["work"]["external_ids"]}
+    assert links["steam"] == "https://store.steampowered.com/app/367520"
+
+    fetched = app_client.get(f"/api/entries/{created['id']}").json()
+    assert fetched == created
+    assert app_client.get(f"/api/entries/{uuid.uuid4()}").status_code == 404
+
+
+def test_duplicate_external_id_is_409_with_the_owner(app_client: TestClient) -> None:
+    first = add_game(app_client, "Celeste", external_ids={"steam": "504230"})
+    response = app_client.post(
+        "/api/entries",
+        json={"medium": "game", "title": "Celeste 2", "external_ids": {"steam": "504230"}},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["entry_id"] == first["id"]
+
+
+def test_update_entry_priority_tags_want(app_client: TestClient) -> None:
+    entry = add_game(app_client, "Hades", priority=3)
+    patched = app_client.patch(
+        f"/api/entries/{entry['id']}",
+        json={"tags": ["roguelike", "co-op", "roguelike"], "want": "digital"},
+    ).json()
+    assert patched["priority"] == 3  # untouched
+    assert patched["tags"] == ["co-op", "roguelike"]
+    assert patched["want"] == "digital"
+    cleared = app_client.patch(f"/api/entries/{entry['id']}", json={"priority": None}).json()
+    assert cleared["priority"] is None
+    assert app_client.patch(f"/api/entries/{entry['id']}", json={"priority": 11}).status_code == 422
+
+
+def test_delete_entry(app_client: TestClient) -> None:
+    entry = add_game(app_client, "Gone", external_ids={"steam": "1"})
+    assert app_client.delete(f"/api/entries/{entry['id']}").status_code == 204
+    assert app_client.get(f"/api/entries/{entry['id']}").status_code == 404
+    add_game(app_client, "Gone again", external_ids={"steam": "1"})  # the id is free again
+
+
+def test_library_re_sorts_after_a_change(app_client: TestClient) -> None:
+    add_game(app_client, "Long", length=40, priority=1)  # 2 + 1.5 = 3.5
+    short = add_game(app_client, "Short", length=10, priority=3)  # 0.5 + 4.5 = 5.0
+    assert library_titles(app_client)["backlog"] == ["Long", "Short"]
+
+    app_client.patch(f"/api/entries/{short['id']}", json={"priority": 1})  # 0.5 + 1.5 = 2.0
+    assert library_titles(app_client)["backlog"] == ["Short", "Long"]
+
+    session_id = short["sessions"][0]["id"]
+    app_client.patch(f"/api/sessions/{session_id}", json={"status": "finished"})
+    titles = library_titles(app_client)
+    assert titles["finished"] == ["Short"]
+    assert titles["backlog"] == ["Long"]
+
+
+def test_session_update_dates_period_and_ratings(app_client: TestClient) -> None:
+    entry = add_game(app_client, "Outer Wilds")
+    session_id = entry["sessions"][0]["id"]
+    updated = app_client.patch(
+        f"/api/sessions/{session_id}",
+        json={
+            "status": "finished",
+            "finish_date": "2025-03-20",
+            "finish_precision": "month",
+            "quality": 5,
+            "enjoyment": 4.5,
+            "note": "Wow.",
+        },
+    ).json()
+    [session] = updated["sessions"]
+    assert session["finish_date"] == "2025-03-01"
+    assert session["period_name"] == "2025"  # a yearly period, created on demand
+    assert (session["quality"], session["enjoyment"]) == (5, 4.5)
+    assert (updated["quality"], updated["status"]) == (5, "finished")
+    assert app_client.get("/api/periods").json()[0]["name"] == "2025"
+
+    bad = app_client.patch(f"/api/sessions/{session_id}", json={"quality": 4.2})
+    assert bad.status_code == 422
+    cleared = app_client.patch(f"/api/sessions/{session_id}", json={"finish_date": None}).json()
+    assert cleared["sessions"][0]["finish_precision"] == "unknown"
+
+
+def _unsplit_entry(app_client: TestClient, sessions: sessionmaker[Session]) -> str:
+    entry = add_game(app_client, "Imported")
+    with sessions.begin() as db:
+        session = db.get(EntrySession, uuid.UUID(entry["sessions"][0]["id"]))
+        assert session is not None
+        session.quality = session.enjoyment = 8
+        session.unsplit = True
+    return str(entry["sessions"][0]["id"])
+
+
+def test_editing_a_rating_clears_unsplit(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    session_id = _unsplit_entry(app_client, sessions)
+    note_only = app_client.patch(f"/api/sessions/{session_id}", json={"note": "x"}).json()
+    assert note_only["sessions"][0]["unsplit"] is True
+    updated = app_client.patch(f"/api/sessions/{session_id}", json={"enjoyment": 5}).json()
+    assert updated["sessions"][0]["unsplit"] is False
+    assert (updated["quality"], updated["enjoyment"]) == (4, 5)
+
+
+def test_confirm_split_clears_unsplit(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    session_id = _unsplit_entry(app_client, sessions)
+    updated = app_client.patch(f"/api/sessions/{session_id}", json={"confirm_split": True}).json()
+    assert updated["sessions"][0]["unsplit"] is False
+    assert updated["quality"] == 4
+
+
+def test_add_and_delete_sessions(app_client: TestClient) -> None:
+    entry = add_game(app_client, "Celeste")
+    only = entry["sessions"][0]["id"]
+    assert app_client.delete(f"/api/sessions/{only}").status_code == 409
+
+    replay = app_client.post(f"/api/entries/{entry['id']}/sessions")
+    assert replay.status_code == 201
+    assert [s["sequence"] for s in replay.json()["sessions"]] == [2, 1]
+
+    done = app_client.post(
+        f"/api/entries/{entry['id']}/sessions", json={"status": "finished", "quality": 3}
+    ).json()
+    assert done["sessions"][0]["status"] == "finished"
+    assert done["status"] == "finished"
+
+    after = app_client.delete(f"/api/sessions/{done['sessions'][0]['id']}").json()
+    assert [s["sequence"] for s in after["sessions"]] == [2, 1]
+    assert after["status"] == "backlog"
+
+
+def test_copies_crud_and_owned(app_client: TestClient, sessions: sessionmaker[Session]) -> None:
+    pc, switch = platform_id(sessions, "PC"), platform_id(sessions, "Switch")
+    entry = add_game(app_client, "Hades")
+    added = app_client.post(
+        f"/api/entries/{entry['id']}/copies", json={"platform_id": pc, "format": "digital"}
+    )
+    assert added.status_code == 201
+    [copy] = added.json()["copies"]
+    assert copy["platform_name"] == "PC"
+    item = app_client.get("/api/library").json()["groups"][0]["items"][0]
+    assert item["owned"] is True
+
+    patched = app_client.patch(
+        f"/api/copies/{copy['id']}", json={"platform_id": switch, "format": "physical"}
+    ).json()
+    assert patched["copies"][0]["platform_name"] == "Switch"
+    bad = app_client.post(
+        f"/api/entries/{entry['id']}/copies",
+        json={"platform_id": str(uuid.uuid4()), "format": "digital"},
+    )
+    assert bad.status_code == 422
+    assert app_client.delete(f"/api/copies/{copy['id']}").json()["copies"] == []
+    assert [p["name"] for p in app_client.get("/api/platforms").json()] == ["PC", "Switch"]
+
+
+def test_pins_lead_their_group_in_order(app_client: TestClient) -> None:
+    a = add_game(app_client, "A", priority=1)
+    b = add_game(app_client, "B", priority=2)
+    c = add_game(app_client, "C", priority=3)
+    assert library_titles(app_client)["backlog"] == ["A", "B", "C"]
+
+    app_client.put(f"/api/entries/{c['id']}/pin")
+    pinned = app_client.put(f"/api/entries/{b['id']}/pin").json()
+    assert pinned["pin_position"] == 1
+    assert library_titles(app_client)["backlog"] == ["C", "B", "A"]
+
+    order = app_client.put("/api/pins/order", json={"entry_ids": [b["id"], c["id"]]}).json()
+    assert [p["pin_position"] for p in order] == [0, 1]
+    assert library_titles(app_client)["backlog"] == ["B", "C", "A"]
+
+    app_client.delete(f"/api/entries/{b['id']}/pin")
+    assert library_titles(app_client)["backlog"] == ["C", "A", "B"]
+    assert a["pin_position"] is None

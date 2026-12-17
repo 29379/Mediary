@@ -1,0 +1,379 @@
+"""Database operations on ENTRIES, SESSIONS, COPIES and PINS (README §5).
+
+Functions change the session they are given and flush; the caller commits. Domain rules stay
+in `mediary.library.rules`.
+"""
+
+import tomllib
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
+from functools import cache
+from importlib import resources
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from mediary.hall_of_fame.models import PeriodFavourite
+from mediary.hall_of_fame.service import renumber_all_time, renumber_period
+from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status, Want
+from mediary.library.models import (
+    Copy,
+    Entry,
+    EntrySession,
+    Period,
+    Platform,
+    Tag,
+    Work,
+    WorkExternalId,
+)
+from mediary.library.rules import assign_period, new_entry, queue_replay, stars_to_rating
+
+# --- Errors ----------------------------------------------------------------------------------
+
+
+class NotFoundError(LookupError):
+    """No such ENTRY, SESSION, COPY, PERIOD or PLATFORM."""
+
+
+class DuplicateWorkError(ValueError):
+    """An external ID of the new WORK already belongs to another one."""
+
+    def __init__(self, source: str, value: str, entry_id: uuid.UUID | None) -> None:
+        super().__init__(f"{source}:{value} already belongs to another entry")
+        self.entry_id = entry_id
+
+
+class LastSessionError(ValueError):
+    """An ENTRY always keeps at least one SESSION."""
+
+
+# --- Reference data --------------------------------------------------------------------------
+
+
+@cache
+def link_templates() -> Mapping[str, str]:
+    text = (
+        resources.files("mediary.library")
+        .joinpath("defaults/external_links.toml")
+        .read_text("utf-8")
+    )
+    return tomllib.loads(text)
+
+
+def external_link(source: str, value: str) -> str | None:
+    template = link_templates().get(source)
+    return None if template is None else template.format(id=value)
+
+
+def period_order(period: Period) -> tuple[bool, date, str]:
+    """Undated periods first (e.g. Childhood), then by start date, then name."""
+    return period.start_date is not None, period.start_date or date.min, period.name
+
+
+def list_periods(db: Session) -> list[Period]:
+    return sorted(db.scalars(select(Period)), key=period_order)
+
+
+def list_platforms(db: Session) -> list[Platform]:
+    return list(db.scalars(select(Platform).order_by(Platform.name)))
+
+
+def _get[T](db: Session, model: type[T], record_id: uuid.UUID, label: str) -> T:
+    found = db.get(model, record_id)
+    if found is None:
+        raise NotFoundError(f"{label} not found")
+    return found
+
+
+# --- Entries ---------------------------------------------------------------------------------
+
+
+def load_entry(db: Session, entry_id: uuid.UUID) -> Entry:
+    """An ENTRY with everything the entry page shows loaded."""
+    entry = db.scalars(
+        select(Entry)
+        .where(Entry.id == entry_id)
+        .options(
+            selectinload(Entry.work).selectinload(Work.external_ids),
+            selectinload(Entry.sessions).options(
+                selectinload(EntrySession.period),
+                selectinload(EntrySession.platform),
+                selectinload(EntrySession.imported_scores),
+            ),
+            selectinload(Entry.copies).selectinload(Copy.platform),
+            selectinload(Entry.tags),
+        )
+    ).one_or_none()
+    if entry is None:
+        raise NotFoundError("entry not found")
+    return entry
+
+
+@dataclass(frozen=True)
+class NewWork:
+    """A WORK to create: typed by hand, or taken from a SOURCE candidate (with its IDs)."""
+
+    medium: Medium
+    title: str
+    polish_title: str | None = None
+    release_date: date | None = None
+    release_precision: DatePrecision = DatePrecision.UNKNOWN
+    length: float | None = None
+    external_ids: Mapping[str, str] | None = None
+    details: Mapping[str, Any] | None = None
+    priority: int | None = None
+
+
+def normalise_date(
+    day: date | None, precision: DatePrecision | None
+) -> tuple[date | None, DatePrecision]:
+    """A date at its precision: `year` → 1 Jan, `month` → day 1; no date → `unknown`."""
+    if day is None or precision is DatePrecision.UNKNOWN:
+        return None, DatePrecision.UNKNOWN
+    match precision:
+        case DatePrecision.YEAR:
+            return day.replace(month=1, day=1), DatePrecision.YEAR
+        case DatePrecision.MONTH:
+            return day.replace(day=1), DatePrecision.MONTH
+        case _:
+            return day, DatePrecision.DAY
+
+
+def create_entry(db: Session, new: NewWork) -> Entry:
+    """A new WORK + ENTRY with one Backlog SESSION. Refuses an external ID already in use."""
+    ids = dict(new.external_ids or {})
+    for source, value in ids.items():
+        taken = db.execute(
+            select(WorkExternalId.id, Entry.id)
+            .outerjoin(Entry, Entry.work_id == WorkExternalId.work_id)
+            .where(WorkExternalId.source == source, WorkExternalId.value == value)
+        ).first()
+        if taken is not None:
+            raise DuplicateWorkError(source, value, taken[1])
+    release_date, precision = normalise_date(new.release_date, new.release_precision)
+    work = Work(
+        medium=new.medium,
+        original_title=new.title,
+        polish_title=new.polish_title,
+        release_date=release_date,
+        release_precision=precision,
+        length=new.length,
+        details=dict(new.details or {}),
+        external_ids=[WorkExternalId(source=s, value=v) for s, v in ids.items()],
+    )
+    entry = new_entry(work, priority=new.priority)
+    db.add(entry)
+    db.flush()
+    return entry
+
+
+def _tags(db: Session, names: list[str]) -> list[Tag]:
+    wanted = list(dict.fromkeys(name.strip() for name in names if name.strip()))
+    existing = {tag.name: tag for tag in db.scalars(select(Tag).where(Tag.name.in_(wanted)))}
+    for name in wanted:
+        if name not in existing:
+            existing[name] = Tag(name=name)
+            db.add(existing[name])
+    return [existing[name] for name in wanted]
+
+
+def update_entry(db: Session, entry: Entry, changes: Mapping[str, Any]) -> Entry:
+    """Apply the given fields among priority (None clears it), tags (names) and want."""
+    if "priority" in changes:
+        entry.priority = changes["priority"]
+    if "want" in changes:
+        entry.want = Want(changes["want"])
+    if "tags" in changes:
+        entry.tags = _tags(db, list(changes["tags"]))
+    db.flush()
+    return entry
+
+
+def delete_entry(db: Session, entry: Entry) -> None:
+    """Delete the ENTRY and its WORK (sessions, copies, covers and HoF items go with them)."""
+    medium = entry.work.medium
+    session_ids = [session.id for session in entry.sessions]
+    periods = set(
+        db.scalars(
+            select(PeriodFavourite.period_id).where(PeriodFavourite.session_id.in_(session_ids))
+        )
+    )
+    db.delete(entry)
+    db.delete(entry.work)
+    db.flush()
+    db.expire_all()
+    renumber_all_time(db, medium)
+    for period_id in periods:
+        renumber_period(db, period_id, medium)
+    db.flush()
+
+
+# --- Sessions --------------------------------------------------------------------------------
+
+SESSION_FIELDS = frozenset(
+    {
+        "status",
+        "start_date",
+        "start_precision",
+        "finish_date",
+        "finish_precision",
+        "period_id",
+        "quality",
+        "enjoyment",
+        "progress",
+        "note",
+        "platform_id",
+        "confirm_split",
+    }
+)
+
+
+def get_session(db: Session, session_id: uuid.UUID) -> EntrySession:
+    return _get(db, EntrySession, session_id, "session")
+
+
+def _rating(stars: float | None) -> int | None:
+    return None if stars is None else stars_to_rating(stars)
+
+
+def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any]) -> EntrySession:
+    """Apply the given fields. Ratings are in stars (0.5-5).
+
+    Editing either rating, or `confirm_split`, clears UNSPLIT. New dates put a dated session
+    into its PERIOD unless `period_id` is given too (a hand-set period wins).
+    """
+    unknown = set(changes) - SESSION_FIELDS
+    if unknown:
+        raise ValueError(f"unknown session fields: {sorted(unknown)}")
+    if "status" in changes:
+        session.status = Status(changes["status"])
+    dates_changed = False
+    for which in ("start", "finish"):
+        if f"{which}_date" in changes or f"{which}_precision" in changes:
+            day = changes.get(f"{which}_date", getattr(session, f"{which}_date"))
+            precision = changes.get(f"{which}_precision") or (
+                DatePrecision.DAY
+                if f"{which}_date" in changes
+                else getattr(session, f"{which}_precision")
+            )
+            value, precision = normalise_date(day, DatePrecision(precision))
+            setattr(session, f"{which}_date", value)
+            setattr(session, f"{which}_precision", precision)
+            dates_changed = True
+    for rating in ("quality", "enjoyment"):
+        if rating in changes:
+            setattr(session, rating, _rating(changes[rating]))
+            session.unsplit = False
+    if changes.get("confirm_split"):
+        session.unsplit = False
+    if "progress" in changes:
+        session.progress = changes["progress"]
+    if "note" in changes:
+        session.note = changes["note"] or None
+    if "platform_id" in changes:
+        platform_id = changes["platform_id"]
+        session.platform = (
+            None if platform_id is None else _get(db, Platform, platform_id, "platform")
+        )
+    if "period_id" in changes:
+        period_id = changes["period_id"]
+        session.period = None if period_id is None else _get(db, Period, period_id, "period")
+    elif dates_changed:
+        assign_period(session, list(db.scalars(select(Period))))
+    db.flush()
+    return session
+
+
+def add_session(db: Session, entry: Entry, changes: Mapping[str, Any]) -> EntrySession:
+    """A new Backlog SESSION after the latest (queue a replay), then the given fields."""
+    session = queue_replay(entry)
+    db.flush()
+    return update_session(db, session, changes) if changes else session
+
+
+def delete_session(db: Session, session: EntrySession) -> None:
+    entry = session.entry
+    if len(entry.sessions) <= 1:
+        raise LastSessionError("an entry keeps at least one session")
+    periods = set(
+        db.scalars(
+            select(PeriodFavourite.period_id).where(PeriodFavourite.session_id == session.id)
+        )
+    )
+    medium = entry.work.medium
+    entry.sessions.remove(session)
+    db.flush()
+    db.expire_all()
+    for period_id in periods:
+        renumber_period(db, period_id, medium)
+    db.flush()
+
+
+# --- Copies ----------------------------------------------------------------------------------
+
+
+def get_copy(db: Session, copy_id: uuid.UUID) -> Copy:
+    return _get(db, Copy, copy_id, "copy")
+
+
+def add_copy(db: Session, entry: Entry, platform_id: uuid.UUID, fmt: CopyFormat) -> Copy:
+    platform = _get(db, Platform, platform_id, "platform")
+    copy = Copy(entry=entry, platform=platform, format=fmt)
+    db.add(copy)
+    db.flush()
+    return copy
+
+
+def update_copy(
+    db: Session, copy: Copy, platform_id: uuid.UUID | None, fmt: CopyFormat | None
+) -> Copy:
+    if platform_id is not None:
+        copy.platform = _get(db, Platform, platform_id, "platform")
+    if fmt is not None:
+        copy.format = fmt
+    db.flush()
+    return copy
+
+
+def delete_copy(db: Session, copy: Copy) -> None:
+    db.delete(copy)
+    db.flush()
+
+
+# --- Pins ------------------------------------------------------------------------------------
+
+
+def pin(db: Session, entry: Entry) -> Entry:
+    """PIN the entry after the MEDIUM's other pinned entries (no change if already pinned)."""
+    if entry.pin_position is None:
+        last = db.scalar(
+            select(func.max(Entry.pin_position))
+            .join(Work, Work.id == Entry.work_id)
+            .where(Work.medium == entry.work.medium)
+        )
+        entry.pin_position = 0 if last is None else last + 1
+        db.flush()
+    return entry
+
+
+def unpin(db: Session, entry: Entry) -> Entry:
+    entry.pin_position = None
+    db.flush()
+    return entry
+
+
+def reorder_pins(db: Session, entry_ids: list[uuid.UUID]) -> list[Entry]:
+    """Pin the entries in the given order (a group's pinned rows after a drag)."""
+    entries = {
+        entry.id: entry for entry in db.scalars(select(Entry).where(Entry.id.in_(entry_ids)))
+    }
+    missing = [str(entry_id) for entry_id in entry_ids if entry_id not in entries]
+    if missing:
+        raise NotFoundError(f"entries not found: {', '.join(missing)}")
+    for position, entry_id in enumerate(entry_ids):
+        entries[entry_id].pin_position = position
+    db.flush()
+    return [entries[entry_id] for entry_id in entry_ids]

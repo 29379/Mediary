@@ -12,6 +12,7 @@ def load_metadata() -> MetaData:
     import mediary.imports.review
     import mediary.jobs.models
     import mediary.library.models
+    import mediary.preferences.models
     import mediary.views.models  # noqa: F401
 
     return Base.metadata

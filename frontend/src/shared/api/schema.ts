@@ -136,14 +136,1073 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/entries/{entry_id}/cover/fetch': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Fetch Cover
+     * @description Fetch a new cover: the first candidate not tried before. Its result says `fetched` or
+     *     `exhausted` (nothing new; the cover is unchanged).
+     */
+    post: operations['fetch_cover_api_entries__entry_id__cover_fetch_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/cover/candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cover Candidates
+     * @description Every COVER CANDIDATE from the medium's sources ("choose another").
+     */
+    get: operations['cover_candidates_api_entries__entry_id__cover_candidates_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/cover/choose': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Choose Cover
+     * @description Make a candidate (by URL) or an earlier cover (by id) the current cover.
+     */
+    post: operations['choose_cover_api_entries__entry_id__cover_choose_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/cover/upload': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Upload Cover
+     * @description Upload or paste an image (the raw bytes as the request body). It is auto-cropped and
+     *     becomes the current cover; re-crop it by hand afterwards if needed.
+     */
+    post: operations['upload_cover_api_entries__entry_id__cover_upload_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/cover/recrop': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Recrop Cover
+     * @description Crop the stored original again: automatically, or by hand with a box.
+     */
+    post: operations['recrop_cover_api_entries__entry_id__cover_recrop_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/cover/reject': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reject Cover
+     * @description Reject a cover (the current one by default); re-fetches skip it. Returns every cover of
+     *     the entry; the newest one not rejected becomes current.
+     */
+    post: operations['reject_cover_api_entries__entry_id__cover_reject_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/cover/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Accept Cover
+     * @description The crop is fine: the cover leaves COVERS TO CHECK.
+     */
+    post: operations['accept_cover_api_entries__entry_id__cover_accept_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/covers/to-check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Covers To Check
+     * @description COVERS TO CHECK: current covers whose auto-crop was unsure.
+     */
+    get: operations['covers_to_check_api_covers_to_check_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/covers/bulk-refetch': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Bulk Refetch
+     * @description Re-fetch covers for several entries in one job. The result lists each entry's outcome
+     *     (`fetched`, `exhausted` with a message, or `failed`).
+     */
+    post: operations['bulk_refetch_api_covers_bulk_refetch_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/covers/files/{kind}/{file_name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cover File
+     * @description A full / tile / thumb WebP derivative (URLs come with each cover).
+     */
+    get: operations['cover_file_api_covers_files__kind___file_name__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/covers/title-tile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Title Tile
+     * @description The TITLE TILE shown where an entry has no cover, at the medium's `kind` size.
+     */
+    get: operations['title_tile_api_covers_title_tile_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/covers/{cover_id}/original': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cover Original
+     * @description The stored original, for cropping by hand.
+     */
+    get: operations['cover_original_api_covers__cover_id__original_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sort-policies': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Policies */
+    get: operations['list_policies_api_sort_policies_get'];
+    put?: never;
+    /** Create Policy */
+    post: operations['create_policy_api_sort_policies_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sort-policies/defaults': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Defaults
+     * @description Scope ("all" or a MEDIUM) → its default policy id.
+     */
+    get: operations['get_defaults_api_sort_policies_defaults_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sort-policies/defaults/{scope}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Default */
+    put: operations['set_default_api_sort_policies_defaults__scope__put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sort-policies/{policy_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Policy */
+    get: operations['get_policy_api_sort_policies__policy_id__get'];
+    put?: never;
+    post?: never;
+    /** Delete Policy */
+    delete: operations['delete_policy_api_sort_policies__policy_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Policy */
+    patch: operations['update_policy_api_sort_policies__policy_id__patch'];
+    trace?: never;
+  };
+  '/api/views': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Views */
+    get: operations['list_views_api_views_get'];
+    put?: never;
+    /** Create View */
+    post: operations['create_view_api_views_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/views/{view_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get View */
+    get: operations['get_view_api_views__view_id__get'];
+    /** Replace View */
+    put: operations['replace_view_api_views__view_id__put'];
+    post?: never;
+    /** Delete View */
+    delete: operations['delete_view_api_views__view_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/library': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Library
+     * @description The library sorted and grouped by a SORT POLICY: `policy` if given, else the VIEW's,
+     *     else the MEDIUM's default, else the global one. Pinned items lead their group.
+     */
+    get: operations['get_library_api_library_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/periods': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Periods
+     * @description Every PERIOD: undated ones first, then by start date.
+     */
+    get: operations['list_periods_api_periods_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/platforms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Platforms */
+    get: operations['list_platforms_api_platforms_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Settings
+     * @description The user settings, with every MEDIUM's HALL OF FAME caps filled in.
+     */
+    get: operations['get_settings_api_settings_get'];
+    /**
+     * Put Settings
+     * @description Replace the user settings (title shown first, HALL OF FAME caps per MEDIUM).
+     */
+    put: operations['put_settings_api_settings_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Entry
+     * @description A new WORK + ENTRY with one Backlog session. 409 when an external ID is taken.
+     */
+    post: operations['create_entry_api_entries_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Entry */
+    get: operations['get_entry_api_entries__entry_id__get'];
+    put?: never;
+    post?: never;
+    /** Delete Entry */
+    delete: operations['delete_entry_api_entries__entry_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Entry */
+    patch: operations['update_entry_api_entries__entry_id__patch'];
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/sessions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Session
+     * @description Add a session after the latest one: with no body, a Backlog session (queue a replay).
+     */
+    post: operations['add_session_api_entries__entry_id__sessions_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/copies': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Copy */
+    post: operations['add_copy_api_entries__entry_id__copies_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/entries/{entry_id}/pin': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Pin Entry
+     * @description PIN the entry: it leads its group, after the entries pinned before it.
+     */
+    put: operations['pin_entry_api_entries__entry_id__pin_put'];
+    post?: never;
+    /** Unpin Entry */
+    delete: operations['unpin_entry_api_entries__entry_id__pin_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Session
+     * @description Delete a session; an entry's last session cannot be deleted (409).
+     */
+    delete: operations['delete_session_api_sessions__session_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Session */
+    patch: operations['update_session_api_sessions__session_id__patch'];
+    trace?: never;
+  };
+  '/api/copies/{copy_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Copy */
+    delete: operations['delete_copy_api_copies__copy_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Copy */
+    patch: operations['update_copy_api_copies__copy_id__patch'];
+    trace?: never;
+  };
+  '/api/pins/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Reorder Pins
+     * @description Pin the given entries in this order (a group's pinned rows after a drag).
+     */
+    put: operations['reorder_pins_api_pins_order_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/hall-of-fame': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Hall Of Fame
+     * @description The MEDIUM's ALL-TIME LIST and its PERIOD FAVOURITES, with caps and OVER CAP flags.
+     */
+    get: operations['get_hall_of_fame_api_hall_of_fame_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/hall-of-fame/all-time': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add All Time
+     * @description Add an entry to its medium's 🏆 list. A full list → 409 with the items to choose a
+     *     removal from (send it again with `replace_entry_id`); an OVER CAP list → 409 (trim first).
+     */
+    post: operations['add_all_time_api_hall_of_fame_all_time_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/hall-of-fame/all-time/{entry_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove All Time */
+    delete: operations['remove_all_time_api_hall_of_fame_all_time__entry_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/hall-of-fame/all-time/trim': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Trim All Time
+     * @description Remove several entries at once so an OVER CAP list is back within its cap.
+     */
+    post: operations['trim_all_time_api_hall_of_fame_all_time_trim_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/hall-of-fame/period-favourites': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Favourite
+     * @description Add a session to a PERIOD's ❤️ list (its own period by default). Full / OVER CAP lists
+     *     answer 409 like the all-time list (`replace_session_id` to swap one out).
+     */
+    post: operations['add_favourite_api_hall_of_fame_period_favourites_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/hall-of-fame/period-favourites/{period_id}/{session_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Favourite */
+    delete: operations['remove_favourite_api_hall_of_fame_period_favourites__period_id___session_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/hall-of-fame/period-favourites/{period_id}/trim': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Trim Period
+     * @description Remove several sessions at once so an OVER CAP period list is back within its cap.
+     */
+    post: operations['trim_period_api_hall_of_fame_period_favourites__period_id__trim_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AllTimeIn */
+    AllTimeIn: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /** Replace Entry Id */
+      replace_entry_id?: string | null;
+    };
+    /**
+     * BreakdownOut
+     * @description How the PRIORITY SCORE came about (lower = sooner).
+     */
+    BreakdownOut: {
+      /** Est Hours */
+      est_hours: number;
+      /** Length Estimated */
+      length_estimated: boolean;
+      /** Priority */
+      priority: number;
+      /** Priority Estimated */
+      priority_estimated: boolean;
+      /** Owned */
+      owned: boolean;
+      /** Length Term */
+      length_term: number;
+      /** Priority Term */
+      priority_term: number;
+      /** Owned Term */
+      owned_term: number;
+      /** Total */
+      total: number;
+    };
+    /** BulkRefetchIn */
+    BulkRefetchIn: {
+      /** Entry Ids */
+      entry_ids: string[];
+    };
+    /** CandidateOut */
+    CandidateOut: {
+      /** Url */
+      url: string;
+      /** Source */
+      source: string;
+      /** Kind */
+      kind: string;
+      /** Width */
+      width: number | null;
+      /** Height */
+      height: number | null;
+      /** Tried */
+      tried: boolean;
+      /** Rejected */
+      rejected: boolean;
+    };
+    /** CandidatesOut */
+    CandidatesOut: {
+      /** Candidates */
+      candidates: components['schemas']['CandidateOut'][];
+      /** Warnings */
+      warnings: string[];
+    };
+    /**
+     * ChooseIn
+     * @description A candidate URL (downloaded if new) or an earlier cover of the entry.
+     */
+    ChooseIn: {
+      /** Url */
+      url?: string | null;
+      /** Cover Id */
+      cover_id?: string | null;
+    };
+    /**
+     * CopyFormat
+     * @enum {string}
+     */
+    CopyFormat: 'physical' | 'digital';
+    /** CopyIn */
+    CopyIn: {
+      /**
+       * Platform Id
+       * Format: uuid
+       */
+      platform_id: string;
+      format: components['schemas']['CopyFormat'];
+    };
+    /** CopyOut */
+    CopyOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Platform Id
+       * Format: uuid
+       */
+      platform_id: string;
+      /** Platform Name */
+      platform_name: string;
+      format: components['schemas']['CopyFormat'];
+    };
+    /** CopyPatch */
+    CopyPatch: {
+      /** Platform Id */
+      platform_id?: string | null;
+      format?: components['schemas']['CopyFormat'] | null;
+    };
+    /** CoverFiles */
+    CoverFiles: {
+      /** Full */
+      full: string;
+      /** Tile */
+      tile: string;
+      /** Thumb */
+      thumb: string;
+    };
+    /** CoverOut */
+    CoverOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /** Source */
+      source: string;
+      /** Url */
+      url: string | null;
+      /**
+       * Fetched At
+       * Format: date-time
+       */
+      fetched_at: string;
+      /** Width */
+      width: number;
+      /** Height */
+      height: number;
+      /** Crop Box */
+      crop_box: number[] | null;
+      method: components['schemas']['CropMethod'];
+      /** Score */
+      score: number | null;
+      /** Rejected */
+      rejected: boolean;
+      /** Current */
+      current: boolean;
+      /** To Check */
+      to_check: boolean;
+      files: components['schemas']['CoverFiles'] | null;
+      /** Original */
+      original: string;
+    };
+    /** CoverRef */
+    CoverRef: {
+      /** Cover Id */
+      cover_id?: string | null;
+    };
+    /** CoverUrlsOut */
+    CoverUrlsOut: {
+      /** Thumb */
+      thumb: string;
+      /** Tile */
+      tile: string;
+      /** Generated */
+      generated: boolean;
+    };
+    /**
+     * CropMethod
+     * @description How a COVER's crop box was chosen.
+     * @enum {string}
+     */
+    CropMethod: 'none' | 'face' | 'saliency' | 'entropy' | 'manual';
+    /**
+     * DatePrecision
+     * @description How much of a stored date is known. `year` dates are stored as 1 Jan, `month` as day 1.
+     * @enum {string}
+     */
+    DatePrecision: 'day' | 'month' | 'year' | 'unknown';
+    /** DefaultIn */
+    DefaultIn: {
+      /**
+       * Policy Id
+       * Format: uuid
+       */
+      policy_id: string;
+    };
+    /** DuplicateOut */
+    DuplicateOut: {
+      /** Message */
+      message: string;
+      /** Entry Id */
+      entry_id: string | null;
+    };
+    /** DuplicateResponse */
+    DuplicateResponse: {
+      detail: components['schemas']['DuplicateOut'];
+    };
     /** Enrichment */
     Enrichment: {
       /** Limit */
       limit?: number | null;
+    };
+    /**
+     * EntryCreate
+     * @description A new entry, typed by hand or from a SOURCE candidate (pass its `external_ids`).
+     */
+    EntryCreate: {
+      medium: components['schemas']['Medium'];
+      /** Title */
+      title: string;
+      /** Polish Title */
+      polish_title?: string | null;
+      /** Release Date */
+      release_date?: string | null;
+      release_precision?: components['schemas']['DatePrecision'] | null;
+      /** Length */
+      length?: number | null;
+      /**
+       * External Ids
+       * @default {}
+       */
+      external_ids: {
+        [key: string]: string;
+      };
+      /**
+       * Details
+       * @default {}
+       */
+      details: {
+        [key: string]: unknown;
+      };
+      /** Priority */
+      priority?: number | null;
+    };
+    /** EntryOut */
+    EntryOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      work: components['schemas']['WorkOut'];
+      /** Priority */
+      priority: number | null;
+      /** Pin Position */
+      pin_position: number | null;
+      want: components['schemas']['Want'];
+      /** Tags */
+      tags: string[];
+      /** Custom Fields */
+      custom_fields: {
+        [key: string]: unknown;
+      };
+      status: components['schemas']['Status'];
+      /** Quality */
+      quality: number | null;
+      /** Enjoyment */
+      enjoyment: number | null;
+      /** Unsplit */
+      unsplit: boolean;
+      /** Sessions */
+      sessions: components['schemas']['SessionOut'][];
+      /** Copies */
+      copies: components['schemas']['CopyOut'][];
+      hof: components['schemas']['HofStateOut'];
+      cover: components['schemas']['CoverUrlsOut'];
+      /** Covers */
+      covers: components['schemas']['CoverOut'][];
+    };
+    /**
+     * EntryPatch
+     * @description Only the fields sent change. `priority: null` clears the PRIORITY.
+     */
+    EntryPatch: {
+      /** Priority */
+      priority?: number | null;
+      /** Tags */
+      tags?: string[] | null;
+      want?: components['schemas']['Want'] | null;
+    };
+    /** ExternalIdOut */
+    ExternalIdOut: {
+      /** Source */
+      source: string;
+      /** Value */
+      value: string;
+      /** Url */
+      url: string | null;
+    };
+    /** FavouriteIn */
+    FavouriteIn: {
+      /**
+       * Session Id
+       * Format: uuid
+       */
+      session_id: string;
+      /** Period Id */
+      period_id?: string | null;
+      /** Replace Session Id */
+      replace_session_id?: string | null;
+    };
+    /** GroupOut */
+    GroupOut: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /** Count */
+      count: number;
+      /** Items */
+      items: components['schemas']['LibraryItemOut'][];
+    };
+    /**
+     * GroupRule
+     * @description A group. An item matches when every condition the rule sets holds (unset = any).
+     */
+    GroupRule: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      hof_tier?: components['schemas']['HofTier'] | null;
+      /** Status */
+      status?: components['schemas']['Status'][] | null;
+      /** Unreleased */
+      unreleased?: boolean | null;
+      /** Pinned */
+      pinned?: boolean | null;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -156,6 +1215,101 @@ export interface components {
       status: string;
       /** Version */
       version: string;
+    };
+    /** HofCaps */
+    HofCaps: {
+      /** All Time */
+      all_time: number;
+      /** Period */
+      period: number;
+    };
+    /** HofConflict */
+    HofConflict: {
+      /** Message */
+      message: string;
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason: 'full' | 'over_cap';
+      /** Candidates */
+      candidates: components['schemas']['HofItemOut'][];
+    };
+    /** HofConflictResponse */
+    HofConflictResponse: {
+      detail: components['schemas']['HofConflict'];
+    };
+    /** HofFavouriteOut */
+    HofFavouriteOut: {
+      /**
+       * Period Id
+       * Format: uuid
+       */
+      period_id: string;
+      /** Period Name */
+      period_name: string;
+      /**
+       * Session Id
+       * Format: uuid
+       */
+      session_id: string;
+    };
+    /** HofItemOut */
+    HofItemOut: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /** Session Id */
+      session_id: string | null;
+      /** Title */
+      title: string;
+      /** Position */
+      position: number;
+    };
+    /** HofListOut */
+    HofListOut: {
+      /** Cap */
+      cap: number;
+      /** Over Cap */
+      over_cap: boolean;
+      /** Items */
+      items: components['schemas']['HofItemOut'][];
+    };
+    /** HofOut */
+    HofOut: {
+      medium: components['schemas']['Medium'];
+      all_time: components['schemas']['HofListOut'];
+      /** Periods */
+      periods: components['schemas']['PeriodListOut'][];
+    };
+    /** HofStateOut */
+    HofStateOut: {
+      /** All Time */
+      all_time: boolean;
+      /** All Time Position */
+      all_time_position: number | null;
+      /** Period Favourites */
+      period_favourites: components['schemas']['HofFavouriteOut'][];
+    };
+    /**
+     * HofTier
+     * @enum {string}
+     */
+    HofTier: 'all_time' | 'period';
+    /** ImportedScoreOut */
+    ImportedScoreOut: {
+      /** Source */
+      source: string;
+      /** Value */
+      value: number;
+      /** Scale Min */
+      scale_min: number;
+      /** Scale Max */
+      scale_max: number;
+      /** Rated On */
+      rated_on: string | null;
     };
     /** JobOut */
     JobOut: {
@@ -199,6 +1353,185 @@ export interface components {
      * @enum {string}
      */
     JobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
+    /** LibraryItemOut */
+    LibraryItemOut: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /**
+       * Work Id
+       * Format: uuid
+       */
+      work_id: string;
+      medium: components['schemas']['Medium'];
+      /** Title */
+      title: string;
+      /** Original Title */
+      original_title: string;
+      /** Polish Title */
+      polish_title: string | null;
+      /** Release Date */
+      release_date: string | null;
+      release_precision: components['schemas']['DatePrecision'];
+      /** Release Year */
+      release_year: number | null;
+      /** Unreleased */
+      unreleased: boolean;
+      /** Length */
+      length: number | null;
+      /** Priority */
+      priority: number | null;
+      /** Pin Position */
+      pin_position: number | null;
+      /** Owned */
+      owned: boolean;
+      want: components['schemas']['Want'];
+      /** Tags */
+      tags: string[];
+      status: components['schemas']['Status'];
+      /** Quality */
+      quality: number | null;
+      /** Enjoyment */
+      enjoyment: number | null;
+      /** Unsplit */
+      unsplit: boolean;
+      /** Finish Date */
+      finish_date: string | null;
+      /** Platform */
+      platform: string | null;
+      /** All Time */
+      all_time: boolean;
+      /** Period Favourite */
+      period_favourite: boolean;
+      /** Note Excerpt */
+      note_excerpt: string | null;
+      cover: components['schemas']['CoverUrlsOut'];
+      breakdown: components['schemas']['BreakdownOut'];
+    };
+    /** LibraryOut */
+    LibraryOut: {
+      medium: components['schemas']['Medium'] | null;
+      /** Policy Id */
+      policy_id: string | null;
+      /** Policy Name */
+      policy_name: string;
+      /** Total */
+      total: number;
+      /** Groups */
+      groups: components['schemas']['GroupOut'][];
+    };
+    /**
+     * Medium
+     * @enum {string}
+     */
+    Medium: 'game' | 'book' | 'film' | 'tv' | 'album';
+    /**
+     * PeriodKind
+     * @enum {string}
+     */
+    PeriodKind: 'yearly' | 'custom';
+    /** PeriodListOut */
+    PeriodListOut: {
+      /** Cap */
+      cap: number;
+      /** Over Cap */
+      over_cap: boolean;
+      /** Items */
+      items: components['schemas']['HofItemOut'][];
+      /**
+       * Period Id
+       * Format: uuid
+       */
+      period_id: string;
+      /** Period Name */
+      period_name: string;
+    };
+    /** PeriodOut */
+    PeriodOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      kind: components['schemas']['PeriodKind'];
+      /** Start Date */
+      start_date: string | null;
+      /** End Date */
+      end_date: string | null;
+    };
+    /** PinOrderIn */
+    PinOrderIn: {
+      /** Entry Ids */
+      entry_ids: string[];
+    };
+    /** PinOut */
+    PinOut: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /** Pin Position */
+      pin_position: number;
+    };
+    /** PlatformOut */
+    PlatformOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+    };
+    /** PolicyIn */
+    PolicyIn: {
+      /** Name */
+      name: string;
+      config: components['schemas']['SortPolicyConfig'];
+    };
+    /** PolicyOut */
+    PolicyOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      config: components['schemas']['SortPolicyConfig'];
+      /** Default For */
+      default_for: string[];
+    };
+    /** PolicyPatch */
+    PolicyPatch: {
+      /** Name */
+      name?: string | null;
+      config?: components['schemas']['SortPolicyConfig'] | null;
+    };
+    /** Preferences */
+    Preferences: {
+      /** @default original */
+      title_first: components['schemas']['TitleFirst'];
+      /**
+       * Hof Caps
+       * @default {}
+       */
+      hof_caps: {
+        [key: string]: components['schemas']['HofCaps'];
+      };
+    };
+    /** RecropIn */
+    RecropIn: {
+      /** Cover Id */
+      cover_id?: string | null;
+      /** Box */
+      box?: number[] | null;
+    };
     /** Resolution */
     Resolution: {
       action: components['schemas']['ReviewAction'];
@@ -255,6 +1588,115 @@ export interface components {
      * @enum {string}
      */
     ReviewState: 'open' | 'confirmed' | 'picked' | 'unmatched';
+    /**
+     * ScoreWeights
+     * @description The score weights of a SORT POLICY.
+     */
+    ScoreWeights: {
+      /** Length */
+      length: number;
+      /** Priority */
+      priority: number;
+      /** Owned */
+      owned: number;
+    };
+    /**
+     * SessionIn
+     * @description Only the fields sent change. Dates take a precision (day when left out); a date of
+     *     null clears it. Editing a rating or `confirm_split` clears UNSPLIT. `period_id` sets the
+     *     PERIOD by hand; otherwise new dates place the session in its period.
+     */
+    SessionIn: {
+      status?: components['schemas']['Status'] | null;
+      /** Start Date */
+      start_date?: string | null;
+      start_precision?: components['schemas']['DatePrecision'] | null;
+      /** Finish Date */
+      finish_date?: string | null;
+      finish_precision?: components['schemas']['DatePrecision'] | null;
+      /** Period Id */
+      period_id?: string | null;
+      /** Quality */
+      quality?: number | null;
+      /** Enjoyment */
+      enjoyment?: number | null;
+      /** Progress */
+      progress?: number | null;
+      /** Note */
+      note?: string | null;
+      /** Platform Id */
+      platform_id?: string | null;
+      /**
+       * Confirm Split
+       * @default false
+       */
+      confirm_split: boolean;
+    };
+    /** SessionOut */
+    SessionOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Sequence */
+      sequence: number;
+      status: components['schemas']['Status'];
+      /** Start Date */
+      start_date: string | null;
+      start_precision: components['schemas']['DatePrecision'];
+      /** Finish Date */
+      finish_date: string | null;
+      finish_precision: components['schemas']['DatePrecision'];
+      /** Period Id */
+      period_id: string | null;
+      /** Period Name */
+      period_name: string | null;
+      /** Quality */
+      quality: number | null;
+      /** Enjoyment */
+      enjoyment: number | null;
+      /** Unsplit */
+      unsplit: boolean;
+      /** Progress */
+      progress: number | null;
+      /** Note */
+      note: string | null;
+      /** Platform Id */
+      platform_id: string | null;
+      /** Platform Name */
+      platform_name: string | null;
+      /** Imported Scores */
+      imported_scores: components['schemas']['ImportedScoreOut'][];
+      /** Favourite In */
+      favourite_in: string[];
+    };
+    /**
+     * SortField
+     * @enum {string}
+     */
+    SortField:
+      'score' | 'quality' | 'enjoyment' | 'title' | 'release_year' | 'finish_date' | 'added_date';
+    /** SortKey */
+    SortKey: {
+      key: components['schemas']['SortField'];
+      /**
+       * Descending
+       * @default false
+       */
+      descending: boolean;
+    };
+    /**
+     * SortPolicyConfig
+     * @description What a SORT POLICY stores (as JSON).
+     */
+    SortPolicyConfig: {
+      /** Groups */
+      groups: components['schemas']['GroupRule'][];
+      /** Sort */
+      sort: components['schemas']['SortKey'][];
+      weights: components['schemas']['ScoreWeights'];
+    };
     /** SpreadsheetImport */
     SpreadsheetImport: {
       /** Path */
@@ -264,6 +1706,41 @@ export interface components {
        * @default false
        */
       dry_run: boolean;
+      /**
+       * Covers
+       * @default false
+       */
+      covers: boolean;
+    };
+    /**
+     * Status
+     * @enum {string}
+     */
+    Status: 'backlog' | 'in_progress' | 'paused' | 'finished' | 'dropped';
+    /**
+     * TitleFirst
+     * @enum {string}
+     */
+    TitleFirst: 'original' | 'polish';
+    /** ToCheckOut */
+    ToCheckOut: {
+      cover: components['schemas']['CoverOut'];
+      /** Title */
+      title: string;
+      /** Year */
+      year: number | null;
+    };
+    /** TrimAllTimeIn */
+    TrimAllTimeIn: {
+      medium: components['schemas']['Medium'];
+      /** Entry Ids */
+      entry_ids: string[];
+    };
+    /** TrimPeriodIn */
+    TrimPeriodIn: {
+      medium: components['schemas']['Medium'];
+      /** Session Ids */
+      session_ids: string[];
     };
     /** ValidationError */
     ValidationError: {
@@ -277,6 +1754,86 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** ViewIn */
+    ViewIn: {
+      /** Name */
+      name: string;
+      medium?: components['schemas']['Medium'] | null;
+      /** @default table */
+      layout: components['schemas']['ViewLayout'];
+      /**
+       * Columns
+       * @default []
+       */
+      columns: string[];
+      /**
+       * Filters
+       * @default {}
+       */
+      filters: {
+        [key: string]: unknown;
+      };
+      /** Policy Id */
+      policy_id?: string | null;
+    };
+    /**
+     * ViewLayout
+     * @enum {string}
+     */
+    ViewLayout: 'table' | 'grid';
+    /** ViewOut */
+    ViewOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      medium: components['schemas']['Medium'] | null;
+      layout: components['schemas']['ViewLayout'];
+      /** Columns */
+      columns: string[];
+      /** Filters */
+      filters: {
+        [key: string]: unknown;
+      };
+      /** Policy Id */
+      policy_id: string | null;
+    };
+    /**
+     * Want
+     * @enum {string}
+     */
+    Want: 'physical' | 'digital' | 'either' | 'no';
+    /** WorkOut */
+    WorkOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      medium: components['schemas']['Medium'];
+      /** Title */
+      title: string;
+      /** Original Title */
+      original_title: string;
+      /** Polish Title */
+      polish_title: string | null;
+      /** Release Date */
+      release_date: string | null;
+      release_precision: components['schemas']['DatePrecision'];
+      /** Length */
+      length: number | null;
+      /** Length Unit */
+      length_unit: string;
+      /** Details */
+      details: {
+        [key: string]: unknown;
+      };
+      /** External Ids */
+      external_ids: components['schemas']['ExternalIdOut'][];
     };
   };
   responses: never;
@@ -488,6 +2045,1575 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  fetch_cover_api_entries__entry_id__cover_fetch_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  cover_candidates_api_entries__entry_id__cover_candidates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CandidatesOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  choose_cover_api_entries__entry_id__cover_choose_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChooseIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  upload_cover_api_entries__entry_id__cover_upload_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'image/*': string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  recrop_cover_api_entries__entry_id__cover_recrop_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecropIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  reject_cover_api_entries__entry_id__cover_reject_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CoverRef'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CoverOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  accept_cover_api_entries__entry_id__cover_accept_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CoverRef'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CoverOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  covers_to_check_api_covers_to_check_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ToCheckOut'][];
+        };
+      };
+    };
+  };
+  bulk_refetch_api_covers_bulk_refetch_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BulkRefetchIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  cover_file_api_covers_files__kind___file_name__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: 'full' | 'tile' | 'thumb';
+        file_name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  title_tile_api_covers_title_tile_get: {
+    parameters: {
+      query: {
+        title: string;
+        medium?: components['schemas']['Medium'];
+        kind?: 'full' | 'tile' | 'thumb';
+        year?: number | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'image/webp': unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  cover_original_api_covers__cover_id__original_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cover_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_policies_api_sort_policies_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PolicyOut'][];
+        };
+      };
+    };
+  };
+  create_policy_api_sort_policies_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PolicyIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PolicyOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_defaults_api_sort_policies_defaults_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            [key: string]: string;
+          };
+        };
+      };
+    };
+  };
+  set_default_api_sort_policies_defaults__scope__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        scope: 'all' | components['schemas']['Medium'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DefaultIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            [key: string]: string;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_policy_api_sort_policies__policy_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        policy_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PolicyOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_policy_api_sort_policies__policy_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        policy_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_policy_api_sort_policies__policy_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        policy_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PolicyPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PolicyOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_views_api_views_get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'] | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ViewOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_view_api_views_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ViewIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ViewOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_view_api_views__view_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        view_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ViewOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  replace_view_api_views__view_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        view_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ViewIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ViewOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_view_api_views__view_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        view_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_library_api_library_get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'] | null;
+        view?: string | null;
+        policy?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LibraryOut'];
+        };
+      };
+      /** @description unknown view or policy */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_periods_api_periods_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PeriodOut'][];
+        };
+      };
+    };
+  };
+  list_platforms_api_platforms_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformOut'][];
+        };
+      };
+    };
+  };
+  get_settings_api_settings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Preferences'];
+        };
+      };
+    };
+  };
+  put_settings_api_settings_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Preferences'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Preferences'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_entry_api_entries_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EntryCreate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DuplicateResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_entry_api_entries__entry_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_entry_api_entries__entry_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_entry_api_entries__entry_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EntryPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_session_api_entries__entry_id__sessions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['SessionIn'] | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_copy_api_entries__entry_id__copies_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CopyIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  pin_entry_api_entries__entry_id__pin_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  unpin_entry_api_entries__entry_id__pin_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_session_api_sessions__session_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description the last session */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_session_api_sessions__session_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SessionIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_copy_api_copies__copy_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        copy_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_copy_api_copies__copy_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        copy_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CopyPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  reorder_pins_api_pins_order_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PinOrderIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PinOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_hall_of_fame_api_hall_of_fame_get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_all_time_api_hall_of_fame_all_time_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AllTimeIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofOut'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofConflictResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_all_time_api_hall_of_fame_all_time__entry_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  trim_all_time_api_hall_of_fame_all_time_trim_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TrimAllTimeIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_favourite_api_hall_of_fame_period_favourites_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FavouriteIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofOut'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofConflictResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_favourite_api_hall_of_fame_period_favourites__period_id___session_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        period_id: string;
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  trim_period_api_hall_of_fame_period_favourites__period_id__trim_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        period_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TrimPeriodIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HofOut'];
         };
       };
       /** @description Validation Error */

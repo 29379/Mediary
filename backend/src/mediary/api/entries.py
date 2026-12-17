@@ -1,0 +1,486 @@
+"""ENTRY, SESSION, COPY and PIN routes (thin; logic in mediary.library.service).
+
+Every change returns the whole entry as the entry page shows it.
+"""
+
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date
+from typing import Annotated, Any
+
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from mediary.api.covers import CoverOut
+from mediary.api.deps import Db
+from mediary.covers import service as covers
+from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
+from mediary.library import service
+from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status, Want
+from mediary.library.listing import build_item, cover_urls
+from mediary.library.media import load_media_settings
+from mediary.library.models import Copy, Entry, EntrySession
+from mediary.library.rules import latest_session, rating_to_stars, representative_ratings
+from mediary.preferences.service import display_title, load_preferences
+
+router = APIRouter(prefix="/api/entries", tags=["entries"])
+session_router = APIRouter(prefix="/api/sessions", tags=["entries"])
+copy_router = APIRouter(prefix="/api/copies", tags=["entries"])
+pin_router = APIRouter(prefix="/api/pins", tags=["entries"])
+
+Stars = Annotated[float, Field(ge=0.5, le=5, multiple_of=0.5)]
+Priority = Annotated[int, Field(ge=1, le=10)]
+
+# --- Output ----------------------------------------------------------------------------------
+
+
+class ExternalIdOut(BaseModel):
+    source: str
+    value: str
+    url: str | None
+
+
+class WorkOut(BaseModel):
+    id: uuid.UUID
+    medium: Medium
+    title: str  # by the title-language preference
+    original_title: str
+    polish_title: str | None
+    release_date: date | None
+    release_precision: DatePrecision
+    length: float | None
+    length_unit: str
+    details: dict[str, Any]
+    external_ids: list[ExternalIdOut]
+
+
+class ImportedScoreOut(BaseModel):
+    source: str
+    value: float
+    scale_min: float
+    scale_max: float
+    rated_on: date | None
+
+
+class SessionOut(BaseModel):
+    id: uuid.UUID
+    sequence: int
+    status: Status
+    start_date: date | None
+    start_precision: DatePrecision
+    finish_date: date | None
+    finish_precision: DatePrecision
+    period_id: uuid.UUID | None
+    period_name: str | None
+    quality: float | None  # stars, 0.5-5
+    enjoyment: float | None
+    unsplit: bool
+    progress: float | None
+    note: str | None
+    platform_id: uuid.UUID | None
+    platform_name: str | None
+    imported_scores: list[ImportedScoreOut]
+    favourite_in: list[uuid.UUID]  # PERIODS whose favourites (❤️) hold this session
+
+
+class CopyOut(BaseModel):
+    id: uuid.UUID
+    platform_id: uuid.UUID
+    platform_name: str
+    format: CopyFormat
+
+
+class HofFavouriteOut(BaseModel):
+    period_id: uuid.UUID
+    period_name: str
+    session_id: uuid.UUID
+
+
+class HofStateOut(BaseModel):
+    all_time: bool
+    all_time_position: int | None
+    period_favourites: list[HofFavouriteOut]
+
+
+class CoverUrlsOut(BaseModel):
+    thumb: str
+    tile: str
+    generated: bool  # a TITLE TILE: no cover yet
+
+
+class EntryOut(BaseModel):
+    id: uuid.UUID
+    work: WorkOut
+    priority: int | None
+    pin_position: int | None
+    want: Want
+    tags: list[str]
+    custom_fields: dict[str, Any]
+    status: Status
+    quality: float | None  # the representative (latest rated) session's, in stars
+    enjoyment: float | None
+    unsplit: bool
+    sessions: list[SessionOut]  # newest first
+    copies: list[CopyOut]
+    hof: HofStateOut
+    cover: CoverUrlsOut
+    covers: list[CoverOut]  # history, newest first
+
+
+class DuplicateOut(BaseModel):
+    message: str
+    entry_id: uuid.UUID | None  # the entry that has the external ID
+
+
+class DuplicateResponse(BaseModel):
+    detail: DuplicateOut
+
+
+def stars(rating: int | None) -> float | None:
+    return None if rating is None else rating_to_stars(rating)
+
+
+def _session_out(session: EntrySession, favourites: list[PeriodFavourite]) -> SessionOut:
+    return SessionOut(
+        id=session.id,
+        sequence=session.sequence,
+        status=session.status,
+        start_date=session.start_date,
+        start_precision=session.start_precision,
+        finish_date=session.finish_date,
+        finish_precision=session.finish_precision,
+        period_id=session.period_id,
+        period_name=session.period.name if session.period else None,
+        quality=stars(session.quality),
+        enjoyment=stars(session.enjoyment),
+        unsplit=session.unsplit,
+        progress=session.progress,
+        note=session.note,
+        platform_id=session.platform_id,
+        platform_name=session.platform.name if session.platform else None,
+        imported_scores=[
+            ImportedScoreOut(
+                source=score.source,
+                value=score.value,
+                scale_min=score.scale_min,
+                scale_max=score.scale_max,
+                rated_on=score.rated_on,
+            )
+            for score in session.imported_scores
+        ],
+        favourite_in=[fav.period_id for fav in favourites if fav.session_id == session.id],
+    )
+
+
+def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
+    """The entry as stored now (pending changes flushed, stale objects reloaded)."""
+    db.flush()
+    db.expire_all()
+    try:
+        entry = service.load_entry(db, entry_id)
+    except service.NotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+    preferences = load_preferences(db)
+    work = entry.work
+    session_ids = [session.id for session in entry.sessions]
+    all_time = db.scalar(select(AllTimeItem).where(AllTimeItem.entry_id == entry.id))
+    favourites = list(
+        db.scalars(select(PeriodFavourite).where(PeriodFavourite.session_id.in_(session_ids)))
+    )
+    history = covers.entry_covers(db, entry.id)
+    current = next((c for c in history if c.current and not c.rejected), None)
+    item = build_item(
+        entry, preferences, all_time=all_time is not None, period_favourite=bool(favourites)
+    )
+    urls = cover_urls(item, current.derivative_key if current else None)
+    ratings = representative_ratings(entry)
+    return EntryOut(
+        id=entry.id,
+        work=WorkOut(
+            id=work.id,
+            medium=work.medium,
+            title=display_title(work.original_title, work.polish_title, preferences),
+            original_title=work.original_title,
+            polish_title=work.polish_title,
+            release_date=work.release_date,
+            release_precision=work.release_precision,
+            length=work.length,
+            length_unit=load_media_settings()[work.medium].length_unit,
+            details=work.details,
+            external_ids=[
+                ExternalIdOut(
+                    source=i.source, value=i.value, url=service.external_link(i.source, i.value)
+                )
+                for i in sorted(work.external_ids, key=lambda i: i.source)
+            ],
+        ),
+        priority=entry.priority,
+        pin_position=entry.pin_position,
+        want=entry.want,
+        tags=sorted(tag.name for tag in entry.tags),
+        custom_fields=entry.custom_fields,
+        status=latest_session(entry.sessions).status,
+        quality=stars(ratings.quality) if ratings else None,
+        enjoyment=stars(ratings.enjoyment) if ratings else None,
+        unsplit=ratings.session.unsplit if ratings else False,
+        sessions=[
+            _session_out(session, favourites)
+            for session in sorted(entry.sessions, key=lambda s: s.sequence, reverse=True)
+        ],
+        copies=[
+            CopyOut(
+                id=c.id, platform_id=c.platform_id, platform_name=c.platform.name, format=c.format
+            )
+            for c in entry.copies
+        ],
+        hof=HofStateOut(
+            all_time=all_time is not None,
+            all_time_position=all_time.position if all_time else None,
+            period_favourites=[
+                HofFavouriteOut(
+                    period_id=f.period_id, period_name=f.period.name, session_id=f.session_id
+                )
+                for f in favourites
+            ],
+        ),
+        cover=CoverUrlsOut(thumb=urls.thumb, tile=urls.tile, generated=urls.generated),
+        covers=[CoverOut.of(cover) for cover in history],
+    )
+
+
+# --- Input -----------------------------------------------------------------------------------
+
+
+class EntryCreate(BaseModel):
+    """A new entry, typed by hand or from a SOURCE candidate (pass its `external_ids`)."""
+
+    medium: Medium
+    title: str = Field(min_length=1)
+    polish_title: str | None = None
+    release_date: date | None = None
+    release_precision: DatePrecision | None = None  # default: day when a date is given
+    length: float | None = Field(default=None, ge=0)
+    external_ids: dict[str, str] = {}
+    details: dict[str, Any] = {}
+    priority: Priority | None = None
+
+
+class EntryPatch(BaseModel):
+    """Only the fields sent change. `priority: null` clears the PRIORITY."""
+
+    priority: Priority | None = None
+    tags: list[str] | None = None
+    want: Want | None = None
+
+
+class SessionIn(BaseModel):
+    """Only the fields sent change. Dates take a precision (day when left out); a date of
+    null clears it. Editing a rating or `confirm_split` clears UNSPLIT. `period_id` sets the
+    PERIOD by hand; otherwise new dates place the session in its period."""
+
+    status: Status | None = None
+    start_date: date | None = None
+    start_precision: DatePrecision | None = None
+    finish_date: date | None = None
+    finish_precision: DatePrecision | None = None
+    period_id: uuid.UUID | None = None
+    quality: Stars | None = None
+    enjoyment: Stars | None = None
+    progress: float | None = Field(default=None, ge=0)
+    note: str | None = None
+    platform_id: uuid.UUID | None = None
+    confirm_split: bool = False
+
+
+class CopyIn(BaseModel):
+    platform_id: uuid.UUID
+    format: CopyFormat
+
+
+class CopyPatch(BaseModel):
+    platform_id: uuid.UUID | None = None
+    format: CopyFormat | None = None
+
+
+class PinOrderIn(BaseModel):
+    entry_ids: list[uuid.UUID] = Field(min_length=1)
+
+
+class PinOut(BaseModel):
+    entry_id: uuid.UUID
+    pin_position: int
+
+
+# Fields that cannot be null: a null for them means "leave as is".
+_NOT_NULL = {"status", "start_precision", "finish_precision", "confirm_split", "tags", "want"}
+
+
+def changes_of(body: BaseModel) -> dict[str, Any]:
+    return {
+        key: value
+        for key, value in body.model_dump(exclude_unset=True).items()
+        if not (key in _NOT_NULL and value is None)
+    }
+
+
+def _entry(db: Session, entry_id: uuid.UUID) -> Entry:
+    try:
+        return service.load_entry(db, entry_id)
+    except service.NotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+def _session(db: Session, session_id: uuid.UUID) -> EntrySession:
+    try:
+        return service.get_session(db, session_id)
+    except service.NotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@contextmanager
+def _invalid_input() -> Iterator[None]:
+    """Bad references and values in a change are the client's error (422)."""
+    try:
+        yield
+    except (service.NotFoundError, ValueError) as error:
+        raise HTTPException(422, str(error)) from error
+
+
+# --- Entries ---------------------------------------------------------------------------------
+
+
+@router.post("", status_code=201, responses={409: {"model": DuplicateResponse}})
+def create_entry(body: EntryCreate, db: Db) -> EntryOut:
+    """A new WORK + ENTRY with one Backlog session. 409 when an external ID is taken."""
+    precision = body.release_precision or (
+        DatePrecision.DAY if body.release_date else DatePrecision.UNKNOWN
+    )
+    new = service.NewWork(
+        medium=body.medium,
+        title=body.title.strip(),
+        polish_title=body.polish_title,
+        release_date=body.release_date,
+        release_precision=precision,
+        length=body.length,
+        external_ids=body.external_ids,
+        details=body.details,
+        priority=body.priority,
+    )
+    try:
+        entry = service.create_entry(db, new)
+    except service.DuplicateWorkError as error:
+        detail = DuplicateOut(message=str(error), entry_id=error.entry_id)
+        raise HTTPException(409, detail.model_dump(mode="json")) from error
+    return entry_out(db, entry.id)
+
+
+@router.get("/{entry_id}")
+def get_entry(entry_id: uuid.UUID, db: Db) -> EntryOut:
+    return entry_out(db, entry_id)
+
+
+@router.patch("/{entry_id}")
+def update_entry(entry_id: uuid.UUID, body: EntryPatch, db: Db) -> EntryOut:
+    service.update_entry(db, _entry(db, entry_id), changes_of(body))
+    return entry_out(db, entry_id)
+
+
+@router.delete("/{entry_id}", status_code=204)
+def delete_entry(entry_id: uuid.UUID, db: Db) -> Response:
+    service.delete_entry(db, _entry(db, entry_id))
+    return Response(status_code=204)
+
+
+# --- Sessions --------------------------------------------------------------------------------
+
+
+@router.post("/{entry_id}/sessions", status_code=201)
+def add_session(entry_id: uuid.UUID, db: Db, body: SessionIn | None = None) -> EntryOut:
+    """Add a session after the latest one: with no body, a Backlog session (queue a replay)."""
+    entry = _entry(db, entry_id)
+    with _invalid_input():
+        service.add_session(db, entry, changes_of(body) if body is not None else {})
+    return entry_out(db, entry_id)
+
+
+@session_router.patch("/{session_id}")
+def update_session(session_id: uuid.UUID, body: SessionIn, db: Db) -> EntryOut:
+    session = _session(db, session_id)
+    with _invalid_input():
+        service.update_session(db, session, changes_of(body))
+    return entry_out(db, session.entry_id)
+
+
+@session_router.delete("/{session_id}", responses={409: {"description": "the last session"}})
+def delete_session(session_id: uuid.UUID, db: Db) -> EntryOut:
+    """Delete a session; an entry's last session cannot be deleted (409)."""
+    session = _session(db, session_id)
+    entry_id = session.entry_id
+    try:
+        service.delete_session(db, session)
+    except service.LastSessionError as error:
+        raise HTTPException(409, str(error)) from error
+    return entry_out(db, entry_id)
+
+
+# --- Copies ----------------------------------------------------------------------------------
+
+
+@router.post("/{entry_id}/copies", status_code=201)
+def add_copy(entry_id: uuid.UUID, body: CopyIn, db: Db) -> EntryOut:
+    entry = _entry(db, entry_id)
+    with _invalid_input():
+        service.add_copy(db, entry, body.platform_id, body.format)
+    return entry_out(db, entry_id)
+
+
+def _copy_entry(db: Session, copy_id: uuid.UUID) -> tuple[Copy, uuid.UUID]:
+    try:
+        copy = service.get_copy(db, copy_id)
+    except service.NotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+    return copy, copy.entry_id
+
+
+@copy_router.patch("/{copy_id}")
+def update_copy(copy_id: uuid.UUID, body: CopyPatch, db: Db) -> EntryOut:
+    copy, entry_id = _copy_entry(db, copy_id)
+    with _invalid_input():
+        service.update_copy(db, copy, body.platform_id, body.format)
+    return entry_out(db, entry_id)
+
+
+@copy_router.delete("/{copy_id}")
+def delete_copy(copy_id: uuid.UUID, db: Db) -> EntryOut:
+    copy, entry_id = _copy_entry(db, copy_id)
+    service.delete_copy(db, copy)
+    return entry_out(db, entry_id)
+
+
+# --- Pins ------------------------------------------------------------------------------------
+
+
+@router.put("/{entry_id}/pin")
+def pin_entry(entry_id: uuid.UUID, db: Db) -> EntryOut:
+    """PIN the entry: it leads its group, after the entries pinned before it."""
+    service.pin(db, _entry(db, entry_id))
+    return entry_out(db, entry_id)
+
+
+@router.delete("/{entry_id}/pin")
+def unpin_entry(entry_id: uuid.UUID, db: Db) -> EntryOut:
+    service.unpin(db, _entry(db, entry_id))
+    return entry_out(db, entry_id)
+
+
+@pin_router.put("/order")
+def reorder_pins(body: PinOrderIn, db: Db) -> list[PinOut]:
+    """Pin the given entries in this order (a group's pinned rows after a drag)."""
+    try:
+        entries = service.reorder_pins(db, body.entry_ids)
+    except service.NotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+    return [PinOut(entry_id=e.id, pin_position=e.pin_position or 0) for e in entries]
