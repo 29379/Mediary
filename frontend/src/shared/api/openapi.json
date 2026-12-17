@@ -2567,6 +2567,111 @@
           }
         }
       }
+    },
+    "/api/search": {
+      "get": {
+        "tags": [
+          "quick-add"
+        ],
+        "summary": "Search Works",
+        "description": "Search the MEDIUM's SOURCES and merge hits that share an external ID.",
+        "operationId": "search_works_api_search_get",
+        "parameters": [
+          {
+            "name": "medium",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Medium"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quick-add": {
+      "post": {
+        "tags": [
+          "quick-add"
+        ],
+        "summary": "Quick Add",
+        "description": "Create the WORK, ENTRY and SESSION, then fetch metadata and the cover in a job.\n409 when one of the external IDs is already in the library.",
+        "operationId": "quick_add_api_quick_add_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickAddIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickAddOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3078,6 +3183,56 @@
           "policy_id"
         ],
         "title": "DefaultIn"
+      },
+      "DoneIn": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "default": "finished"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number",
+                "multipleOf": 0.5,
+                "maximum": 5.0,
+                "minimum": 0.5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "enjoyment": {
+            "anyOf": [
+              {
+                "type": "number",
+                "multipleOf": 0.5,
+                "maximum": 5.0,
+                "minimum": 0.5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enjoyment"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "DoneIn",
+        "description": "Already played: finished or dropped today (so in today's PERIOD), rated and noted."
       },
       "DuplicateOut": {
         "properties": {
@@ -4470,6 +4625,125 @@
         "type": "object",
         "title": "Preferences"
       },
+      "QuickAddIn": {
+        "properties": {
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "polish_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polish Title"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_precision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatePrecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "length": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length"
+          },
+          "external_ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "External Ids",
+            "default": {}
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "default": {}
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DoneIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "medium",
+          "title"
+        ],
+        "title": "QuickAddIn",
+        "description": "The entry (from a search hit's fields, or typed by hand) and, unless it goes to the\nbacklog, how it went (`done`)."
+      },
+      "QuickAddOut": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/EntryOut"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry",
+          "job_id"
+        ],
+        "title": "QuickAddOut"
+      },
       "RecropIn": {
         "properties": {
           "cover_id": {
@@ -4519,13 +4793,40 @@
               }
             ],
             "title": "Candidate Index"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
           }
         },
         "type": "object",
         "required": [
           "action"
         ],
-        "title": "Resolution"
+        "title": "Resolution",
+        "description": "`pick` needs one of: `candidate_index`; `candidate`, a hit from a manual search\n(`GET /api/search`), added to the item's candidates; or, for a conflict, `fields`,\nwhich candidate fills each field (e.g. `{\"quality\": 0, \"enjoyment\": 1}`)."
       },
       "ReviewAction": {
         "type": "string",
@@ -4662,6 +4963,148 @@
         ],
         "title": "ScoreWeights",
         "description": "The score weights of a SORT POLICY."
+      },
+      "SearchHitOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "polish_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polish Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_precision": {
+            "$ref": "#/components/schemas/DatePrecision"
+          },
+          "external_ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "External Ids"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "source_id",
+          "sources",
+          "title",
+          "polish_title",
+          "year",
+          "release_date",
+          "release_precision",
+          "external_ids",
+          "cover_url",
+          "kind",
+          "entry_id"
+        ],
+        "title": "SearchHitOut",
+        "description": "One WORK, merged from every SOURCE that found it. `source` + `source_id` is the\nleading hit (send the whole hit as an IMPORT REVIEW `candidate`)."
+      },
+      "SearchOut": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHitOut"
+            },
+            "type": "array",
+            "title": "Hits"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hits",
+          "warnings"
+        ],
+        "title": "SearchOut"
       },
       "SessionIn": {
         "properties": {

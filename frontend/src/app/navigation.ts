@@ -33,7 +33,4 @@ export const PLACEHOLDER_PAGES: readonly { path: string; title: string }[] = [
   { path: 'tier-lists', title: 'Tier lists' },
   { path: 'side-datasets', title: 'Side datasets' },
   { path: 'friends', title: 'Friends' },
-  { path: 'import', title: 'Import' },
-  { path: 'settings', title: 'Settings' },
-  { path: 'quick-add', title: 'Quick-add' },
 ];

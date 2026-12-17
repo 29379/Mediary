@@ -85,3 +85,36 @@ def test_invalid_resolutions(
     with pytest.raises(InvalidResolutionError):
         resolve(item, action, index)
     assert item.state is ReviewState.OPEN
+
+
+def test_pick_a_candidate_from_a_manual_search() -> None:
+    item = ImportReviewItem(candidates=list(CANDIDATES), state=ReviewState.OPEN)
+    found = {"source": "steam", "source_id": "570940", "title": "Dark Souls Remastered"}
+
+    resolve(item, ReviewAction.PICK, candidate=found)
+
+    assert (item.state, item.choice) == (ReviewState.PICKED, found)
+    assert item.candidates == [*CANDIDATES, found]
+
+
+def test_a_conflict_picks_a_candidate_per_field() -> None:
+    values = [{"source": "spreadsheet", "value": 8}, {"source": "rawg", "value": 9}]
+    item = ImportReviewItem(candidates=values, state=ReviewState.OPEN)
+
+    resolve(item, ReviewAction.PICK, fields={"quality": 0, "enjoyment": 1})
+
+    assert item.state is ReviewState.PICKED
+    assert item.choice == {"fields": {"quality": values[0], "enjoyment": values[1]}}
+
+
+@pytest.mark.parametrize(
+    ("candidate", "fields"),
+    [({}, None), (None, {"quality": 2}), (None, {"quality": 0, "enjoyment": -1})],
+)
+def test_invalid_manual_and_field_picks(
+    candidate: dict[str, Any] | None, fields: dict[str, int] | None
+) -> None:
+    item = ImportReviewItem(candidates=list(CANDIDATES), state=ReviewState.OPEN)
+    with pytest.raises(InvalidResolutionError):
+        resolve(item, ReviewAction.PICK, candidate=candidate, fields=fields)
+    assert item.state is ReviewState.OPEN

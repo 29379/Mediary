@@ -1,6 +1,6 @@
 """The common shape every SOURCE client returns (README §7)."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Protocol
@@ -60,3 +60,21 @@ class MetadataSource(Protocol):
     def search(self, query: str, limit: int = 5) -> list[WorkCandidate]: ...
 
     def details(self, source_id: str) -> WorkCandidate | None: ...
+
+
+PRECISION_RANK = {
+    DatePrecision.UNKNOWN: 0,
+    DatePrecision.YEAR: 1,
+    DatePrecision.MONTH: 2,
+    DatePrecision.DAY: 3,
+}
+
+
+def best_release(candidates: Sequence[WorkCandidate]) -> WorkCandidate | None:
+    """The earliest known release year; within it, the most precise date."""
+    known = [c for c in candidates if c.release_date and c.year is not None]
+    return min(
+        known,
+        key=lambda c: (c.year, -PRECISION_RANK[c.release_precision]),
+        default=None,
+    )

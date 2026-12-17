@@ -41,7 +41,13 @@ from mediary.library.enums import DatePrecision, Medium
 from mediary.library.models import Work, WorkExternalId
 from mediary.metadata.games import game_length_source, game_match_sources
 from mediary.metadata.http import create_http_client
-from mediary.metadata.types import MetadataSource, SourceError, WorkCandidate
+from mediary.metadata.types import (
+    PRECISION_RANK,
+    MetadataSource,
+    SourceError,
+    WorkCandidate,
+    best_release,
+)
 
 IMPORTER = "enrichment"
 MEDIUM = Medium.GAME
@@ -49,13 +55,6 @@ MEDIUM = Medium.GAME
 log = logging.getLogger(__name__)
 
 type Progress = Callable[[float, str], None]
-
-_PRECISION_RANK = {
-    DatePrecision.UNKNOWN: 0,
-    DatePrecision.YEAR: 1,
-    DatePrecision.MONTH: 2,
-    DatePrecision.DAY: 3,
-}
 
 
 @dataclass(frozen=True)
@@ -93,16 +92,6 @@ def candidate_payload(item: Scored) -> dict[str, Any]:
         "kind": candidate.details.get("kind"),
         "score": item.score,
     }
-
-
-def best_release(candidates: Sequence[WorkCandidate]) -> WorkCandidate | None:
-    """The earliest known release year; within it, the most precise date."""
-    known = [c for c in candidates if c.release_date and c.year is not None]
-    return min(
-        known,
-        key=lambda c: (c.year, -_PRECISION_RANK[c.release_precision]),
-        default=None,
-    )
 
 
 class Enricher:
@@ -166,6 +155,31 @@ class Enricher:
             return outcome
         known = dict(work.local.external_ids)
         self.accept(work, candidate, known, outcome)
+        outcome.length = self.find_length(work, known)
+        return outcome
+
+    def lookup(self, work: WorkSnapshot) -> Outcome:
+        """The details of every SOURCE the WORK already has an ID for (QUICK-ADD), including
+        IDs the fetched details carry. No search: the IDs came from a chosen candidate."""
+        outcome = Outcome()
+        known = dict(work.local.external_ids)
+        pending = list(self.sources)
+        progress = True
+        while progress:
+            progress = False
+            for source in list(pending):
+                source_id = known.get(source.name)
+                if source_id is None:
+                    continue
+                pending.remove(source)
+                try:
+                    candidate = source.details(source_id)
+                except SourceError as error:
+                    outcome.errors.append(str(error))
+                    continue
+                if candidate is not None and self.accept(work, candidate, known, outcome):
+                    outcome.reasons.append(Reason.EXTERNAL_ID)
+                    progress = True
         outcome.length = self.find_length(work, known)
         return outcome
 
@@ -272,7 +286,7 @@ def _better_date(work: Work, candidate: WorkCandidate) -> bool:
     """Fill an unknown date, or refine a known year with a more precise date in that year."""
     if work.release_date is None or work.release_precision is DatePrecision.UNKNOWN:
         return True
-    finer = _PRECISION_RANK[candidate.release_precision] > _PRECISION_RANK[work.release_precision]
+    finer = PRECISION_RANK[candidate.release_precision] > PRECISION_RANK[work.release_precision]
     return finer and candidate.year == work.release_date.year
 
 
@@ -346,6 +360,40 @@ def run_game_enrichment(
         )
 
 
+def enrich_work(
+    sessions: sessionmaker[Session],
+    sources: Sequence[MetadataSource],
+    length_source: MetadataSource | None,
+    work_id: uuid.UUID,
+    *,
+    settings: MatchSettings | None = None,
+) -> ImportReport:
+    """Enrich one WORK (after QUICK-ADD). With an ID from a matching SOURCE, those SOURCES'
+    details fill the gaps; without one (a manual entry), it is searched like in a full run."""
+    settings = settings or load_match_settings()
+    report = ImportReport(importer=IMPORTER)
+    with sessions() as db:
+        row = db.get(Work, work_id, options=[selectinload(Work.external_ids)])
+        if row is None:
+            report.warn(f"work {work_id} not found")
+            return report
+        work = _snapshot(row)
+        index: dict[tuple[str, str], uuid.UUID] = {
+            (r.source, r.value): r.work_id for r in db.scalars(select(WorkExternalId))
+        }
+        decision = db.scalar(
+            select(ImportReviewItem).where(
+                ImportReviewItem.importer == IMPORTER,
+                ImportReviewItem.source_key == str(work_id),
+            )
+        )
+    report.read = 1
+    enricher = Enricher(sources, length_source, settings, index)
+    has_id = bool({source.name for source in sources} & work.local.external_ids.keys())
+    _enrich_one(sessions, enricher, work, decision, settings, report, lookup=has_id)
+    return report
+
+
 def _enrich_one(
     sessions: sessionmaker[Session],
     enricher: Enricher,
@@ -353,13 +401,17 @@ def _enrich_one(
     decision: ImportReviewItem | None,
     settings: MatchSettings,
     report: ImportReport,
+    *,
+    lookup: bool = False,
 ) -> None:
     title = work.local.title
-    if decision is not None and decision.state is ReviewState.UNMATCHED:
+    if lookup:
+        outcome = enricher.lookup(work)
+    elif decision is not None and decision.state is ReviewState.UNMATCHED:
         report.count("kept unmatched")
         report.skipped += 1
         return
-    if decision is not None and decision.choice is not None:
+    elif decision is not None and decision.choice is not None:
         outcome = enricher.apply_choice(work, decision.choice)
     else:
         outcome = enricher.search(work)
@@ -378,7 +430,9 @@ def _enrich_one(
             return
         changed = _store(db, row, outcome, settings, enricher.id_index)
         if outcome.accepted:
-            if decision is not None and decision.choice is not None:
+            if lookup:
+                report.count("details fetched by id")
+            elif decision is not None and decision.choice is not None:
                 report.count("matched from review")
             else:
                 first, *linked = outcome.reasons

@@ -865,6 +865,47 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search Works
+     * @description Search the MEDIUM's SOURCES and merge hits that share an external ID.
+     */
+    get: operations['search_works_api_search_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/quick-add': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Quick Add
+     * @description Create the WORK, ENTRY and SESSION, then fetch metadata and the cover in a job.
+     *     409 when one of the external IDs is already in the library.
+     */
+    post: operations['quick_add_api_quick_add_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1060,6 +1101,20 @@ export interface components {
        * Format: uuid
        */
       policy_id: string;
+    };
+    /**
+     * DoneIn
+     * @description Already played: finished or dropped today (so in today's PERIOD), rated and noted.
+     */
+    DoneIn: {
+      /** @default finished */
+      status: components['schemas']['Status'];
+      /** Quality */
+      quality?: number | null;
+      /** Enjoyment */
+      enjoyment?: number | null;
+      /** Note */
+      note?: string | null;
     };
     /** DuplicateOut */
     DuplicateOut: {
@@ -1525,6 +1580,49 @@ export interface components {
         [key: string]: components['schemas']['HofCaps'];
       };
     };
+    /**
+     * QuickAddIn
+     * @description The entry (from a search hit's fields, or typed by hand) and, unless it goes to the
+     *     backlog, how it went (`done`).
+     */
+    QuickAddIn: {
+      medium: components['schemas']['Medium'];
+      /** Title */
+      title: string;
+      /** Polish Title */
+      polish_title?: string | null;
+      /** Release Date */
+      release_date?: string | null;
+      release_precision?: components['schemas']['DatePrecision'] | null;
+      /** Length */
+      length?: number | null;
+      /**
+       * External Ids
+       * @default {}
+       */
+      external_ids: {
+        [key: string]: string;
+      };
+      /**
+       * Details
+       * @default {}
+       */
+      details: {
+        [key: string]: unknown;
+      };
+      /** Priority */
+      priority?: number | null;
+      done?: components['schemas']['DoneIn'] | null;
+    };
+    /** QuickAddOut */
+    QuickAddOut: {
+      entry: components['schemas']['EntryOut'];
+      /**
+       * Job Id
+       * Format: uuid
+       */
+      job_id: string;
+    };
     /** RecropIn */
     RecropIn: {
       /** Cover Id */
@@ -1532,11 +1630,24 @@ export interface components {
       /** Box */
       box?: number[] | null;
     };
-    /** Resolution */
+    /**
+     * Resolution
+     * @description `pick` needs one of: `candidate_index`; `candidate`, a hit from a manual search
+     *     (`GET /api/search`), added to the item's candidates; or, for a conflict, `fields`,
+     *     which candidate fills each field (e.g. `{"quality": 0, "enjoyment": 1}`).
+     */
     Resolution: {
       action: components['schemas']['ReviewAction'];
       /** Candidate Index */
       candidate_index?: number | null;
+      /** Candidate */
+      candidate?: {
+        [key: string]: unknown;
+      } | null;
+      /** Fields */
+      fields?: {
+        [key: string]: number;
+      } | null;
     };
     /**
      * ReviewAction
@@ -1599,6 +1710,45 @@ export interface components {
       priority: number;
       /** Owned */
       owned: number;
+    };
+    /**
+     * SearchHitOut
+     * @description One WORK, merged from every SOURCE that found it. `source` + `source_id` is the
+     *     leading hit (send the whole hit as an IMPORT REVIEW `candidate`).
+     */
+    SearchHitOut: {
+      /** Source */
+      source: string;
+      /** Source Id */
+      source_id: string;
+      /** Sources */
+      sources: string[];
+      /** Title */
+      title: string;
+      /** Polish Title */
+      polish_title: string | null;
+      /** Year */
+      year: number | null;
+      /** Release Date */
+      release_date: string | null;
+      release_precision: components['schemas']['DatePrecision'];
+      /** External Ids */
+      external_ids: {
+        [key: string]: string;
+      };
+      /** Cover Url */
+      cover_url: string | null;
+      /** Kind */
+      kind: string | null;
+      /** Entry Id */
+      entry_id: string | null;
+    };
+    /** SearchOut */
+    SearchOut: {
+      /** Hits */
+      hits: components['schemas']['SearchHitOut'][];
+      /** Warnings */
+      warnings: string[];
     };
     /**
      * SessionIn
@@ -3614,6 +3764,80 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HofOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  search_works_api_search_get: {
+    parameters: {
+      query: {
+        medium: components['schemas']['Medium'];
+        q: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SearchOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  quick_add_api_quick_add_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuickAddIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QuickAddOut'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DuplicateResponse'];
         };
       };
       /** @description Validation Error */

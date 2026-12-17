@@ -29,8 +29,14 @@ class ReviewItemOut(BaseModel):
 
 
 class Resolution(BaseModel):
+    """`pick` needs one of: `candidate_index`; `candidate`, a hit from a manual search
+    (`GET /api/search`), added to the item's candidates; or, for a conflict, `fields`,
+    which candidate fills each field (e.g. `{"quality": 0, "enjoyment": 1}`)."""
+
     action: ReviewAction
-    candidate_index: int | None = None  # required for `pick`
+    candidate_index: int | None = None
+    candidate: dict[str, Any] | None = None
+    fields: dict[str, int] | None = None
 
 
 @router.get("")
@@ -45,7 +51,13 @@ def resolve_item(item_id: uuid.UUID, body: Resolution, db: Db) -> ReviewItemOut:
     if item is None:
         raise HTTPException(404, "review item not found")
     try:
-        review.resolve(item, body.action, body.candidate_index)
+        review.resolve(
+            item,
+            body.action,
+            body.candidate_index,
+            candidate=body.candidate,
+            fields=body.fields,
+        )
     except review.InvalidResolutionError as error:
         raise HTTPException(422, str(error)) from error
     db.flush()

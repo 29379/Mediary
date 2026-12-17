@@ -1,0 +1,97 @@
+// Reading IMPORT REVIEW items. Candidates are free-form JSON, so every field is checked.
+import type { Medium, SearchHit } from '../../shared/api/client.ts';
+
+type Raw = Record<string, unknown>;
+
+/** A match candidate as the enrichment queues it (`candidate_payload` in the backend). */
+export interface MatchCandidate {
+  readonly source: string;
+  readonly title: string;
+  readonly polishTitle: string | null;
+  readonly year: number | null;
+  readonly coverUrl: string | null;
+  readonly kind: string | null;
+  readonly score: number | null;
+}
+
+/** A conflict candidate: one SOURCE's value for the field in question. */
+export interface ConflictValue {
+  readonly source: string;
+  readonly value: string;
+}
+
+function text(raw: Raw, key: string): string | null {
+  const value = raw[key];
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+function number(raw: Raw, key: string): number | null {
+  const value = raw[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+export function readMatch(raw: Raw): MatchCandidate {
+  return {
+    source: text(raw, 'source') ?? 'unknown source',
+    title: text(raw, 'title') ?? '(untitled)',
+    polishTitle: text(raw, 'polish_title'),
+    year: number(raw, 'year'),
+    coverUrl: text(raw, 'cover_url'),
+    kind: text(raw, 'kind'),
+    score: number(raw, 'score'),
+  };
+}
+
+export function readConflict(raw: Raw): ConflictValue {
+  const value = raw.value;
+  const shown =
+    typeof value === 'number' || typeof value === 'string' ? String(value) : JSON.stringify(value);
+  return { source: text(raw, 'source') ?? 'unknown source', value: shown };
+}
+
+/** "92 % title match"; nothing for a candidate added by hand. */
+export function scoreText(score: number | null): string | null {
+  return score === null ? null : `${String(Math.round(score * 100))} % title match`;
+}
+
+/** A manual search hit as a review candidate, in the shape the enrichment applies. */
+export function hitAsCandidate(hit: SearchHit): Raw {
+  return {
+    source: hit.source,
+    source_id: hit.source_id,
+    title: hit.title,
+    polish_title: hit.polish_title,
+    year: hit.year,
+    external_ids: hit.external_ids,
+    cover_url: hit.cover_url,
+    kind: hit.kind,
+    score: null,
+  };
+}
+
+/** Rating fields a conflict decides, with labels. */
+export const CONFLICT_FIELDS = [
+  { key: 'quality', label: 'Quality' },
+  { key: 'enjoyment', label: 'Enjoyment' },
+] as const;
+
+export type ConflictField = (typeof CONFLICT_FIELDS)[number]['key'];
+
+/** A field → candidate index map, ready for `fields`; null until every field has a pick. */
+export function conflictFields(
+  picks: Partial<Record<ConflictField, number>>,
+): Record<ConflictField, number> | null {
+  const { quality, enjoyment } = picks;
+  return quality === undefined || enjoyment === undefined ? null : { quality, enjoyment };
+}
+
+/** The MEDIUM each importer's rows belong to, for the manual search (a later importer adds its own). */
+export const IMPORTER_MEDIUM: Readonly<Record<string, Medium>> = {
+  enrichment: 'game',
+  spreadsheet: 'game',
+};
+
+/** "(2019)" from a review item's payload, when it has a year. */
+export function payloadYear(payload: Raw): number | null {
+  return number(payload, 'year');
+}

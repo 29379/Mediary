@@ -35,6 +35,14 @@ export type CandidateOut = Schemas['CandidateOut'];
 export type ToCheckOut = Schemas['ToCheckOut'];
 export type JobOut = Schemas['JobOut'];
 export type JobStarted = Schemas['JobStarted'];
+export type SearchHit = Schemas['SearchHitOut'];
+export type SearchOut = Schemas['SearchOut'];
+export type QuickAddIn = Schemas['QuickAddIn'];
+export type QuickAddOut = Schemas['QuickAddOut'];
+export type ReviewItem = Schemas['ReviewItemOut'];
+export type Resolution = Schemas['Resolution'];
+export type Preferences = Schemas['Preferences'];
+export type TitleFirst = Schemas['TitleFirst'];
 
 type GetOperation<P extends keyof paths> = paths[P]['get'];
 type JsonOf<Op> = Op extends { responses: { 200: { content: { 'application/json': infer T } } } }

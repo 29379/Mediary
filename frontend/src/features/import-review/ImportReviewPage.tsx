@@ -1,0 +1,264 @@
+import { useState } from 'react';
+
+import type { ReviewItem } from '../../shared/api/client.ts';
+import { WorkSearch, hitLabel } from '../quick-add/index.ts';
+import { enrichmentSummary, useEnrichmentRun, useResolve, useReviewItems } from './reviewApi.ts';
+import {
+  CONFLICT_FIELDS,
+  IMPORTER_MEDIUM,
+  conflictFields,
+  hitAsCandidate,
+  payloadYear,
+  readConflict,
+  readMatch,
+  scoreText,
+  type ConflictField,
+} from './reviewInfo.ts';
+import './import-review.css';
+
+type Resolve = ReturnType<typeof useResolve>;
+
+function MatchItem({ item, resolve }: { item: ReviewItem; resolve: Resolve }) {
+  const [searching, setSearching] = useState(false);
+  const medium = IMPORTER_MEDIUM[item.importer] ?? null;
+  const send = (body: Parameters<Resolve['mutate']>[0]['body']) => {
+    resolve.mutate({ itemId: item.id, body });
+  };
+  const busy = resolve.isPending;
+
+  return (
+    <>
+      {item.candidates.length === 0 ? (
+        <p className="muted">No candidates. Search by hand or keep it unmatched.</p>
+      ) : (
+        <ul className="hits" aria-label="Candidates">
+          {item.candidates.map((raw, index) => {
+            const candidate = readMatch(raw);
+            const key = `${String(index)}-${candidate.source}`;
+            return (
+              <li key={key} className="hit">
+                {candidate.coverUrl ? (
+                  <img
+                    src={candidate.coverUrl}
+                    alt=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span className="hit-no-cover" />
+                )}
+                <span className="hit-text">
+                  <strong>{hitLabel(candidate)}</strong>
+                  {candidate.polishTitle && <span className="muted">{candidate.polishTitle}</span>}
+                  <span className="muted hit-sources">
+                    {[candidate.source, candidate.kind, scoreText(candidate.score)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                <span className="hit-action">
+                  {index === 0 ? (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => {
+                        send({ action: 'confirm' });
+                      }}
+                    >
+                      Confirm
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        send({ action: 'pick', candidate_index: index });
+                      }}
+                    >
+                      Pick
+                    </button>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="form-actions">
+        {medium !== null && (
+          <button
+            type="button"
+            aria-pressed={searching}
+            onClick={() => {
+              setSearching((open) => !open);
+            }}
+          >
+            Search manually
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            send({ action: 'keep_unmatched' });
+          }}
+        >
+          Keep unmatched
+        </button>
+      </div>
+      {searching && medium !== null && (
+        <WorkSearch
+          medium={medium}
+          initialQuery={item.title}
+          label={`Search for ${item.title}`}
+          action={(hit) => (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                send({ action: 'pick', candidate: hitAsCandidate(hit) });
+              }}
+            >
+              Use this
+            </button>
+          )}
+        />
+      )}
+    </>
+  );
+}
+
+function ConflictItem({ item, resolve }: { item: ReviewItem; resolve: Resolve }) {
+  const [picks, setPicks] = useState<Partial<Record<ConflictField, number>>>({});
+  const fields = conflictFields(picks);
+  const values = item.candidates.map(readConflict);
+  const busy = resolve.isPending;
+
+  return (
+    <>
+      {CONFLICT_FIELDS.map((field) => (
+        <fieldset key={field.key} className="conflict-field">
+          <legend>{field.label} from</legend>
+          {values.map((value, index) => (
+            <label key={`${String(index)}-${value.source}`}>
+              <input
+                type="radio"
+                name={`${item.id}-${field.key}`}
+                checked={picks[field.key] === index}
+                onChange={() => {
+                  setPicks((before) => ({ ...before, [field.key]: index }));
+                }}
+              />
+              {value.source}: {value.value}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <div className="form-actions">
+        <button
+          type="button"
+          className="primary"
+          disabled={busy || fields === null}
+          onClick={() => {
+            if (fields !== null) {
+              resolve.mutate({ itemId: item.id, body: { action: 'pick', fields } });
+            }
+          }}
+        >
+          Apply
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            resolve.mutate({ itemId: item.id, body: { action: 'keep_unmatched' } });
+          }}
+        >
+          Keep as is
+        </button>
+      </div>
+    </>
+  );
+}
+
+function ReviewCard({ item }: { item: ReviewItem }) {
+  const resolve = useResolve();
+  const year = payloadYear(item.payload);
+  return (
+    <article className="review-item" aria-label={item.title}>
+      <h2>
+        {item.title}
+        {year !== null && <span className="muted"> ({String(year)})</span>}
+      </h2>
+      <p className="muted hint">
+        {item.kind === 'match' ? 'Which work is this?' : 'The sources disagree.'} · from{' '}
+        {item.importer}
+      </p>
+      {item.kind === 'match' ? (
+        <MatchItem item={item} resolve={resolve} />
+      ) : (
+        <ConflictItem item={item} resolve={resolve} />
+      )}
+      {resolve.error && (
+        <p role="alert" className="error">
+          {resolve.error.message}
+        </p>
+      )}
+    </article>
+  );
+}
+
+function EnrichmentBar() {
+  const run = useEnrichmentRun();
+  const summary = run.result ? enrichmentSummary(run.result.result) : null;
+  return (
+    <div className="enrichment-bar">
+      <button type="button" disabled={run.running} onClick={run.start}>
+        Run enrichment now
+      </button>
+      <span className="muted hint">
+        {run.running
+          ? `Running… ${run.job?.message ?? ''}`
+          : 'Decisions on matches are applied on the next enrichment run.'}
+      </span>
+      {summary && <span role="status">Enrichment done: {summary}</span>}
+      {run.error && (
+        <span role="alert" className="error">
+          {run.error.message}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * IMPORT REVIEW (README §7): matches and conflicts the importers could not settle. Confirm the
+ * proposal, pick another candidate, search by hand or keep it unmatched; for a conflict, pick
+ * which value fills each rating. Decided items leave the list.
+ */
+export function ImportReviewPage() {
+  const items = useReviewItems();
+  return (
+    <section className="page import-review">
+      <h1>Import review</h1>
+      <EnrichmentBar />
+      {items.isPending && <p className="muted">Loading…</p>}
+      {items.isError && (
+        <p role="alert" className="error">
+          Couldn't load the review queue: {items.error.message}
+        </p>
+      )}
+      {items.data && (
+        <p className="muted">
+          {items.data.length === 0
+            ? 'Nothing to review.'
+            : `${String(items.data.length)} to review`}
+        </p>
+      )}
+      {items.data?.map((item) => (
+        <ReviewCard key={item.id} item={item} />
+      ))}
+    </section>
+  );
+}

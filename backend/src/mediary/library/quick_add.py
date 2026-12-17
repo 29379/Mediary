@@ -1,0 +1,108 @@
+"""QUICK-ADD (README §11): a new ENTRY in one step, then metadata and a COVER in the background.
+
+`quick_add` creates the WORK, ENTRY and SESSION: a Backlog session (with an optional
+PRIORITY), or a done one (finished or dropped today, so it lands in today's PERIOD, with both
+ratings and a note). `complete_entry` is the background part: enrichment of that one WORK,
+then a cover fetch from the IDs it now has.
+"""
+
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from mediary.config import Settings
+from mediary.covers.pipeline import CoverPipeline, cover_sources
+from mediary.covers.storage import CoverStore
+from mediary.imports.enrichment import enrich_work
+from mediary.library import service
+from mediary.library.enums import DatePrecision, Medium, Status
+from mediary.library.models import Entry
+from mediary.metadata.games import game_length_source, game_match_sources
+from mediary.metadata.http import create_http_client
+from mediary.metadata.types import MetadataSource
+
+type Progress = Callable[[float, str], None]
+
+DONE_STATUSES = frozenset({Status.FINISHED, Status.DROPPED})
+# The MEDIA QUICK-ADD supports: those with SOURCES to search and enrich from.
+QUICK_ADD_MEDIA = frozenset({Medium.GAME})
+
+
+@dataclass(frozen=True)
+class Done:
+    """A WORK already finished or dropped: rated (stars, 0.5-5) and noted at once."""
+
+    status: Status = Status.FINISHED
+    quality: float | None = None
+    enjoyment: float | None = None
+    note: str | None = None
+
+
+def quick_add(db: Session, new: service.NewWork, done: Done | None, today: date) -> Entry:
+    """Create the ENTRY. A done one is finished today, which places it in today's PERIOD."""
+    if done is not None and done.status not in DONE_STATUSES:
+        raise ValueError(f"a done entry is finished or dropped, not {done.status.value}")
+    entry = service.create_entry(db, new)
+    if done is not None:
+        changes: dict[str, Any] = {
+            "status": done.status,
+            "finish_date": today,
+            "finish_precision": DatePrecision.DAY,
+        }
+        if done.quality is not None:
+            changes["quality"] = done.quality
+        if done.enjoyment is not None:
+            changes["enjoyment"] = done.enjoyment
+        if done.note:
+            changes["note"] = done.note
+        service.update_session(db, entry.sessions[0], changes)
+    return entry
+
+
+def complete_entry(
+    sessions: sessionmaker[Session],
+    sources: list[MetadataSource],
+    length_source: MetadataSource | None,
+    pipeline: CoverPipeline,
+    work_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    progress: Progress | None = None,
+) -> dict[str, Any]:
+    """Enrich the new WORK, then fetch its cover. The result holds both outcomes."""
+    if progress is not None:
+        progress(0.0, "metadata")
+    report = enrich_work(sessions, sources, length_source, work_id)
+    if progress is not None:
+        progress(0.5, "cover")
+    cover = pipeline.fetch(entry_id)
+    return {"enrichment": report.as_result(), "cover": cover.as_dict()}
+
+
+def run_complete_entry(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    work_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    progress: Progress | None = None,
+) -> dict[str, Any]:
+    """`complete_entry` with the real game SOURCES and one HTTP client for both steps."""
+    with create_http_client(settings.data_dir) as http:
+        pipeline = CoverPipeline(
+            sessions,
+            CoverStore.for_data_dir(settings.data_dir),
+            http,
+            cover_sources(http, settings.keys),
+        )
+        return complete_entry(
+            sessions,
+            game_match_sources(http, settings.keys),
+            game_length_source(http),
+            pipeline,
+            work_id,
+            entry_id,
+            progress,
+        )

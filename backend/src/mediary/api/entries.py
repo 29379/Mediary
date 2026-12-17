@@ -352,16 +352,14 @@ def _invalid_input() -> Iterator[None]:
 # --- Entries ---------------------------------------------------------------------------------
 
 
-@router.post("", status_code=201, responses={409: {"model": DuplicateResponse}})
-def create_entry(body: EntryCreate, db: Db) -> EntryOut:
-    """A new WORK + ENTRY with one Backlog session. 409 when an external ID is taken."""
+def new_work(body: EntryCreate) -> service.NewWork:
     precision = body.release_precision or (
         DatePrecision.DAY if body.release_date else DatePrecision.UNKNOWN
     )
-    new = service.NewWork(
+    return service.NewWork(
         medium=body.medium,
         title=body.title.strip(),
-        polish_title=body.polish_title,
+        polish_title=body.polish_title or None,
         release_date=body.release_date,
         release_precision=precision,
         length=body.length,
@@ -369,11 +367,23 @@ def create_entry(body: EntryCreate, db: Db) -> EntryOut:
         details=body.details,
         priority=body.priority,
     )
+
+
+@contextmanager
+def duplicate_as_409() -> Iterator[None]:
+    """A taken external ID → 409 with the ENTRY that has it."""
     try:
-        entry = service.create_entry(db, new)
+        yield
     except service.DuplicateWorkError as error:
         detail = DuplicateOut(message=str(error), entry_id=error.entry_id)
         raise HTTPException(409, detail.model_dump(mode="json")) from error
+
+
+@router.post("", status_code=201, responses={409: {"model": DuplicateResponse}})
+def create_entry(body: EntryCreate, db: Db) -> EntryOut:
+    """A new WORK + ENTRY with one Backlog session. 409 when an external ID is taken."""
+    with duplicate_as_409():
+        entry = service.create_entry(db, new_work(body))
     return entry_out(db, entry.id)
 
 

@@ -650,3 +650,11 @@ button:disabled {
   color: var(--accent);
   text-decoration: underline;
 }
+
+.toolbar-link {
+  padding: 4px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  text-decoration: none;
+}

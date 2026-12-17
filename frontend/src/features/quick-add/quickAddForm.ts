@@ -1,0 +1,104 @@
+// QUICK-ADD form state (README §11): what to add (a search hit or a manual entry) and how.
+import type { Medium, QuickAddIn, SearchHit } from '../../shared/api/client.ts';
+
+export type QuickAddMode = 'backlog' | 'done';
+export type DoneStatus = 'finished' | 'dropped';
+
+export const DONE_STATUSES: readonly DoneStatus[] = ['finished', 'dropped'];
+
+/** The WORK being added: a search hit, or one typed by hand ("not found"). */
+export type QuickAddTarget = { readonly hit: SearchHit } | { readonly manual: true };
+
+export interface QuickAddState {
+  readonly mode: QuickAddMode;
+  readonly priority: number | null; // backlog only
+  readonly status: DoneStatus; // done only
+  readonly quality: number | null; // stars, 0.5–5
+  readonly enjoyment: number | null;
+  readonly note: string;
+  // The manual entry's fields.
+  readonly title: string;
+  readonly polishTitle: string;
+  readonly year: string;
+}
+
+export const INITIAL_FORM: QuickAddState = {
+  mode: 'backlog',
+  priority: null,
+  status: 'finished',
+  quality: null,
+  enjoyment: null,
+  note: '',
+  title: '',
+  polishTitle: '',
+  year: '',
+};
+
+/** A form for a new target; a manual entry starts with the search text as its title. */
+export function startForm(target: QuickAddTarget, query = ''): QuickAddState {
+  return 'manual' in target ? { ...INITIAL_FORM, title: query.trim() } : INITIAL_FORM;
+}
+
+const YEAR = /^\d{4}$/;
+
+/** What stops the form from being sent; empty when it is ready. */
+export function formProblems(state: QuickAddState, target: QuickAddTarget): string[] {
+  const problems: string[] = [];
+  if ('manual' in target) {
+    if (state.title.trim() === '') {
+      problems.push('Enter a title.');
+    }
+    const year = state.year.trim();
+    if (year !== '' && !YEAR.test(year)) {
+      problems.push('The year has four digits.');
+    }
+  }
+  return problems;
+}
+
+function work(target: QuickAddTarget, state: QuickAddState) {
+  if ('hit' in target) {
+    const { hit } = target;
+    return {
+      title: hit.title,
+      polish_title: hit.polish_title,
+      release_date: hit.release_date,
+      release_precision: hit.release_precision,
+      external_ids: hit.external_ids,
+    };
+  }
+  const year = state.year.trim();
+  return {
+    title: state.title.trim(),
+    polish_title: state.polishTitle.trim() || null,
+    release_date: year ? `${year}-01-01` : null,
+    release_precision: year ? ('year' as const) : ('unknown' as const),
+    external_ids: {},
+  };
+}
+
+/** The `POST /api/quick-add` body. A done entry is finished or dropped today. */
+export function quickAddBody(
+  medium: Medium,
+  target: QuickAddTarget,
+  state: QuickAddState,
+): QuickAddIn {
+  const base = { medium, details: {}, ...work(target, state) };
+  if (state.mode === 'backlog') {
+    return { ...base, priority: state.priority };
+  }
+  return {
+    ...base,
+    done: {
+      status: state.status,
+      quality: state.quality,
+      enjoyment: state.enjoyment,
+      note: state.note.trim() || null,
+    },
+  };
+}
+
+/** "Hades (2018)": a hit's title with its year. */
+export function hitLabel(hit: Pick<SearchHit, 'title' | 'year'>): string {
+  return hit.year === null ? hit.title : `${hit.title} (${String(hit.year)})`;
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, NavLink, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, NavLink, useParams, useSearchParams } from 'react-router';
 
 import {
   apiRequest,
@@ -187,6 +187,11 @@ function MediumLibrary({ medium }: { medium: Medium }) {
                 change({ columns });
               }}
             />
+          )}
+          {!isPhone && (
+            <Link to="/quick-add" className="toolbar-link">
+              ＋ Quick-add
+            </Link>
           )}
           {!isPhone && (
             <button

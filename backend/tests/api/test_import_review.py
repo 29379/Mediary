@@ -61,3 +61,19 @@ def test_unknown_item_is_404(app_client: TestClient) -> None:
         f"/api/import-review/{uuid.uuid4()}/resolve", json={"action": "confirm"}
     )
     assert response.status_code == 404
+
+
+def test_conflict_fields_and_a_searched_candidate(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    item_id = _seed(sessions)
+    url = f"/api/import-review/{item_id}/resolve"
+
+    split = app_client.post(url, json={"action": "pick", "fields": {"quality": 0, "enjoyment": 1}})
+    assert split.status_code == 200
+    assert split.json()["choice"]["fields"]["enjoyment"] == {"value": 9, "source": "rawg"}
+
+    found = {"source": "steam", "source_id": "1145360", "title": "Hades"}
+    picked = app_client.post(url, json={"action": "pick", "candidate": found}).json()
+    assert picked["choice"] == found
+    assert picked["candidates"][-1] == found

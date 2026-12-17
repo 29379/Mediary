@@ -6,7 +6,7 @@ in `mediary.library.rules`.
 
 import tomllib
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from functools import cache
@@ -168,6 +168,23 @@ def create_entry(db: Session, new: NewWork) -> Entry:
     db.add(entry)
     db.flush()
     return entry
+
+
+def entries_by_external_id(
+    db: Session, ids: Iterable[tuple[str, str]]
+) -> dict[tuple[str, str], uuid.UUID]:
+    """The ENTRY owning each of the given (source, value) external IDs, where one does."""
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    rows = db.execute(
+        select(WorkExternalId.source, WorkExternalId.value, Entry.id)
+        .join(Entry, Entry.work_id == WorkExternalId.work_id)
+        .where(WorkExternalId.value.in_({value for _, value in wanted}))
+    )
+    return {
+        (source, value): entry_id for source, value, entry_id in rows if (source, value) in wanted
+    }
 
 
 def _tags(db: Session, names: list[str]) -> list[Tag]:

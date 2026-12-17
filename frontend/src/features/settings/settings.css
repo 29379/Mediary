@@ -1,0 +1,23 @@
+.settings-page label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 360px;
+}
+
+.settings-page select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+}
+
+.settings-page .hint {
+  font-size: 0.85rem;
+}
+
+.settings-page .error {
+  color: var(--danger);
+}

@@ -19,6 +19,8 @@ from mediary.api import (
     imports,
     jobs,
     library,
+    quick_add,
+    search,
     views,
 )
 from mediary.config import Settings, load_settings
@@ -75,6 +77,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(entries.copy_router)
     app.include_router(entries.pin_router)
     app.include_router(hall_of_fame.router)
+    app.include_router(search.router)
+    app.include_router(quick_add.router)
     # Mounted last so /api routes take precedence over the static frontend.
     if settings.frontend_dist.is_dir():
         app.mount("/", SpaStaticFiles(directory=settings.frontend_dist, html=True), name="frontend")

@@ -6,6 +6,7 @@ decision on their next run through (importer, kind, source_key); imports never w
 """
 
 import uuid
+from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -99,8 +100,33 @@ def get_review_item(db: Session, item_id: uuid.UUID) -> ImportReviewItem | None:
     return db.get(ImportReviewItem, item_id)
 
 
-def resolve(item: ImportReviewItem, action: ReviewAction, candidate_index: int | None) -> None:
-    """Record the user's decision. A resolved item may be resolved again (changed mind)."""
+def resolve(
+    item: ImportReviewItem,
+    action: ReviewAction,
+    candidate_index: int | None = None,
+    *,
+    candidate: dict[str, Any] | None = None,
+    fields: Mapping[str, int] | None = None,
+) -> None:
+    """Record the user's decision. A resolved item may be resolved again (changed mind).
+
+    `pick` takes one of: `candidate_index`; `candidate`, a new candidate found by a manual
+    search (added to the item's candidates); or, for a conflict, `fields`, which candidate
+    fills each field (e.g. quality and enjoyment), giving the choice `{"fields": {...}}`.
+    """
+    if action is ReviewAction.PICK and candidate is not None:
+        if not candidate:
+            raise InvalidResolutionError("the picked candidate is empty")
+        item.candidates = [*item.candidates, candidate]
+        candidate_index = len(item.candidates) - 1
+    if action is ReviewAction.PICK and fields:
+        last = len(item.candidates) - 1
+        if any(not 0 <= index <= last for index in fields.values()):
+            raise InvalidResolutionError(f"field picks need candidate indexes from 0 to {last}")
+        item.state = ReviewState.PICKED
+        item.choice = {"fields": {name: item.candidates[i] for name, i in fields.items()}}
+        item.resolved_at = utcnow()
+        return
     if action is ReviewAction.KEEP_UNMATCHED:
         state, choice = ReviewState.UNMATCHED, None
     elif action is ReviewAction.CONFIRM:

@@ -1,0 +1,74 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { apiGet, apiRequest, type Preferences, type TitleFirst } from '../../shared/api/client.ts';
+import './settings.css';
+
+const SETTINGS_KEY = ['settings'] as const;
+
+const TITLE_CHOICES: readonly { value: TitleFirst; label: string }[] = [
+  { value: 'original', label: 'Original title' },
+  { value: 'polish', label: 'Polish title (when there is one)' },
+];
+
+function useSettings() {
+  return useQuery({
+    queryKey: [...SETTINGS_KEY],
+    queryFn: ({ signal }) => apiGet('/api/settings', undefined, signal),
+  });
+}
+
+/** Save the whole settings document. Titles change everywhere, so every query refetches. */
+function useSaveSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Preferences) => apiRequest('put', '/api/settings', { body }),
+    onSuccess: async (saved) => {
+      client.setQueryData([...SETTINGS_KEY], saved);
+      await client.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== SETTINGS_KEY[0],
+      });
+    },
+  });
+}
+
+/** Settings (README §11): for now, which title is shown first and sorted by. */
+export function SettingsPage() {
+  const settings = useSettings();
+  const save = useSaveSettings();
+  return (
+    <section className="page settings-page">
+      <h1>Settings</h1>
+      {settings.isPending && <p className="muted">Loading…</p>}
+      {settings.isError && (
+        <p role="alert" className="error">
+          Couldn't load the settings: {settings.error.message}
+        </p>
+      )}
+      {settings.data && (
+        <label>
+          Title shown first
+          <select
+            value={settings.data.title_first}
+            disabled={save.isPending}
+            onChange={(event) => {
+              save.mutate({ ...settings.data, title_first: event.target.value as TitleFirst });
+            }}
+          >
+            {TITLE_CHOICES.map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+          <span className="muted hint">Also the title the library sorts by.</span>
+        </label>
+      )}
+      {save.isSuccess && <p role="status">Saved.</p>}
+      {save.error && (
+        <p role="alert" className="error">
+          {save.error.message}
+        </p>
+      )}
+    </section>
+  );
+}

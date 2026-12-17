@@ -1,0 +1,149 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it } from 'vitest';
+
+import { fakeApi } from '../../shared/api/__fixtures__/fakeApi.ts';
+import { makeJob } from '../../shared/api/__fixtures__/jobs.ts';
+import { makeEntry } from '../entry/__fixtures__/entry.ts';
+import { makeHit, searchOut } from './__fixtures__/search.ts';
+import { QuickAddPage } from './QuickAddPage.tsx';
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <QuickAddPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const OWNED = makeHit({ source_id: '1', title: 'Hades II', year: 2025, entry_id: 'e-owned' });
+
+function stubApi(extra: Record<string, object> = {}) {
+  return fakeApi({
+    'GET /api/search': searchOut([makeHit(), OWNED], ['rawg skipped: no API key']),
+    'POST /api/quick-add': () =>
+      Response.json(
+        { entry: makeEntry({ id: 'e-new', status: 'finished' }), job_id: 'j-1' },
+        { status: 201 },
+      ),
+    'GET /api/jobs/*': makeJob({
+      kind: 'quick-add',
+      result: { cover: { status: 'fetched', message: 'new cover from steam (header)' } },
+    }),
+    'GET /api/library': { groups: [] },
+    ...extra,
+  });
+}
+
+function search(text: string) {
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
+    target: { value: text },
+  });
+}
+
+describe('QuickAddPage', () => {
+  it('searches, then adds a hit as done with both ratings and a note', async () => {
+    const { calls } = stubApi();
+    renderPage();
+
+    search('Hades');
+    const results = await screen.findByRole('list', { name: 'Search results' });
+    expect(calls.find((c) => c.path === '/api/search')?.search).toBe('?medium=game&q=Hades');
+    expect(screen.getByText('rawg skipped: no API key')).toBeInTheDocument();
+    const [, owned] = within(results).getAllByRole('listitem');
+    if (!owned) throw new Error('the owned hit is missing');
+    expect(within(owned).getByRole('link', { name: 'In your library' })).toHaveAttribute(
+      'href',
+      '/entries/e-owned',
+    );
+    expect(within(owned).queryByRole('button', { name: 'Add' })).toBeNull();
+
+    fireEvent.click(within(results).getByRole('button', { name: 'Add' }));
+    const form = screen.getByRole('form', { name: 'Add' });
+    expect(within(form).getByText('Hades (2018)')).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole('radio', { name: 'Done' }));
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Status' }), {
+      target: { value: 'dropped' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Quality 4.5' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Enjoyment 3' }));
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Thoughts' }), {
+      target: { value: 'Great loop.' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByText('new cover from steam (header)')).toBeInTheDocument();
+    const post = calls.find((c) => c.method === 'POST');
+    expect(post?.body).toMatchObject({
+      medium: 'game',
+      title: 'Hades',
+      external_ids: { steam: '1145360', wikidata: 'Q63206035' },
+      done: { status: 'dropped', quality: 4.5, enjoyment: 3, note: 'Great loop.' },
+    });
+    expect(screen.getByRole('link', { name: 'Open the entry' })).toHaveAttribute(
+      'href',
+      '/entries/e-new',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add another' }));
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+  });
+
+  it('adds an entry by hand when the search finds nothing', async () => {
+    const { calls } = stubApi({ 'GET /api/search': searchOut([]) });
+    renderPage();
+
+    search('P.T.');
+    expect(await screen.findByText('No results for “P.T.”.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add it by hand' }));
+    const form = screen.getByRole('form', { name: 'Add' });
+    expect(within(form).getByRole('textbox', { name: 'Title' })).toHaveValue('P.T.');
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Year' }), {
+      target: { value: '14' },
+    });
+    expect(within(form).getByRole('button', { name: 'Add to backlog' })).toBeDisabled();
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Year' }), {
+      target: { value: '2014' },
+    });
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Priority' }), {
+      target: { value: '1' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add to backlog' }));
+
+    await screen.findByText(/Added/);
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      medium: 'game',
+      details: {},
+      title: 'P.T.',
+      polish_title: null,
+      release_date: '2014-01-01',
+      release_precision: 'year',
+      external_ids: {},
+      priority: 1,
+    });
+  });
+
+  it('links to the entry that already holds the id on a 409', async () => {
+    stubApi({
+      'POST /api/quick-add': () =>
+        Response.json(
+          { detail: { message: 'steam:1145360 is already in the library', entry_id: 'e-old' } },
+          { status: 409 },
+        ),
+    });
+    renderPage();
+
+    search('Hades');
+    const results = await screen.findByRole('list', { name: 'Search results' });
+    fireEvent.click(within(results).getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('steam:1145360 is already in the library');
+    expect(within(alert).getByRole('link')).toHaveAttribute('href', '/entries/e-old');
+  });
+});
