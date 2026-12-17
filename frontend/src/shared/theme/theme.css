@@ -1,0 +1,73 @@
+/* Design tokens. Dark is the default; [data-theme='light'] switches the palette. */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121418;
+  --surface: #1a1d23;
+  --surface-raised: #22262e;
+  --border: #2e333c;
+  --text: #e7e9ec;
+  --text-muted: #9aa2ad;
+  --accent: #7aa7ff;
+  --accent-soft: rgb(122 167 255 / 16%);
+  --gold: #e9b93a;
+  --heart: #ef5a6f;
+  --danger: #ff7b7b;
+  --shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --border: #d9dde3;
+  --text: #1b1f24;
+  --text-muted: #5d6673;
+  --accent: #2f62d6;
+  --accent-soft: rgb(47 98 214 / 12%);
+  --gold: #a87900;
+  --heart: #c92a45;
+  --danger: #c62828;
+  --shadow: 0 8px 24px rgb(20 30 50 / 16%);
+}
+
+:root {
+  --radius: 8px;
+  --gap: 12px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.4;
+  background: var(--bg);
+  color: var(--text);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+a {
+  color: var(--accent);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--text-muted);
+}

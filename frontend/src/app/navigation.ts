@@ -1,0 +1,39 @@
+// Navigation targets (README §11). Pages without a stage yet show a placeholder.
+export interface NavItem {
+  readonly to: string;
+  readonly label: string;
+  readonly icon: string;
+}
+
+export const SIDEBAR_ITEMS: readonly NavItem[] = [
+  { to: '/library', label: 'Library', icon: '▤' },
+  { to: '/dashboards', label: 'Dashboards', icon: '◔' },
+  { to: '/tier-lists', label: 'Tier lists', icon: '≡' },
+  { to: '/side-datasets', label: 'Side datasets', icon: '◫' },
+  { to: '/friends', label: 'Friends', icon: '☺' },
+  { to: '/import', label: 'Import', icon: '⇩' },
+  { to: '/settings', label: 'Settings', icon: '⚙' },
+];
+
+export const PHONE_TABS: readonly NavItem[] = [
+  { to: '/library', label: 'Library', icon: '▤' },
+  { to: '/quick-add', label: 'Quick-add', icon: '＋' },
+  { to: '/dashboards', label: 'Dashboards', icon: '◔' },
+  { to: '/more', label: 'More', icon: '⋯' },
+];
+
+/** Sidebar pages the phone reaches through "More". */
+export const MORE_ITEMS: readonly NavItem[] = SIDEBAR_ITEMS.filter(
+  (item) => !PHONE_TABS.some((tab) => tab.to === item.to),
+);
+
+/** Placeholder pages: path → title. */
+export const PLACEHOLDER_PAGES: readonly { path: string; title: string }[] = [
+  { path: 'dashboards', title: 'Dashboards' },
+  { path: 'tier-lists', title: 'Tier lists' },
+  { path: 'side-datasets', title: 'Side datasets' },
+  { path: 'friends', title: 'Friends' },
+  { path: 'import', title: 'Import' },
+  { path: 'settings', title: 'Settings' },
+  { path: 'quick-add', title: 'Quick-add' },
+];

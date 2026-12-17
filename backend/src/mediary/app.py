@@ -5,6 +5,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
+from starlette.responses import Response
+from starlette.types import Scope
 
 from mediary import __version__
 from mediary.api import (
@@ -21,6 +24,19 @@ from mediary.api import (
 from mediary.config import Settings, load_settings
 from mediary.db import create_db_engine, database_url, require_migrated, session_factory
 from mediary.jobs import JobQueue
+
+
+class SpaStaticFiles(StaticFiles):
+    """The built frontend; unknown non-API paths without a file extension get `index.html`,
+    so client-side routes (e.g. `/settings`) survive a page reload."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as error:
+            if error.status_code != 404 or path.startswith("api") or "." in path.rsplit("/", 1)[-1]:
+                raise
+            return await super().get_response("index.html", scope)
 
 
 @asynccontextmanager
@@ -61,5 +77,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(hall_of_fame.router)
     # Mounted last so /api routes take precedence over the static frontend.
     if settings.frontend_dist.is_dir():
-        app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
+        app.mount("/", SpaStaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
     return app

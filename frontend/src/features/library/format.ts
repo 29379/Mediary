@@ -1,0 +1,40 @@
+// Pure display helpers for library items.
+import type { LibraryItem, Status } from '../../shared/api/client.ts';
+
+export const STATUS_LABELS: Record<Status, string> = {
+  backlog: 'Backlog',
+  in_progress: 'In progress',
+  paused: 'Paused',
+  finished: 'Finished',
+  dropped: 'Dropped',
+};
+
+export const NONE = '–';
+
+/** Up to two decimals, trailing zeros dropped: 6.75, 1.9, 12. */
+export function formatNumber(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+/** Stars 0.5–5 (the API already converted from 1–10). */
+export function formatStars(value: number | null): string {
+  return value === null ? NONE : `${formatNumber(value)}★`;
+}
+
+export function formatLength(item: LibraryItem): string {
+  return item.length === null ? '?' : `${formatNumber(item.length)} h`;
+}
+
+export function formatYear(item: LibraryItem): string {
+  return item.release_year === null ? NONE : String(item.release_year);
+}
+
+/** The title not shown first (original or Polish), when it differs. */
+export function secondaryTitle(item: LibraryItem): string | null {
+  const other = item.title === item.original_title ? item.polish_title : item.original_title;
+  return other && other !== item.title ? other : null;
+}
+
+export function countLabel(count: number, [one, many]: [string, string]): string {
+  return `${String(count)} ${count === 1 ? one : many}`;
+}

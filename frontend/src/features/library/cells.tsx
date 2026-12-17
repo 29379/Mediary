@@ -1,0 +1,65 @@
+import type { LibraryItem } from '../../shared/api/client.ts';
+import { COVER_RATIO } from './media.ts';
+import { secondaryTitle } from './format.ts';
+
+export function Cover({ item, kind }: { item: LibraryItem; kind: 'thumb' | 'tile' }) {
+  return (
+    <img
+      className={`cover cover-${kind}`}
+      src={item.cover[kind]}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      style={{ aspectRatio: COVER_RATIO[item.medium] }}
+    />
+  );
+}
+
+export function HofBadges({ item }: { item: LibraryItem }) {
+  return (
+    <>
+      {item.all_time && (
+        <span className="badge badge-all-time" title="All-time list" aria-label="All-time list">
+          🏆
+        </span>
+      )}
+      {item.period_favourite && (
+        <span
+          className="badge badge-favourite"
+          title="Period favourite"
+          aria-label="Period favourite"
+        >
+          ❤️
+        </span>
+      )}
+    </>
+  );
+}
+
+export function TitleCell({ item }: { item: LibraryItem }) {
+  const other = secondaryTitle(item);
+  return (
+    <span className="title-cell">
+      <span className="title">
+        {item.pin_position !== null && (
+          <span className="pin" title="Pinned" aria-label="Pinned">
+            📌
+          </span>
+        )}
+        {item.title}
+      </span>
+      {other && <span className="title-secondary muted">{other}</span>}
+    </span>
+  );
+}
+
+export function Rating({ value, unsplit }: { value: string; unsplit: boolean }) {
+  return unsplit ? (
+    <span className="unsplit" title="Imported score, not split into quality and enjoyment yet">
+      {value}
+      <span className="muted">*</span>
+    </span>
+  ) : (
+    value
+  );
+}
