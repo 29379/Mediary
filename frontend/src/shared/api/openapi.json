@@ -2672,6 +2672,181 @@
           }
         }
       }
+    },
+    "/api/dashboards/widgets/{kind}": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Get Widget",
+        "description": "One preset widget's data. `period_mode=played` counts SESSIONS by the PERIOD they were\nplayed in; `release` counts ENTRIES by their release year.",
+        "operationId": "get_widget_api_dashboards_widgets__kind__get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WidgetKind"
+            }
+          },
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Medium",
+              "default": "game"
+            }
+          },
+          {
+            "name": "period_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PeriodMode",
+              "default": "played"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "played: a PERIOD id or name; release: a release year. None = all",
+              "title": "Period"
+            },
+            "description": "played: a PERIOD id or name; release: a release year. None = all"
+          },
+          {
+            "name": "n",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "top-by-year: entries per year",
+              "title": "N"
+            },
+            "description": "top-by-year: entries per year"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CountsOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DistributionsOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScatterOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HallOfFameOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TopByYearOut"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "counts": "#/components/schemas/CountsOut",
+                      "distributions": "#/components/schemas/DistributionsOut",
+                      "scatter": "#/components/schemas/ScatterOut",
+                      "hall-of-fame": "#/components/schemas/HallOfFameOut",
+                      "top-by-year": "#/components/schemas/TopByYearOut"
+                    }
+                  },
+                  "title": "Response Get Widget Api Dashboards Widgets  Kind  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "unknown period"
+          },
+          "422": {
+            "description": "bad period"
+          }
+        }
+      }
+    },
+    "/api/dashboards/year-in-review/{period}": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Get Year In Review",
+        "description": "YEAR IN REVIEW for a PERIOD (its id or name): what was finished, hours, favourites,\nbest / worst rated, and the biggest quality-vs-enjoyment gaps.",
+        "operationId": "get_year_in_review_api_dashboards_year_in_review__period__get",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Medium",
+              "default": "game"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearInReviewOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "unknown period"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2755,6 +2930,29 @@
         ],
         "title": "BreakdownOut",
         "description": "How the PRIORITY SCORE came about (lower = sooner)."
+      },
+      "BucketOut": {
+        "properties": {
+          "stars": {
+            "type": "number",
+            "title": "Stars"
+          },
+          "quality": {
+            "type": "integer",
+            "title": "Quality"
+          },
+          "enjoyment": {
+            "type": "integer",
+            "title": "Enjoyment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stars",
+          "quality",
+          "enjoyment"
+        ],
+        "title": "BucketOut"
       },
       "BulkRefetchIn": {
         "properties": {
@@ -2967,6 +3165,82 @@
         },
         "type": "object",
         "title": "CopyPatch"
+      },
+      "CountRowOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Status"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "counts",
+          "total"
+        ],
+        "title": "CountRowOut"
+      },
+      "CountsOut": {
+        "properties": {
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "period_mode": {
+            "$ref": "#/components/schemas/PeriodMode"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "kind": {
+            "type": "string",
+            "const": "counts",
+            "title": "Kind",
+            "default": "counts"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CountRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medium",
+          "period_mode",
+          "period",
+          "rows"
+        ],
+        "title": "CountsOut"
       },
       "CoverFiles": {
         "properties": {
@@ -3183,6 +3457,58 @@
           "policy_id"
         ],
         "title": "DefaultIn"
+      },
+      "DistributionsOut": {
+        "properties": {
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "period_mode": {
+            "$ref": "#/components/schemas/PeriodMode"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "kind": {
+            "type": "string",
+            "const": "distributions",
+            "title": "Kind",
+            "default": "distributions"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/BucketOut"
+            },
+            "type": "array",
+            "title": "Buckets"
+          },
+          "rated": {
+            "type": "integer",
+            "title": "Rated"
+          },
+          "unsplit": {
+            "type": "integer",
+            "title": "Unsplit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medium",
+          "period_mode",
+          "period",
+          "buckets",
+          "rated",
+          "unsplit"
+        ],
+        "title": "DistributionsOut"
       },
       "DoneIn": {
         "properties": {
@@ -3730,6 +4056,56 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HallOfFameOut": {
+        "properties": {
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "period_mode": {
+            "$ref": "#/components/schemas/PeriodMode"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "kind": {
+            "type": "string",
+            "const": "hall-of-fame",
+            "title": "Kind",
+            "default": "hall-of-fame"
+          },
+          "all_time": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "All Time"
+          },
+          "favourites": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Favourites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medium",
+          "period_mode",
+          "period",
+          "all_time",
+          "favourites"
+        ],
+        "title": "HallOfFameOut"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -3964,6 +4340,29 @@
         ],
         "title": "HofTier"
       },
+      "HoursOut": {
+        "properties": {
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "sessions",
+          "unknown"
+        ],
+        "title": "HoursOut"
+      },
       "ImportedScoreOut": {
         "properties": {
           "source": {
@@ -4004,6 +4403,110 @@
           "rated_on"
         ],
         "title": "ImportedScoreOut"
+      },
+      "ItemOut": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/CoverUrlsOut"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "enjoyment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enjoyment"
+          },
+          "unsplit": {
+            "type": "boolean",
+            "title": "Unsplit"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HofTier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "session_id",
+          "title",
+          "release_year",
+          "cover",
+          "status",
+          "quality",
+          "enjoyment",
+          "unsplit",
+          "tier",
+          "period_name"
+        ],
+        "title": "ItemOut"
       },
       "JobOut": {
         "properties": {
@@ -4376,6 +4879,51 @@
         ],
         "title": "Medium"
       },
+      "PeriodInfoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date"
+        ],
+        "title": "PeriodInfoOut"
+      },
       "PeriodKind": {
         "type": "string",
         "enum": [
@@ -4420,6 +4968,14 @@
           "period_name"
         ],
         "title": "PeriodListOut"
+      },
+      "PeriodMode": {
+        "type": "string",
+        "enum": [
+          "played",
+          "release"
+        ],
+        "title": "PeriodMode"
       },
       "PeriodOut": {
         "properties": {
@@ -4938,6 +5494,53 @@
           "unmatched"
         ],
         "title": "ReviewState"
+      },
+      "ScatterOut": {
+        "properties": {
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "period_mode": {
+            "$ref": "#/components/schemas/PeriodMode"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "kind": {
+            "type": "string",
+            "const": "scatter",
+            "title": "Kind",
+            "default": "scatter"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "excluded_unsplit": {
+            "type": "integer",
+            "title": "Excluded Unsplit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medium",
+          "period_mode",
+          "period",
+          "points",
+          "excluded_unsplit"
+        ],
+        "title": "ScatterOut"
       },
       "ScoreWeights": {
         "properties": {
@@ -5556,6 +6159,53 @@
         ],
         "title": "ToCheckOut"
       },
+      "TopByYearOut": {
+        "properties": {
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "period_mode": {
+            "$ref": "#/components/schemas/PeriodMode"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "kind": {
+            "type": "string",
+            "const": "top-by-year",
+            "title": "Kind",
+            "default": "top-by-year"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/YearTopOut"
+            },
+            "type": "array",
+            "title": "Years"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medium",
+          "period_mode",
+          "period",
+          "n",
+          "years"
+        ],
+        "title": "TopByYearOut"
+      },
       "TrimAllTimeIn": {
         "properties": {
           "medium": {
@@ -5773,6 +6423,17 @@
         ],
         "title": "Want"
       },
+      "WidgetKind": {
+        "type": "string",
+        "enum": [
+          "counts",
+          "distributions",
+          "scatter",
+          "hall-of-fame",
+          "top-by-year"
+        ],
+        "title": "WidgetKind"
+      },
       "WorkOut": {
         "properties": {
           "id": {
@@ -5860,6 +6521,98 @@
           "external_ids"
         ],
         "title": "WorkOut"
+      },
+      "YearInReviewOut": {
+        "properties": {
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodInfoOut"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Status"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "finished": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Finished"
+          },
+          "hours": {
+            "$ref": "#/components/schemas/HoursOut"
+          },
+          "favourites": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Favourites"
+          },
+          "best": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Best"
+          },
+          "worst": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Worst"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Gaps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medium",
+          "period",
+          "counts",
+          "finished",
+          "hours",
+          "favourites",
+          "best",
+          "worst",
+          "gaps"
+        ],
+        "title": "YearInReviewOut"
+      },
+      "YearTopOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "items"
+        ],
+        "title": "YearTopOut"
       }
     }
   }

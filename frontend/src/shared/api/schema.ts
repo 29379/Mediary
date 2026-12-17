@@ -906,6 +906,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/dashboards/widgets/{kind}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Widget
+     * @description One preset widget's data. `period_mode=played` counts SESSIONS by the PERIOD they were
+     *     played in; `release` counts ENTRIES by their release year.
+     */
+    get: operations['get_widget_api_dashboards_widgets__kind__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/dashboards/year-in-review/{period}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Year In Review
+     * @description YEAR IN REVIEW for a PERIOD (its id or name): what was finished, hours, favourites,
+     *     best / worst rated, and the biggest quality-vs-enjoyment gaps.
+     */
+    get: operations['get_year_in_review_api_dashboards_year_in_review__period__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -943,6 +985,15 @@ export interface components {
       owned_term: number;
       /** Total */
       total: number;
+    };
+    /** BucketOut */
+    BucketOut: {
+      /** Stars */
+      stars: number;
+      /** Quality */
+      quality: number;
+      /** Enjoyment */
+      enjoyment: number;
     };
     /** BulkRefetchIn */
     BulkRefetchIn: {
@@ -1018,6 +1069,33 @@ export interface components {
       /** Platform Id */
       platform_id?: string | null;
       format?: components['schemas']['CopyFormat'] | null;
+    };
+    /** CountRowOut */
+    CountRowOut: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /** Counts */
+      counts: {
+        [key: string]: number;
+      };
+      /** Total */
+      total: number;
+    };
+    /** CountsOut */
+    CountsOut: {
+      medium: components['schemas']['Medium'];
+      period_mode: components['schemas']['PeriodMode'];
+      /** Period */
+      period: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'counts';
+      /** Rows */
+      rows: components['schemas']['CountRowOut'][];
     };
     /** CoverFiles */
     CoverFiles: {
@@ -1101,6 +1179,24 @@ export interface components {
        * Format: uuid
        */
       policy_id: string;
+    };
+    /** DistributionsOut */
+    DistributionsOut: {
+      medium: components['schemas']['Medium'];
+      period_mode: components['schemas']['PeriodMode'];
+      /** Period */
+      period: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'distributions';
+      /** Buckets */
+      buckets: components['schemas']['BucketOut'][];
+      /** Rated */
+      rated: number;
+      /** Unsplit */
+      unsplit: number;
     };
     /**
      * DoneIn
@@ -1264,6 +1360,22 @@ export interface components {
       /** Detail */
       detail?: components['schemas']['ValidationError'][];
     };
+    /** HallOfFameOut */
+    HallOfFameOut: {
+      medium: components['schemas']['Medium'];
+      period_mode: components['schemas']['PeriodMode'];
+      /** Period */
+      period: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'hall-of-fame';
+      /** All Time */
+      all_time: components['schemas']['ItemOut'][];
+      /** Favourites */
+      favourites: components['schemas']['ItemOut'][];
+    };
     /** Health */
     Health: {
       /** Status */
@@ -1353,6 +1465,15 @@ export interface components {
      * @enum {string}
      */
     HofTier: 'all_time' | 'period';
+    /** HoursOut */
+    HoursOut: {
+      /** Total */
+      total: number;
+      /** Sessions */
+      sessions: number;
+      /** Unknown */
+      unknown: number;
+    };
     /** ImportedScoreOut */
     ImportedScoreOut: {
       /** Source */
@@ -1365,6 +1486,31 @@ export interface components {
       scale_max: number;
       /** Rated On */
       rated_on: string | null;
+    };
+    /** ItemOut */
+    ItemOut: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /** Session Id */
+      session_id: string | null;
+      /** Title */
+      title: string;
+      /** Release Year */
+      release_year: number | null;
+      cover: components['schemas']['CoverUrlsOut'];
+      status: components['schemas']['Status'];
+      /** Quality */
+      quality: number | null;
+      /** Enjoyment */
+      enjoyment: number | null;
+      /** Unsplit */
+      unsplit: boolean;
+      tier: components['schemas']['HofTier'] | null;
+      /** Period Name */
+      period_name: string | null;
     };
     /** JobOut */
     JobOut: {
@@ -1482,6 +1628,20 @@ export interface components {
      * @enum {string}
      */
     Medium: 'game' | 'book' | 'film' | 'tv' | 'album';
+    /** PeriodInfoOut */
+    PeriodInfoOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Start Date */
+      start_date: string | null;
+      /** End Date */
+      end_date: string | null;
+    };
     /**
      * PeriodKind
      * @enum {string}
@@ -1503,6 +1663,11 @@ export interface components {
       /** Period Name */
       period_name: string;
     };
+    /**
+     * PeriodMode
+     * @enum {string}
+     */
+    PeriodMode: 'played' | 'release';
     /** PeriodOut */
     PeriodOut: {
       /**
@@ -1699,6 +1864,22 @@ export interface components {
      * @enum {string}
      */
     ReviewState: 'open' | 'confirmed' | 'picked' | 'unmatched';
+    /** ScatterOut */
+    ScatterOut: {
+      medium: components['schemas']['Medium'];
+      period_mode: components['schemas']['PeriodMode'];
+      /** Period */
+      period: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'scatter';
+      /** Points */
+      points: components['schemas']['ItemOut'][];
+      /** Excluded Unsplit */
+      excluded_unsplit: number;
+    };
     /**
      * ScoreWeights
      * @description The score weights of a SORT POLICY.
@@ -1880,6 +2061,22 @@ export interface components {
       /** Year */
       year: number | null;
     };
+    /** TopByYearOut */
+    TopByYearOut: {
+      medium: components['schemas']['Medium'];
+      period_mode: components['schemas']['PeriodMode'];
+      /** Period */
+      period: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'top-by-year';
+      /** N */
+      n: number;
+      /** Years */
+      years: components['schemas']['YearTopOut'][];
+    };
     /** TrimAllTimeIn */
     TrimAllTimeIn: {
       medium: components['schemas']['Medium'];
@@ -1957,6 +2154,11 @@ export interface components {
      * @enum {string}
      */
     Want: 'physical' | 'digital' | 'either' | 'no';
+    /**
+     * WidgetKind
+     * @enum {string}
+     */
+    WidgetKind: 'counts' | 'distributions' | 'scatter' | 'hall-of-fame' | 'top-by-year';
     /** WorkOut */
     WorkOut: {
       /**
@@ -1984,6 +2186,33 @@ export interface components {
       };
       /** External Ids */
       external_ids: components['schemas']['ExternalIdOut'][];
+    };
+    /** YearInReviewOut */
+    YearInReviewOut: {
+      medium: components['schemas']['Medium'];
+      period: components['schemas']['PeriodInfoOut'];
+      /** Counts */
+      counts: {
+        [key: string]: number;
+      };
+      /** Finished */
+      finished: components['schemas']['ItemOut'][];
+      hours: components['schemas']['HoursOut'];
+      /** Favourites */
+      favourites: components['schemas']['ItemOut'][];
+      /** Best */
+      best: components['schemas']['ItemOut'][];
+      /** Worst */
+      worst: components['schemas']['ItemOut'][];
+      /** Gaps */
+      gaps: components['schemas']['ItemOut'][];
+    };
+    /** YearTopOut */
+    YearTopOut: {
+      /** Year */
+      year: number;
+      /** Items */
+      items: components['schemas']['ItemOut'][];
     };
   };
   responses: never;
@@ -3839,6 +4068,94 @@ export interface operations {
         content: {
           'application/json': components['schemas']['DuplicateResponse'];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_widget_api_dashboards_widgets__kind__get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'];
+        period_mode?: components['schemas']['PeriodMode'];
+        /** @description played: a PERIOD id or name; release: a release year. None = all */
+        period?: string | null;
+        /** @description top-by-year: entries per year */
+        n?: number | null;
+      };
+      header?: never;
+      path: {
+        kind: components['schemas']['WidgetKind'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            | components['schemas']['CountsOut']
+            | components['schemas']['DistributionsOut']
+            | components['schemas']['ScatterOut']
+            | components['schemas']['HallOfFameOut']
+            | components['schemas']['TopByYearOut'];
+        };
+      };
+      /** @description unknown period */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description bad period */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  get_year_in_review_api_dashboards_year_in_review__period__get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'];
+      };
+      header?: never;
+      path: {
+        period: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YearInReviewOut'];
+        };
+      };
+      /** @description unknown period */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

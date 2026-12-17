@@ -1,0 +1,249 @@
+"""Preset DASHBOARD widget data and YEAR IN REVIEW (thin; logic in mediary.dashboards)."""
+
+import uuid
+from datetime import date
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from mediary.api.deps import Db
+from mediary.api.entries import CoverUrlsOut, stars
+from mediary.dashboards import queries
+from mediary.dashboards.facts import Facts, load_facts
+from mediary.dashboards.queries import Item, PeriodMode, Scope, UnknownPeriodError
+from mediary.dashboards.settings import load_dashboard_settings
+from mediary.dashboards.year_in_review import year_in_review
+from mediary.library.enums import Medium, Status
+from mediary.sorting.policy import HofTier
+
+router = APIRouter(prefix="/api/dashboards", tags=["dashboards"])
+
+
+class WidgetKind(StrEnum):
+    COUNTS = "counts"
+    DISTRIBUTIONS = "distributions"
+    SCATTER = "scatter"
+    HALL_OF_FAME = "hall-of-fame"
+    TOP_BY_YEAR = "top-by-year"
+
+
+class ItemOut(BaseModel):
+    entry_id: uuid.UUID
+    session_id: uuid.UUID | None  # set when the item is about one SESSION
+    title: str
+    release_year: int | None
+    cover: CoverUrlsOut
+    status: Status
+    quality: float | None  # stars
+    enjoyment: float | None
+    unsplit: bool
+    tier: HofTier | None  # 🏆 all_time / ❤️ period
+    period_name: str | None  # the ❤️ list's PERIOD
+
+
+class WidgetBase(BaseModel):
+    medium: Medium
+    period_mode: PeriodMode
+    period: str | None  # the chosen PERIOD's name or release year; None = all
+
+
+class CountRowOut(BaseModel):
+    key: str  # a PERIOD id, a release year, "none" (no period) or "unknown" (no release year)
+    label: str
+    counts: dict[Status, int]
+    total: int
+
+
+class CountsOut(WidgetBase):
+    kind: Literal["counts"] = "counts"
+    rows: list[CountRowOut]
+
+
+class BucketOut(BaseModel):
+    stars: float
+    quality: int
+    enjoyment: int
+
+
+class DistributionsOut(WidgetBase):
+    kind: Literal["distributions"] = "distributions"
+    buckets: list[BucketOut]  # 0.5 to 5 stars
+    rated: int
+    unsplit: int  # rated with one imported score copied into both ratings
+
+
+class ScatterOut(WidgetBase):
+    kind: Literal["scatter"] = "scatter"
+    points: list[ItemOut]
+    excluded_unsplit: int
+
+
+class HallOfFameOut(WidgetBase):
+    kind: Literal["hall-of-fame"] = "hall-of-fame"
+    all_time: list[ItemOut]
+    favourites: list[ItemOut]
+
+
+class YearTopOut(BaseModel):
+    year: int
+    items: list[ItemOut]
+
+
+class TopByYearOut(WidgetBase):
+    kind: Literal["top-by-year"] = "top-by-year"
+    n: int
+    years: list[YearTopOut]
+
+
+WidgetOut = Annotated[
+    CountsOut | DistributionsOut | ScatterOut | HallOfFameOut | TopByYearOut,
+    Field(discriminator="kind"),
+]
+
+
+class PeriodInfoOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    start_date: date | None
+    end_date: date | None
+
+
+class HoursOut(BaseModel):
+    total: float
+    sessions: int  # sessions that gave hours (PROGRESS, or LENGTH when finished)
+    unknown: int  # finished / dropped sessions without either
+
+
+class YearInReviewOut(BaseModel):
+    medium: Medium
+    period: PeriodInfoOut
+    counts: dict[Status, int]
+    finished: list[ItemOut]
+    hours: HoursOut
+    favourites: list[ItemOut]
+    best: list[ItemOut]
+    worst: list[ItemOut]
+    gaps: list[ItemOut]
+
+
+def item_out(item: Item) -> ItemOut:
+    return ItemOut(
+        entry_id=item.entry_id,
+        session_id=item.session_id,
+        title=item.title,
+        release_year=item.release_year,
+        cover=CoverUrlsOut(
+            thumb=item.cover.thumb, tile=item.cover.tile, generated=item.cover.generated
+        ),
+        status=item.status,
+        quality=stars(item.quality),
+        enjoyment=stars(item.enjoyment),
+        unsplit=item.unsplit,
+        tier=item.tier,
+        period_name=item.period_name,
+    )
+
+
+def _items(items: tuple[Item, ...] | list[Item]) -> list[ItemOut]:
+    return [item_out(item) for item in items]
+
+
+def _scope(facts: Facts, mode: PeriodMode, period: str | None) -> Scope:
+    try:
+        return queries.resolve_scope(facts, mode, period)
+    except UnknownPeriodError as error:
+        raise HTTPException(404, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+def _widget(kind: WidgetKind, facts: Facts, scope: Scope, base: WidgetBase, n: int) -> WidgetOut:
+    common = base.model_dump()
+    match kind:
+        case WidgetKind.COUNTS:
+            rows = [
+                CountRowOut(key=r.key, label=r.label, counts=dict(r.counts), total=r.total)
+                for r in queries.counts(facts, scope)
+            ]
+            return CountsOut(**common, rows=rows)
+        case WidgetKind.DISTRIBUTIONS:
+            found = queries.distributions(facts, scope)
+            buckets = [
+                BucketOut(stars=b.rating / 2, quality=b.quality, enjoyment=b.enjoyment)
+                for b in found.buckets
+            ]
+            return DistributionsOut(
+                **common, buckets=buckets, rated=found.rated, unsplit=found.unsplit
+            )
+        case WidgetKind.SCATTER:
+            plot = queries.scatter(facts, scope)
+            return ScatterOut(
+                **common, points=_items(plot.points), excluded_unsplit=plot.excluded_unsplit
+            )
+        case WidgetKind.HALL_OF_FAME:
+            tables = queries.hof_tables(facts, scope)
+            return HallOfFameOut(
+                **common, all_time=_items(tables.all_time), favourites=_items(tables.favourites)
+            )
+        case WidgetKind.TOP_BY_YEAR:
+            years = [
+                YearTopOut(year=top.year, items=_items(top.items))
+                for top in queries.top_by_year(facts, scope, n)
+            ]
+            return TopByYearOut(**common, n=n, years=years)
+
+
+@router.get(
+    "/widgets/{kind}",
+    responses={404: {"description": "unknown period"}, 422: {"description": "bad period"}},
+)
+def get_widget(
+    kind: WidgetKind,
+    db: Db,
+    medium: Medium = Medium.GAME,
+    period_mode: PeriodMode = PeriodMode.PLAYED,
+    period: Annotated[
+        str | None,
+        Query(description="played: a PERIOD id or name; release: a release year. None = all"),
+    ] = None,
+    n: Annotated[int | None, Query(ge=1, description="top-by-year: entries per year")] = None,
+) -> WidgetOut:
+    """One preset widget's data. `period_mode=played` counts SESSIONS by the PERIOD they were
+    played in; `release` counts ENTRIES by their release year."""
+    settings = load_dashboard_settings()
+    facts = load_facts(db, medium)
+    scope = _scope(facts, period_mode, period)
+    base = WidgetBase(medium=medium, period_mode=period_mode, period=scope.label)
+    return _widget(kind, facts, scope, base, min(n or settings.top_n, settings.max_top_n))
+
+
+@router.get("/year-in-review/{period}", responses={404: {"description": "unknown period"}})
+def get_year_in_review(period: str, db: Db, medium: Medium = Medium.GAME) -> YearInReviewOut:
+    """YEAR IN REVIEW for a PERIOD (its id or name): what was finished, hours, favourites,
+    best / worst rated, and the biggest quality-vs-enjoyment gaps."""
+    settings = load_dashboard_settings().year_in_review
+    facts = load_facts(db, medium)
+    scope = _scope(facts, PeriodMode.PLAYED, period)
+    if scope.period_id is None:  # pragma: no cover - a path parameter is never empty
+        raise HTTPException(404, "no period")
+    review = year_in_review(facts, scope.period_id, best=settings.best, gaps=settings.gaps)
+    return YearInReviewOut(
+        medium=medium,
+        period=PeriodInfoOut(
+            id=review.period.id,
+            name=review.period.name,
+            start_date=review.period.start_date,
+            end_date=review.period.end_date,
+        ),
+        counts=dict(review.counts),
+        finished=_items(review.finished),
+        hours=HoursOut(
+            total=review.hours.total, sessions=review.hours.sessions, unknown=review.hours.unknown
+        ),
+        favourites=_items(review.favourites),
+        best=_items(review.best),
+        worst=_items(review.worst),
+        gaps=_items(review.gaps),
+    )

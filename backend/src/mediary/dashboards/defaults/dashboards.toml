@@ -1,0 +1,9 @@
+# Preset DASHBOARD widget sizes (README §6).
+
+# Top-N per release year: N by default and at most (the spreadsheet's Yearly_Favourites shows 5).
+top_n = 5
+max_top_n = 50
+
+[year_in_review]
+best = 3    # best and worst rated sessions shown
+gaps = 5    # biggest quality-vs-enjoyment gaps shown

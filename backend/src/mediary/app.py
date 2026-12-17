@@ -12,6 +12,7 @@ from starlette.types import Scope
 from mediary import __version__
 from mediary.api import (
     covers,
+    dashboards,
     entries,
     hall_of_fame,
     health,
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(hall_of_fame.router)
     app.include_router(search.router)
     app.include_router(quick_add.router)
+    app.include_router(dashboards.router)
     # Mounted last so /api routes take precedence over the static frontend.
     if settings.frontend_dist.is_dir():
         app.mount("/", SpaStaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
