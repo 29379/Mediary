@@ -1,0 +1,110 @@
+// Synthetic entry data shaped by the generated schema types.
+import type {
+  EntryOut,
+  HofItemOut,
+  HofOut,
+  PeriodOut,
+  PlatformOut,
+  SessionOut,
+} from '../../../shared/api/client.ts';
+
+export const PERIOD_2023: PeriodOut = {
+  id: 'p-2023',
+  name: '2023',
+  kind: 'yearly',
+  start_date: '2023-01-01',
+  end_date: '2023-12-31',
+};
+
+export const PERIODS: PeriodOut[] = [
+  { id: 'p-child', name: 'Childhood', kind: 'custom', start_date: null, end_date: null },
+  PERIOD_2023,
+];
+
+export const PLATFORMS: PlatformOut[] = [
+  { id: 'pl-pc', name: 'PC' },
+  { id: 'pl-switch', name: 'Switch' },
+];
+
+export function makeSession(overrides: Partial<SessionOut> = {}): SessionOut {
+  return {
+    id: 's-1',
+    sequence: 0,
+    status: 'finished',
+    start_date: '2023-03-01',
+    start_precision: 'month',
+    finish_date: '2023-03-20',
+    finish_precision: 'day',
+    period_id: PERIOD_2023.id,
+    period_name: PERIOD_2023.name,
+    quality: 4,
+    enjoyment: 4.5,
+    unsplit: false,
+    progress: null,
+    note: 'Loved the ending.',
+    platform_id: 'pl-pc',
+    platform_name: 'PC',
+    imported_scores: [],
+    favourite_in: [],
+    ...overrides,
+  };
+}
+
+export function makeEntry(overrides: Partial<EntryOut> = {}): EntryOut {
+  return {
+    id: 'e-1',
+    work: {
+      id: 'w-1',
+      medium: 'game',
+      title: 'Outer Wilds',
+      original_title: 'Outer Wilds',
+      polish_title: null,
+      release_date: '2019-05-28',
+      release_precision: 'day',
+      length: 22,
+      length_unit: 'hours',
+      details: { developers: ['Mobius Digital'] },
+      external_ids: [
+        { source: 'steam', value: '753640', url: 'https://store.steampowered.com/app/753640' },
+        { source: 'rawg', value: 'outer-wilds', url: 'https://rawg.io/games/outer-wilds' },
+      ],
+    },
+    priority: 2,
+    pin_position: null,
+    want: 'no',
+    tags: [],
+    custom_fields: {},
+    status: 'finished',
+    quality: 4,
+    enjoyment: 4.5,
+    unsplit: false,
+    sessions: [makeSession()],
+    copies: [],
+    hof: { all_time: false, all_time_position: null, period_favourites: [] },
+    cover: {
+      thumb: '/api/covers/title-tile?title=Outer%20Wilds&kind=thumb',
+      tile: '/api/covers/title-tile?title=Outer%20Wilds&kind=tile',
+      generated: true,
+    },
+    covers: [],
+    ...overrides,
+  };
+}
+
+export function hofItem(n: number): HofItemOut {
+  return {
+    entry_id: `e-top-${String(n)}`,
+    session_id: null,
+    title: `Top ${String(n)}`,
+    position: n,
+  };
+}
+
+export function makeHof(overrides: Partial<HofOut> = {}): HofOut {
+  return {
+    medium: 'game',
+    all_time: { cap: 10, over_cap: false, items: [] },
+    periods: [],
+    ...overrides,
+  };
+}

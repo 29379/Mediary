@@ -1,5 +1,5 @@
 import type { LibraryGroup } from '../../shared/api/client.ts';
-import { Cover, HofBadges } from './cells.tsx';
+import { Cover, EntryLink, HofBadges } from './cells.tsx';
 import { STATUS_LABELS, formatYear } from './format.ts';
 import { GroupHeader } from './GroupHeader.tsx';
 import type { GroupCollapse } from './useCollapsedGroups.ts';
@@ -35,7 +35,7 @@ export function LibraryGrid({
                       <HofBadges item={item} />
                     </div>
                     <div className="tile-title" title={item.title}>
-                      {item.title}
+                      <EntryLink item={item} />
                     </div>
                     <div className="tile-meta muted">
                       {formatYear(item)} · {STATUS_LABELS[item.status]}

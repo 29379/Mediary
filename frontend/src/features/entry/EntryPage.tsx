@@ -1,0 +1,220 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+
+import {
+  apiRequest,
+  type CopyFormat,
+  type CopyOut,
+  type EntryOut,
+  type PeriodOut,
+  type PlatformOut,
+  type SessionIn,
+  type SessionOut,
+  type Want,
+} from '../../shared/api/client.ts';
+import { DetailsTab, type DetailsActions } from './DetailsTab.tsx';
+import { useEntry, useEntryWrite, useHofActions, usePeriods, usePlatforms } from './entryApi.ts';
+import './entry.css';
+import { EntryHeader, type HeaderActions } from './EntryHeader.tsx';
+import { HofConflictDialog } from './HofDialogs.tsx';
+import { SessionsTab, type SessionActions } from './SessionsTab.tsx';
+
+type Tab = 'sessions' | 'details';
+const TABS: readonly { key: Tab; label: string }[] = [
+  { key: 'sessions', label: 'Sessions' },
+  { key: 'details', label: 'Details' },
+];
+
+const EMPTY_PERIODS: readonly PeriodOut[] = [];
+const EMPTY_PLATFORMS: readonly PlatformOut[] = [];
+
+function ErrorAlert({ error, onDismiss }: { error: Error; onDismiss: () => void }) {
+  return (
+    <p role="alert" className="error">
+      {error.message}{' '}
+      <button type="button" onClick={onDismiss}>
+        Dismiss
+      </button>
+    </p>
+  );
+}
+
+function EntryDetail({ entry }: { entry: EntryOut }) {
+  const [tab, setTab] = useState<Tab>('sessions');
+  const periods = usePeriods().data ?? EMPTY_PERIODS;
+  const platforms = usePlatforms().data ?? EMPTY_PLATFORMS;
+  const write = useEntryWrite(entry.id);
+  const hof = useHofActions(entry);
+  const pending = write.isPending || hof.pending;
+  const entryParams = { entry_id: entry.id };
+
+  const run = (task: () => Promise<EntryOut>) => {
+    write.mutate(task);
+  };
+
+  const headerActions: HeaderActions = {
+    setPriority: (priority) => {
+      run(() =>
+        apiRequest('patch', '/api/entries/{entry_id}', { params: entryParams, body: { priority } }),
+      );
+    },
+    toggleAllTime: () => {
+      const target = { kind: 'all_time', entryId: entry.id } as const;
+      if (entry.hof.all_time) {
+        hof.remove(target);
+      } else {
+        hof.addTo(target);
+      }
+    },
+    pending,
+  };
+
+  const sessionActions: SessionActions = {
+    update: (session: SessionOut, body: SessionIn) => {
+      run(() =>
+        apiRequest('patch', '/api/sessions/{session_id}', {
+          params: { session_id: session.id },
+          body,
+        }),
+      );
+    },
+    confirmSplit: (session) => {
+      run(() =>
+        apiRequest('patch', '/api/sessions/{session_id}', {
+          params: { session_id: session.id },
+          body: { confirm_split: true },
+        }),
+      );
+    },
+    add: () => {
+      run(() => apiRequest('post', '/api/entries/{entry_id}/sessions', { params: entryParams }));
+    },
+    remove: (session) => {
+      run(() =>
+        apiRequest('delete', '/api/sessions/{session_id}', {
+          params: { session_id: session.id },
+        }),
+      );
+    },
+    toggleFavourite: (target, isFavourite) => {
+      if (isFavourite) {
+        hof.remove(target);
+      } else {
+        hof.addTo(target);
+      }
+    },
+    pending,
+  };
+
+  const detailsActions: DetailsActions = {
+    setWant: (want: Want) => {
+      run(() =>
+        apiRequest('patch', '/api/entries/{entry_id}', { params: entryParams, body: { want } }),
+      );
+    },
+    addCopy: (platformId: string, format: CopyFormat) => {
+      run(() =>
+        apiRequest('post', '/api/entries/{entry_id}/copies', {
+          params: entryParams,
+          body: { platform_id: platformId, format },
+        }),
+      );
+    },
+    updateCopy: (copy: CopyOut, changes) => {
+      run(() =>
+        apiRequest('patch', '/api/copies/{copy_id}', {
+          params: { copy_id: copy.id },
+          body: { platform_id: changes.platformId ?? null, format: changes.format ?? null },
+        }),
+      );
+    },
+    removeCopy: (copy: CopyOut) => {
+      run(() => apiRequest('delete', '/api/copies/{copy_id}', { params: { copy_id: copy.id } }));
+    },
+    pending,
+  };
+
+  const error = write.error ?? hof.error;
+  return (
+    <>
+      <EntryHeader entry={entry} actions={headerActions} />
+      {error && (
+        <ErrorAlert
+          error={error}
+          onDismiss={() => {
+            write.reset();
+            hof.resetError();
+          }}
+        />
+      )}
+      <div className="entry-tabs" role="tablist" aria-label="Entry sections">
+        {TABS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`entry-tab-${key}`}
+            aria-selected={tab === key}
+            aria-controls={`entry-panel-${key}`}
+            onClick={() => {
+              setTab(key);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`entry-panel-${tab}`} aria-labelledby={`entry-tab-${tab}`}>
+        {tab === 'sessions' ? (
+          <SessionsTab
+            entry={entry}
+            periods={periods}
+            platforms={platforms}
+            actions={sessionActions}
+          />
+        ) : (
+          <DetailsTab entry={entry} platforms={platforms} actions={detailsActions} />
+        )}
+      </div>
+      {hof.prompt && (
+        <HofConflictDialog
+          prompt={hof.prompt}
+          medium={entry.work.medium}
+          pending={hof.pending}
+          onReplace={(replaceId) => {
+            if (hof.prompt) {
+              hof.addTo(hof.prompt.target, replaceId);
+            }
+          }}
+          onTrim={(removeIds) => {
+            if (hof.prompt) {
+              hof.trimAndAdd(hof.prompt.target, removeIds);
+            }
+          }}
+          onCancel={hof.dismiss}
+        />
+      )}
+    </>
+  );
+}
+
+/** `/entries/:entryId`: cover header, Sessions and Details tabs, HALL OF FAME controls. */
+export function EntryPage() {
+  const { entryId = '' } = useParams();
+  const entry = useEntry(entryId);
+  const medium = entry.data?.work.medium ?? 'game';
+  return (
+    <div className="entry-page">
+      <nav className="entry-back">
+        <Link to={`/library/${medium}`}>← Library</Link>
+      </nav>
+      {entry.isPending && <p className="muted">Loading…</p>}
+      {entry.error && (
+        <p role="alert" className="error">
+          Couldn't load the entry: {entry.error.message}
+        </p>
+      )}
+      {entry.data && <EntryDetail entry={entry.data} />}
+    </div>
+  );
+}

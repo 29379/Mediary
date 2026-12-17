@@ -19,6 +19,17 @@ export type SortKey = Schemas['SortKey'];
 export type SortField = Schemas['SortField'];
 export type ScoreWeights = Schemas['ScoreWeights'];
 export type HofTier = Schemas['HofTier'];
+export type SessionOut = Schemas['SessionOut'];
+export type SessionIn = Schemas['SessionIn'];
+export type DatePrecision = Schemas['DatePrecision'];
+export type CopyOut = Schemas['CopyOut'];
+export type CopyFormat = Schemas['CopyFormat'];
+export type Want = Schemas['Want'];
+export type HofOut = Schemas['HofOut'];
+export type HofConflict = Schemas['HofConflict'];
+export type HofItemOut = Schemas['HofItemOut'];
+export type PeriodOut = Schemas['PeriodOut'];
+export type PlatformOut = Schemas['PlatformOut'];
 
 type GetOperation<P extends keyof paths> = paths[P]['get'];
 type JsonOf<Op> = Op extends { responses: { 200: { content: { 'application/json': infer T } } } }
@@ -36,11 +47,14 @@ type QueryValue = string | number | boolean | null | undefined;
 
 export class ApiError extends Error {
   readonly status: number;
+  /** The server's `detail` as sent (a string, validation errors, or a structured object). */
+  readonly detail: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -56,25 +70,34 @@ export function buildUrl(path: string, query: object = {}): string {
   return search ? `${path}?${search}` : path;
 }
 
-async function errorMessage(response: Response): Promise<string> {
+function detailMessage(detail: unknown): string | null {
+  if (typeof detail === 'string') {
+    return detail;
+  }
+  if (Array.isArray(detail)) {
+    // FastAPI validation errors: [{loc, msg, type}, …].
+    const messages = (detail as { msg?: unknown }[])
+      .map((error) => error.msg)
+      .filter((msg): msg is string => typeof msg === 'string');
+    return messages.length > 0 ? messages.join('; ') : null;
+  }
+  if (typeof detail === 'object' && detail !== null) {
+    // Structured details (e.g. a HALL OF FAME conflict) carry a `message`.
+    const message = (detail as { message?: unknown }).message;
+    return typeof message === 'string' ? message : null;
+  }
+  return null;
+}
+
+async function apiError(response: Response): Promise<ApiError> {
+  const statusLine = `${String(response.status)} ${response.statusText}`.trim();
   try {
     const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === 'string') {
-      return body.detail;
-    }
-    if (Array.isArray(body.detail)) {
-      // FastAPI validation errors: [{loc, msg, type}, …].
-      const messages = (body.detail as { msg?: unknown }[])
-        .map((error) => error.msg)
-        .filter((msg): msg is string => typeof msg === 'string');
-      if (messages.length > 0) {
-        return messages.join('; ');
-      }
-    }
+    return new ApiError(response.status, detailMessage(body.detail) ?? statusLine, body.detail);
   } catch {
     // Not JSON: fall back to the status line.
+    return new ApiError(response.status, statusLine);
   }
-  return `${String(response.status)} ${response.statusText}`.trim();
 }
 
 /** GET a JSON endpoint; the response type comes from the schema. */
@@ -88,7 +111,7 @@ export async function apiGet<P extends keyof paths>(
     signal,
   });
   if (!response.ok) {
-    throw new ApiError(response.status, await errorMessage(response));
+    throw await apiError(response);
   }
   return (await response.json()) as ApiResponse<P>;
 }
@@ -137,7 +160,7 @@ export async function apiRequest<P extends keyof paths, M extends Method>(
     signal: options.signal,
   });
   if (!response.ok) {
-    throw new ApiError(response.status, await errorMessage(response));
+    throw await apiError(response);
   }
   if (response.status === 204) {
     return undefined as JsonOf<Operation<P, M>>;

@@ -251,7 +251,8 @@ describe('LibraryPage', () => {
     const editor = await screen.findByRole('complementary', { name: 'Sort policy editor' });
     expect(within(editor).getByText(/Click a row/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Mystery Game'));
+    // Select the row (its title is a link to the entry page).
+    fireEvent.click(screen.getByRole('row', { name: /Mystery Game/ }));
     const preview = within(editor).getByRole('region', { name: 'Preview' });
     expect(preview).toHaveTextContent('Preview: Mystery Game');
     expect(preview).toHaveTextContent('Group' + 'Backlog');

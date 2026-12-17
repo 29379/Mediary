@@ -1,0 +1,386 @@
+.entry-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  max-width: 1000px;
+}
+
+.entry-page button,
+.entry-page select,
+.entry-page input:not([type='checkbox'], [type='radio']),
+.entry-page textarea,
+.dialog button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+}
+
+.entry-page button.primary,
+.dialog button.primary {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.entry-page button.danger {
+  color: var(--danger);
+}
+
+.entry-page button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.entry-back a {
+  text-decoration: none;
+}
+
+.entry-header {
+  display: flex;
+  gap: calc(var(--gap) * 1.5);
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--gap);
+}
+
+.entry-cover {
+  width: min(320px, 100%);
+  height: auto;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.entry-summary {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.entry-summary h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.entry-year {
+  font-weight: 400;
+}
+
+.entry-secondary {
+  margin: 0;
+}
+
+.entry-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hof-badge {
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+}
+
+.hof-badge.all-time {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.hof-badge.favourite {
+  border-color: var(--heart);
+  color: var(--heart);
+}
+
+.entry-facts,
+.details-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.entry-facts dt,
+.details-list dt {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.entry-facts dd,
+.details-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.entry-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.entry-tabs button[role='tab'] {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 6px 14px;
+}
+
+.entry-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.session-list {
+  list-style: none;
+  margin: var(--gap) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.session-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--gap);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.session-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.status {
+  border-radius: 999px;
+  padding: 0 8px;
+  background: var(--accent-soft);
+  font-size: 0.85rem;
+}
+
+.session-ratings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.rating-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unsplit-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.session-note {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.session-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.session-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.session-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+
+.precise-date {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 10px 8px;
+  margin: 0;
+}
+
+.precise-date legend {
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.precise-date input[type='number'] {
+  width: 7em;
+}
+
+.note-field textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* Half-star input: each star is two half-width buttons over a star glyph. */
+.half-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  border-radius: var(--radius);
+}
+
+.star {
+  position: relative;
+  display: inline-flex;
+  width: 1.4em;
+  height: 1.4em;
+  font-size: 1.1rem;
+}
+
+.stars-readonly .star {
+  width: 1em;
+  height: 1em;
+  font-size: 1rem;
+}
+
+.star::before {
+  content: '★';
+  position: absolute;
+  inset: 0;
+  color: var(--border);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.star-full::before {
+  color: var(--gold);
+}
+
+.star-half::before {
+  background: linear-gradient(90deg, var(--gold) 50%, var(--border) 50%);
+  background-clip: text;
+  color: transparent;
+}
+
+.half-stars .star-hit {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.details-tab {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 1.5);
+  margin-top: var(--gap);
+}
+
+.details-tab h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
+}
+
+.link-list,
+.copy-list,
+.dialog-choices {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.copy-list li,
+.add-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.want-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.credits {
+  font-size: 0.85rem;
+  display: flex;
+  gap: 12px;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 50%);
+  padding: var(--gap);
+}
+
+.dialog {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: calc(var(--gap) * 1.5);
+  max-width: 480px;
+  width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+}
+
+.dialog h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+}
+
+.dialog-choices label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

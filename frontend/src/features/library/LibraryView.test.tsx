@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { stubViewport } from '../../shared/ui/__fixtures__/matchMedia.ts';
@@ -6,7 +7,11 @@ import { LIBRARY } from './__fixtures__/library.ts';
 import { LibraryView } from './LibraryView.tsx';
 
 function renderView(layout: 'table' | 'grid' = 'table') {
-  return render(<LibraryView library={LIBRARY} medium="game" layout={layout} />);
+  return render(
+    <MemoryRouter>
+      <LibraryView library={LIBRARY} medium="game" layout={layout} />
+    </MemoryRouter>,
+  );
 }
 
 function groupToggle(name: RegExp) {

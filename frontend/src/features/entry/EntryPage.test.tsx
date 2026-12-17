@@ -1,0 +1,283 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { describe, expect, it } from 'vitest';
+
+import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts';
+import {
+  PERIODS,
+  PLATFORMS,
+  hofItem,
+  makeEntry,
+  makeHof,
+  makeSession,
+} from './__fixtures__/entry.ts';
+import { EntryPage } from './EntryPage.tsx';
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/entries/e-1']}>
+        <Routes>
+          <Route path="/entries/:entryId" element={<EntryPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function stubApi(routes: Record<string, object> = {}) {
+  return fakeApi({
+    'GET /api/entries/e-1': makeEntry(),
+    'GET /api/periods': PERIODS,
+    'GET /api/platforms': PLATFORMS,
+    'GET /api/library': { groups: [] },
+    'GET /api/hall-of-fame': makeHof(),
+    ...routes,
+  });
+}
+
+function writes(calls: readonly FakeCall[]) {
+  return calls.filter((call) => call.method !== 'GET');
+}
+
+const TOP_TEN = Array.from({ length: 10 }, (_, i) => hofItem(i));
+
+function conflict(reason: 'full' | 'over_cap', candidates = TOP_TEN) {
+  return Response.json(
+    { detail: { message: `The list is ${reason}.`, reason, candidates } },
+    { status: 409 },
+  );
+}
+
+describe('EntryPage', () => {
+  it('shows the cover header, sessions newest first and the details tab', async () => {
+    const entry = makeEntry({
+      sessions: [
+        makeSession({ id: 's-old', sequence: 0, note: 'First run' }),
+        makeSession({ id: 's-new', sequence: 1, status: 'in_progress', note: 'Second run' }),
+      ],
+      hof: {
+        all_time: true,
+        all_time_position: 2,
+        period_favourites: [{ period_id: 'p-2023', period_name: '2023', session_id: 's-old' }],
+      },
+    });
+    stubApi({ 'GET /api/entries/e-1': entry });
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: /Outer Wilds/ })).toBeInTheDocument();
+    expect(screen.getByText('(2019)')).toBeInTheDocument();
+    expect(screen.getByText(/All-time #3/)).toBeInTheDocument();
+    expect(screen.getByText(/❤️ 2023/)).toBeInTheDocument();
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('img', { name: 'Quality: 4 of 5 stars' })).toBeInTheDocument();
+
+    const cards = screen.getAllByRole('listitem', { name: /Session/ });
+    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual([
+      'Session 2',
+      'Session 1',
+    ]);
+    const [newest, oldest] = cards as [HTMLElement, HTMLElement];
+    expect(within(newest).getByText('Second run')).toBeInTheDocument();
+    expect(within(oldest).getByText('Mar 2023 → 20 Mar 2023')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.getByRole('link', { name: '753640' })).toHaveAttribute(
+      'href',
+      'https://store.steampowered.com/app/753640',
+    );
+    expect(screen.getByRole('link', { name: 'Game data from RAWG' })).toBeInTheDocument();
+    expect(screen.getByText('Mobius Digital')).toBeInTheDocument();
+  });
+
+  it('edits a session: dates with precision, half-star ratings and the note', async () => {
+    const { calls } = stubApi({ 'PATCH /api/sessions/*': makeEntry() });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+
+    const form = screen.getByRole('form', { name: 'Edit session' });
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Finish precision' }), {
+      target: { value: 'month' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Quality 2.5' }));
+    fireEvent.change(within(form).getByRole('textbox', { name: /Thoughts note/ }), {
+      target: { value: 'Even better the second time.' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(1);
+    });
+    expect(writes(calls)[0]).toMatchObject({
+      method: 'PATCH',
+      path: '/api/sessions/s-1',
+      body: {
+        confirm_split: false,
+        finish_date: '2023-03-01',
+        finish_precision: 'month',
+        quality: 2.5,
+        note: 'Even better the second time.',
+      },
+    });
+    expect(screen.queryByRole('form', { name: 'Edit session' })).not.toBeInTheDocument();
+  });
+
+  it('confirms an unsplit session and queues a replay', async () => {
+    const entry = makeEntry({
+      unsplit: true,
+      sessions: [
+        makeSession({
+          unsplit: true,
+          imported_scores: [
+            { source: 'spreadsheet', value: 4, scale_min: 1, scale_max: 5, rated_on: null },
+          ],
+        }),
+      ],
+    });
+    const { calls } = stubApi({
+      'GET /api/entries/e-1': entry,
+      'PATCH /api/sessions/*': makeEntry(),
+      'POST /api/entries/e-1/sessions': makeEntry(),
+    });
+    renderPage();
+
+    expect(await screen.findByText(/Imported: 4 \/ 5 \(spreadsheet\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm split' }));
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(1);
+    });
+    expect(writes(calls)[0]?.body).toEqual({ confirm_split: true });
+
+    fireEvent.click(screen.getByRole('button', { name: /Queue a replay/ }));
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(2);
+    });
+    expect(writes(calls)[1]).toMatchObject({
+      method: 'POST',
+      path: '/api/entries/e-1/sessions',
+      body: undefined,
+    });
+  });
+
+  it('asks which entry to remove when the 🏆 list is full, then adds with the replacement', async () => {
+    let attempts = 0;
+    const { calls } = stubApi({
+      'POST /api/hall-of-fame/all-time': (call: FakeCall) => {
+        attempts += 1;
+        const body = call.body as { replace_entry_id: string | null };
+        return body.replace_entry_id ? makeHof() : conflict('full');
+      },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to 🏆' }));
+
+    const dialog = await screen.findByRole('dialog', { name: /all-time list is full/ });
+    expect(within(dialog).getByText('The list is full.')).toBeInTheDocument();
+    const replace = within(dialog).getByRole('button', { name: 'Replace and add' });
+    expect(replace).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('radio', { name: '4. Top 3' }));
+    fireEvent.click(replace);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(attempts).toBe(2);
+    expect(writes(calls).map((call) => call.body)).toEqual([
+      { entry_id: 'e-1', replace_entry_id: null },
+      { entry_id: 'e-1', replace_entry_id: 'e-top-3' },
+    ]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('cancels the full dialog without changing anything', async () => {
+    const { calls } = stubApi({ 'POST /api/hall-of-fame/all-time': () => conflict('full') });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to 🏆' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(writes(calls)).toHaveLength(1);
+  });
+
+  it('trims an OVER CAP ❤️ list, then adds the session', async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => ({
+      ...hofItem(i),
+      session_id: `s-top-${String(i)}`,
+    }));
+    let trimmed = false;
+    const { calls } = stubApi({
+      'GET /api/hall-of-fame': makeHof({
+        periods: [
+          { period_id: 'p-2023', period_name: '2023', cap: 10, over_cap: true, items: twelve },
+        ],
+      }),
+      'POST /api/hall-of-fame/period-favourites': () =>
+        trimmed ? makeHof() : conflict('over_cap', twelve),
+      'POST /api/hall-of-fame/period-favourites/p-2023/trim': () => {
+        trimmed = true;
+        return makeHof();
+      },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Add to period favourites/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: /❤️ 2023 is over its cap/ });
+    expect(await within(dialog).findByText(/Remove at least 2/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: '1. Top 0' }));
+    const trim = within(dialog).getByRole('button', { name: 'Remove 1 and add' });
+    expect(trim).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: '2. Top 1' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 2 and add' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(writes(calls).map((call) => [call.path, call.body])).toEqual([
+      [
+        '/api/hall-of-fame/period-favourites',
+        { session_id: 's-1', period_id: 'p-2023', replace_session_id: null },
+      ],
+      [
+        '/api/hall-of-fame/period-favourites/p-2023/trim',
+        { medium: 'game', session_ids: ['s-top-0', 's-top-1'] },
+      ],
+      [
+        '/api/hall-of-fame/period-favourites',
+        { session_id: 's-1', period_id: 'p-2023', replace_session_id: null },
+      ],
+    ]);
+  });
+
+  it('edits copies and WANT in the details tab', async () => {
+    const { calls } = stubApi({
+      'POST /api/entries/e-1/copies': makeEntry(),
+      'PATCH /api/entries/e-1': makeEntry(),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Details' }));
+    await screen.findByRole('option', { name: 'Switch' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'New copy platform' }), {
+      target: { value: 'pl-switch' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'New copy format' }), {
+      target: { value: 'physical' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add copy' }));
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(1);
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Want' }), {
+      target: { value: 'digital' },
+    });
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(2);
+    });
+    expect(writes(calls).map((call) => call.body)).toEqual([
+      { platform_id: 'pl-switch', format: 'physical' },
+      { want: 'digital' },
+    ]);
+  });
+});

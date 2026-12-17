@@ -1,0 +1,350 @@
+import { useState } from 'react';
+
+import type {
+  EntryOut,
+  PeriodOut,
+  PlatformOut,
+  SessionIn,
+  SessionOut,
+  Status,
+} from '../../shared/api/client.ts';
+import { STATUS_LABELS, formatNumber } from '../library/index.ts';
+import { formatPreciseDate } from './dates.ts';
+import { HalfStarInput, StarsDisplay } from './HalfStarInput.tsx';
+import type { HofTarget } from './hof.ts';
+import { PreciseDateInput } from './PreciseDateInput.tsx';
+import { draftFromSession, newestFirst, sessionPatch, type SessionDraft } from './sessionDraft.ts';
+
+export interface SessionActions {
+  readonly update: (session: SessionOut, body: SessionIn) => void;
+  readonly confirmSplit: (session: SessionOut) => void;
+  readonly add: () => void;
+  readonly remove: (session: SessionOut) => void;
+  readonly toggleFavourite: (target: HofTarget, isFavourite: boolean) => void;
+  readonly pending: boolean;
+}
+
+const STATUSES = Object.keys(STATUS_LABELS) as Status[];
+
+function dateRange(session: SessionOut): string | null {
+  const start = formatPreciseDate({ date: session.start_date, precision: session.start_precision });
+  const finish = formatPreciseDate({
+    date: session.finish_date,
+    precision: session.finish_precision,
+  });
+  if (start && finish) {
+    return start === finish ? finish : `${start} → ${finish}`;
+  }
+  if (start) {
+    return `Started ${start}`;
+  }
+  return finish ? `Finished ${finish}` : null;
+}
+
+function ImportedScores({ session }: { session: SessionOut }) {
+  if (session.imported_scores.length === 0) {
+    return null;
+  }
+  return (
+    <span className="muted">
+      Imported:{' '}
+      {session.imported_scores
+        .map(
+          (score) =>
+            `${formatNumber(score.value)} / ${formatNumber(score.scale_max)} (${score.source})`,
+        )
+        .join(', ')}
+    </span>
+  );
+}
+
+function SessionEditor({
+  session,
+  periods,
+  platforms,
+  actions,
+  onClose,
+}: {
+  session: SessionOut;
+  periods: readonly PeriodOut[];
+  platforms: readonly PlatformOut[];
+  actions: SessionActions;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<SessionDraft>(() => draftFromSession(session));
+  const set = (changes: Partial<SessionDraft>) => {
+    setDraft((old) => ({ ...old, ...changes }));
+  };
+  const save = () => {
+    const body = sessionPatch(session, draft);
+    if (body) {
+      actions.update(session, body);
+    }
+    onClose();
+  };
+  return (
+    <form
+      className="session-editor"
+      aria-label="Edit session"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <label>
+        Status
+        <select
+          value={draft.status}
+          onChange={(event) => {
+            set({ status: event.target.value as Status });
+          }}
+        >
+          {STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {STATUS_LABELS[status]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="session-dates">
+        <PreciseDateInput
+          label="Start"
+          value={draft.start}
+          onChange={(start) => {
+            set({ start });
+          }}
+        />
+        <PreciseDateInput
+          label="Finish"
+          value={draft.finish}
+          onChange={(finish) => {
+            set({ finish });
+          }}
+        />
+      </div>
+      <label>
+        Period
+        <select
+          value={draft.periodId ?? ''}
+          onChange={(event) => {
+            set({ periodId: event.target.value || null });
+          }}
+        >
+          <option value="">No period</option>
+          {periods.map((period) => (
+            <option key={period.id} value={period.id}>
+              {period.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted hint">New dates place the session in its period unless you pick one.</p>
+      <label>
+        Platform
+        <select
+          value={draft.platformId ?? ''}
+          onChange={(event) => {
+            set({ platformId: event.target.value || null });
+          }}
+        >
+          <option value="">None</option>
+          {platforms.map((platform) => (
+            <option key={platform.id} value={platform.id}>
+              {platform.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="session-ratings">
+        <div className="rating-field">
+          <span>Quality</span>
+          <HalfStarInput
+            label="Quality"
+            value={draft.quality}
+            onChange={(quality) => {
+              set({ quality });
+            }}
+          />
+        </div>
+        <div className="rating-field">
+          <span>Enjoyment</span>
+          <HalfStarInput
+            label="Enjoyment"
+            value={draft.enjoyment}
+            onChange={(enjoyment) => {
+              set({ enjoyment });
+            }}
+          />
+        </div>
+      </div>
+      <label className="note-field">
+        Thoughts note <span className="muted">(private)</span>
+        <textarea
+          rows={6}
+          value={draft.note}
+          onChange={(event) => {
+            set({ note: event.target.value });
+          }}
+        />
+      </label>
+      <div className="form-actions">
+        <button type="submit" className="primary">
+          Save
+        </button>
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function SessionCard({
+  session,
+  number,
+  canDelete,
+  periods,
+  platforms,
+  actions,
+}: {
+  session: SessionOut;
+  number: number;
+  canDelete: boolean;
+  periods: readonly PeriodOut[];
+  platforms: readonly PlatformOut[];
+  actions: SessionActions;
+}) {
+  const [editing, setEditing] = useState(false);
+  const range = dateRange(session);
+  const periodId = session.period_id;
+  const isFavourite = periodId !== null && session.favourite_in.includes(periodId);
+  return (
+    <li className="session-card" aria-label={`Session ${String(number)}`}>
+      <div className="session-head">
+        <strong>Session {number}</strong>
+        <span className={`status status-${session.status}`}>{STATUS_LABELS[session.status]}</span>
+        {range && <span>{range}</span>}
+        {session.period_name && <span className="muted">{session.period_name}</span>}
+        {session.platform_name && <span className="muted">{session.platform_name}</span>}
+      </div>
+      {editing ? (
+        <SessionEditor
+          session={session}
+          periods={periods}
+          platforms={platforms}
+          actions={actions}
+          onClose={() => {
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <>
+          <div className="session-ratings">
+            <span className="rating-field">
+              Quality <StarsDisplay label="Quality" value={session.quality} />
+            </span>
+            <span className="rating-field">
+              Enjoyment <StarsDisplay label="Enjoyment" value={session.enjoyment} />
+            </span>
+          </div>
+          {session.unsplit && (
+            <div className="unsplit-note">
+              <span>
+                Imported score, not split into quality and enjoyment yet.{' '}
+                <ImportedScores session={session} />
+              </span>
+              <button
+                type="button"
+                disabled={actions.pending}
+                onClick={() => {
+                  actions.confirmSplit(session);
+                }}
+              >
+                Confirm split
+              </button>
+            </div>
+          )}
+          {!session.unsplit && <ImportedScores session={session} />}
+          {session.note && <p className="session-note">{session.note}</p>}
+          <div className="form-actions">
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(true);
+              }}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              aria-pressed={isFavourite}
+              disabled={periodId === null || actions.pending}
+              title={periodId === null ? 'Set a period first' : undefined}
+              onClick={() => {
+                if (periodId !== null) {
+                  actions.toggleFavourite(
+                    { kind: 'period', sessionId: session.id, periodId },
+                    isFavourite,
+                  );
+                }
+              }}
+            >
+              {isFavourite ? '❤️ Period favourite' : '♡ Add to period favourites'}
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={!canDelete || actions.pending}
+              title={canDelete ? undefined : 'An entry keeps at least one session'}
+              onClick={() => {
+                if (window.confirm(`Delete session ${String(number)}?`)) {
+                  actions.remove(session);
+                }
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** The entry's sessions, newest first, each editable in place. */
+export function SessionsTab({
+  entry,
+  periods,
+  platforms,
+  actions,
+}: {
+  entry: EntryOut;
+  periods: readonly PeriodOut[];
+  platforms: readonly PlatformOut[];
+  actions: SessionActions;
+}) {
+  const sessions = newestFirst(entry.sessions);
+  return (
+    <div className="sessions-tab">
+      <div className="form-actions">
+        <button type="button" disabled={actions.pending} onClick={actions.add}>
+          ＋ Queue a replay
+        </button>
+        <span className="muted">Adds a new Backlog session.</span>
+      </div>
+      <ol className="session-list">
+        {sessions.map((session, index) => (
+          <SessionCard
+            key={session.id}
+            session={session}
+            number={sessions.length - index}
+            canDelete={entry.sessions.length > 1}
+            periods={periods}
+            platforms={platforms}
+            actions={actions}
+          />
+        ))}
+      </ol>
+    </div>
+  );
+}

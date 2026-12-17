@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+
 import type { LibraryItem } from '../../shared/api/client.ts';
 import { COVER_RATIO } from './media.ts';
 import { PinButton } from './EditableCells.tsx';
@@ -38,6 +40,15 @@ export function HofBadges({ item }: { item: LibraryItem }) {
   );
 }
 
+/** The title, linking to the entry page. */
+export function EntryLink({ item }: { item: LibraryItem }) {
+  return (
+    <Link className="title-link" to={`/entries/${item.entry_id}`}>
+      {item.title}
+    </Link>
+  );
+}
+
 export function TitleCell({
   item,
   actions,
@@ -59,7 +70,7 @@ export function TitleCell({
             </span>
           )
         )}
-        {item.title}
+        <EntryLink item={item} />
       </span>
       {other && <span className="title-secondary muted">{other}</span>}
     </span>
