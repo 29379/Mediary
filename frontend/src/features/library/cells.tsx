@@ -1,6 +1,8 @@
 import type { LibraryItem } from '../../shared/api/client.ts';
 import { COVER_RATIO } from './media.ts';
+import { PinButton } from './EditableCells.tsx';
 import { secondaryTitle } from './format.ts';
+import type { RowActions } from './libraryApi.ts';
 
 export function Cover({ item, kind }: { item: LibraryItem; kind: 'thumb' | 'tile' }) {
   return (
@@ -36,15 +38,26 @@ export function HofBadges({ item }: { item: LibraryItem }) {
   );
 }
 
-export function TitleCell({ item }: { item: LibraryItem }) {
+export function TitleCell({
+  item,
+  actions,
+}: {
+  item: LibraryItem;
+  actions?: RowActions | undefined;
+}) {
   const other = secondaryTitle(item);
+  const pinned = item.pin_position !== null;
   return (
     <span className="title-cell">
       <span className="title">
-        {item.pin_position !== null && (
-          <span className="pin" title="Pinned" aria-label="Pinned">
-            📌
-          </span>
+        {actions ? (
+          <PinButton item={item} actions={actions} />
+        ) : (
+          pinned && (
+            <span className="pin" title="Pinned" aria-label="Pinned">
+              📌
+            </span>
+          )
         )}
         {item.title}
       </span>

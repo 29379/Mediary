@@ -1,20 +1,31 @@
 import type { LibraryOut, Medium } from '../../shared/api/client.ts';
 import { useIsPhone } from '../../shared/ui/useMediaQuery.ts';
+import { defaultColumnIds, type ColumnId } from './columns.ts';
 import { CompactList } from './CompactList.tsx';
 import { LibraryGrid } from './LibraryGrid.tsx';
-import { LibraryTable } from './LibraryTable.tsx';
+import type { RowActions } from './libraryApi.ts';
+import { LibraryTable, type RowSelection } from './LibraryTable.tsx';
 import type { Layout } from './layout.ts';
 import { useCollapsedGroups } from './useCollapsedGroups.ts';
 
-/** The grouped library: a table (compact rows on the phone) or a grid of tiles. */
+/**
+ * The grouped library: a table (compact rows on the phone) or a grid of tiles.
+ * With `actions`, the desktop table edits inline and drags pinned rows.
+ */
 export function LibraryView({
   library,
   medium,
   layout,
+  columns,
+  actions,
+  selection,
 }: {
   library: LibraryOut;
   medium: Medium;
   layout: Layout;
+  columns?: readonly ColumnId[] | undefined;
+  actions?: RowActions | undefined;
+  selection?: RowSelection | undefined;
 }) {
   const isPhone = useIsPhone();
   const collapse = useCollapsedGroups();
@@ -27,5 +38,13 @@ export function LibraryView({
   if (isPhone) {
     return <CompactList groups={library.groups} collapse={collapse} />;
   }
-  return <LibraryTable medium={medium} groups={library.groups} collapse={collapse} />;
+  return (
+    <LibraryTable
+      columns={columns ?? defaultColumnIds(medium)}
+      groups={library.groups}
+      collapse={collapse}
+      actions={actions}
+      selection={selection}
+    />
+  );
 }

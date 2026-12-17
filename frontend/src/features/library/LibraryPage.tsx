@@ -1,11 +1,24 @@
-import { Navigate, NavLink, useParams } from 'react-router';
+import { useState } from 'react';
+import { Navigate, NavLink, useParams, useSearchParams } from 'react-router';
 
+import {
+  apiRequest,
+  type LibraryItem,
+  type Medium,
+  type ViewOut,
+} from '../../shared/api/client.ts';
+import { useIsPhone } from '../../shared/ui/useMediaQuery.ts';
 import { useStoredState } from '../../shared/ui/useStoredState.ts';
+import { ColumnPicker } from './ColumnPicker.tsx';
 import { countLabel } from './format.ts';
 import { LAYOUT_KEY, LAYOUTS, type Layout } from './layout.ts';
+import { useApiTask, usePolicies, useRowActions, useViews, viewsKey } from './libraryApi.ts';
 import { LibraryView } from './LibraryView.tsx';
 import { ITEM_NOUN, MEDIUM_CHIPS, enabledMedium } from './media.ts';
+import { PolicyEditor } from './PolicyEditor.tsx';
 import { useLibrary } from './useLibrary.ts';
+import { ViewSwitcher } from './ViewSwitcher.tsx';
+import { useWorkingView, viewBody } from './workingView.ts';
 import './library.css';
 
 function MediumChips() {
@@ -58,35 +71,175 @@ function LayoutToggle({
   );
 }
 
+function findItem(groups: readonly { items: readonly LibraryItem[] }[], id: string | null) {
+  if (id === null) {
+    return null;
+  }
+  for (const group of groups) {
+    const item = group.items.find((candidate) => candidate.entry_id === id);
+    if (item) {
+      return item;
+    }
+  }
+  return null;
+}
+
 export function LibraryPage() {
   const { medium: param } = useParams();
   const medium = enabledMedium(param);
-  const [layout, setLayout] = useStoredState<Layout>(LAYOUT_KEY, 'table', LAYOUTS);
-  const library = useLibrary({ medium: medium ?? 'game' });
-
   if (medium === null) {
     return <Navigate to="/library/game" replace />;
   }
+  return <MediumLibrary key={medium} medium={medium} />;
+}
+
+function MediumLibrary({ medium }: { medium: Medium }) {
+  const isPhone = useIsPhone();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const viewId = searchParams.get('view');
+  const [storedLayout, setStoredLayout] = useStoredState<Layout>(LAYOUT_KEY, 'table', LAYOUTS);
+  const views = useViews(medium);
+  const policies = usePolicies();
+  const view: ViewOut | null = views.data?.find((v) => v.id === viewId) ?? null;
+  const { working, dirty, change, discard } = useWorkingView(view, medium, storedLayout);
+  const library = useLibrary({
+    medium,
+    view: view?.id,
+    policy: working.policyId ?? undefined,
+  });
+  const rows = useRowActions();
+  const viewTask = useApiTask([viewsKey(medium)]);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const selectView = (id: string | null) => {
+    setSearchParams(id === null ? {} : { view: id });
+  };
+  const setLayout = (layout: Layout) => {
+    if (view === null) {
+      setStoredLayout(layout);
+    } else {
+      change({ layout });
+    }
+  };
+  const saveView = () => {
+    if (view !== null) {
+      viewTask.mutate(
+        () =>
+          apiRequest('put', '/api/views/{view_id}', {
+            params: { view_id: view.id },
+            body: viewBody(working, view.name, medium, view.filters),
+          }),
+        { onSuccess: discard },
+      );
+    }
+  };
+  const saveViewAs = (name: string) => {
+    viewTask.mutate(
+      () => apiRequest('post', '/api/views', { body: viewBody(working, name, medium) }),
+      {
+        onSuccess: (created) => {
+          selectView((created as ViewOut).id);
+        },
+      },
+    );
+  };
+
+  const editing = !isPhone && working.layout === 'table';
+  const selectedItem = library.data ? findItem(library.data.groups, selectedId) : null;
+  const error = rows.error ?? viewTask.error;
+
   return (
-    <section className="page library-page">
-      <div className="library-toolbar">
-        <MediumChips />
-        <LayoutToggle layout={layout} onChange={setLayout} />
-      </div>
-      {library.isPending && <p className="muted">Loading the library…</p>}
-      {library.isError && (
-        <p role="alert" className="error">
-          Could not load the library: {library.error.message}
-        </p>
-      )}
-      {library.data && (
-        <>
-          <p className="library-summary muted">
-            {countLabel(library.data.total, ITEM_NOUN[medium])} · sorted by{' '}
-            {library.data.policy_name}
+    <section className={`page library-page${editorOpen ? ' with-editor' : ''}`}>
+      <div className="library-main">
+        <div className="library-toolbar">
+          <MediumChips />
+          <ViewSwitcher
+            views={views.data ?? []}
+            selected={view}
+            dirty={dirty}
+            busy={viewTask.isPending}
+            onSelect={selectView}
+            onSave={saveView}
+            onSaveAs={saveViewAs}
+            onDiscard={discard}
+          />
+          {editing && (
+            <ColumnPicker
+              columns={working.columns}
+              onChange={(columns) => {
+                change({ columns });
+              }}
+            />
+          )}
+          {!isPhone && (
+            <button
+              type="button"
+              aria-pressed={editorOpen}
+              onClick={() => {
+                setEditorOpen((open) => !open);
+              }}
+            >
+              Sort policy
+            </button>
+          )}
+          <LayoutToggle layout={working.layout} onChange={setLayout} />
+        </div>
+        {error && (
+          <p role="alert" className="error">
+            Could not save the change: {error.message}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                rows.reset();
+                viewTask.reset();
+              }}
+            >
+              Dismiss
+            </button>
           </p>
-          <LibraryView library={library.data} medium={medium} layout={layout} />
-        </>
+        )}
+        {library.isPending && <p className="muted">Loading the library…</p>}
+        {library.isError && (
+          <p role="alert" className="error">
+            Could not load the library: {library.error.message}
+          </p>
+        )}
+        {library.data && (
+          <>
+            <p className="library-summary muted">
+              {countLabel(library.data.total, ITEM_NOUN[medium])} · sorted by{' '}
+              {library.data.policy_name}
+            </p>
+            <LibraryView
+              library={library.data}
+              medium={medium}
+              layout={working.layout}
+              columns={working.columns}
+              actions={editing ? rows.actions : undefined}
+              selection={{
+                selectedId,
+                onSelect: (item) => {
+                  setSelectedId(item.entry_id);
+                },
+              }}
+            />
+          </>
+        )}
+      </div>
+      {editorOpen && !isPhone && (
+        <PolicyEditor
+          medium={medium}
+          policies={policies.data ?? []}
+          activePolicyId={working.policyId ?? library.data?.policy_id ?? null}
+          selectedItem={selectedItem}
+          onUsePolicy={(policyId) => {
+            change({ policyId });
+          }}
+          onClose={() => {
+            setEditorOpen(false);
+          }}
+        />
       )}
     </section>
   );

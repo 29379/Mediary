@@ -8,11 +8,24 @@ export type LibraryOut = Schemas['LibraryOut'];
 export type LibraryGroup = Schemas['GroupOut'];
 export type LibraryItem = Schemas['LibraryItemOut'];
 export type ScoreBreakdown = Schemas['BreakdownOut'];
+export type EntryOut = Schemas['EntryOut'];
+export type ViewOut = Schemas['ViewOut'];
+export type ViewIn = Schemas['ViewIn'];
+export type ViewLayout = Schemas['ViewLayout'];
+export type PolicyOut = Schemas['PolicyOut'];
+export type SortPolicyConfig = Schemas['SortPolicyConfig'];
+export type GroupRule = Schemas['GroupRule'];
+export type SortKey = Schemas['SortKey'];
+export type SortField = Schemas['SortField'];
+export type ScoreWeights = Schemas['ScoreWeights'];
+export type HofTier = Schemas['HofTier'];
 
 type GetOperation<P extends keyof paths> = paths[P]['get'];
 type JsonOf<Op> = Op extends { responses: { 200: { content: { 'application/json': infer T } } } }
   ? T
-  : never;
+  : Op extends { responses: { 201: { content: { 'application/json': infer T } } } }
+    ? T
+    : never;
 type QueryOf<Op> = Op extends { parameters: { query?: infer Q } } ? Q : never;
 
 export type ApiResponse<P extends keyof paths> = JsonOf<GetOperation<P>>;
@@ -49,6 +62,15 @@ async function errorMessage(response: Response): Promise<string> {
     if (typeof body.detail === 'string') {
       return body.detail;
     }
+    if (Array.isArray(body.detail)) {
+      // FastAPI validation errors: [{loc, msg, type}, …].
+      const messages = (body.detail as { msg?: unknown }[])
+        .map((error) => error.msg)
+        .filter((msg): msg is string => typeof msg === 'string');
+      if (messages.length > 0) {
+        return messages.join('; ');
+      }
+    }
   } catch {
     // Not JSON: fall back to the status line.
   }
@@ -69,4 +91,56 @@ export async function apiGet<P extends keyof paths>(
     throw new ApiError(response.status, await errorMessage(response));
   }
   return (await response.json()) as ApiResponse<P>;
+}
+
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+type Operation<P extends keyof paths, M extends Method> = paths[P][M];
+type PathParamsOf<Op> = Op extends { parameters: { path: infer X } } ? X : undefined;
+type BodyOf<Op> = Op extends {
+  requestBody?: { content: { 'application/json': infer B } };
+}
+  ? B
+  : undefined;
+
+export interface RequestOptions<Op> {
+  readonly params?: PathParamsOf<Op>;
+  readonly query?: QueryOf<Op>;
+  readonly body?: BodyOf<Op>;
+  readonly signal?: AbortSignal;
+}
+
+/** Fill `{name}` placeholders of a path template, URL-encoded. */
+export function fillPath(template: string, params: object = {}): string {
+  return template.replace(/\{(\w+)\}/g, (_match, name: string) => {
+    const value = (params as Record<string, unknown>)[name];
+    if (value === undefined || value === null) {
+      throw new Error(`Missing path parameter ${name} for ${template}`);
+    }
+    return encodeURIComponent(String(value as string | number));
+  });
+}
+
+/** Any method on a path template; path params, query, body and response types come from the schema. */
+export async function apiRequest<P extends keyof paths, M extends Method>(
+  method: M,
+  path: P,
+  options: RequestOptions<Operation<P, M>> = {},
+): Promise<JsonOf<Operation<P, M>>> {
+  const url = buildUrl(fillPath(path, options.params ?? {}), options.query ?? {});
+  const hasBody = options.body !== undefined;
+  const response = await fetch(url, {
+    method: method.toUpperCase(),
+    headers: hasBody
+      ? { Accept: 'application/json', 'Content-Type': 'application/json' }
+      : { Accept: 'application/json' },
+    body: hasBody ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await errorMessage(response));
+  }
+  if (response.status === 204) {
+    return undefined as JsonOf<Operation<P, M>>;
+  }
+  return (await response.json()) as JsonOf<Operation<P, M>>;
 }

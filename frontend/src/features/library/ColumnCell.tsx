@@ -1,6 +1,7 @@
 import type { LibraryItem } from '../../shared/api/client.ts';
 import { HofBadges, Rating, TitleCell } from './cells.tsx';
 import type { ColumnId } from './columns.ts';
+import { PrioritySelect, StatusSelect } from './EditableCells.tsx';
 import {
   NONE,
   STATUS_LABELS,
@@ -9,13 +10,22 @@ import {
   formatStars,
   formatYear,
 } from './format.ts';
+import type { RowActions } from './libraryApi.ts';
 import { ScoreBreakdown } from './ScoreBreakdown.tsx';
 
-/** One column's value for one item. */
-export function ColumnCell({ id, item }: { id: ColumnId; item: LibraryItem }) {
+/** One column's value for one item; with `actions`, priority and status are editable. */
+export function ColumnCell({
+  id,
+  item,
+  actions,
+}: {
+  id: ColumnId;
+  item: LibraryItem;
+  actions?: RowActions | undefined;
+}) {
   switch (id) {
     case 'title':
-      return <TitleCell item={item} />;
+      return <TitleCell item={item} actions={actions} />;
     case 'year':
       return formatYear(item);
     case 'platform':
@@ -32,11 +42,14 @@ export function ColumnCell({ id, item }: { id: ColumnId; item: LibraryItem }) {
         formatLength(item)
       );
     case 'priority':
+      if (actions) {
+        return <PrioritySelect item={item} actions={actions} />;
+      }
       return item.priority === null ? NONE : String(item.priority);
     case 'score':
       return <ScoreBreakdown item={item} />;
     case 'status':
-      return STATUS_LABELS[item.status];
+      return actions ? <StatusSelect item={item} actions={actions} /> : STATUS_LABELS[item.status];
     case 'quality':
       return <Rating value={formatStars(item.quality)} unsplit={item.unsplit} />;
     case 'enjoyment':

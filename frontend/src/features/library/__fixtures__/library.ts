@@ -1,5 +1,5 @@
 // Synthetic library data shaped by the generated schema types.
-import type { LibraryItem, LibraryOut } from '../../../shared/api/client.ts';
+import type { LibraryItem, LibraryOut, PolicyOut, ViewOut } from '../../../shared/api/client.ts';
 
 let counter = 0;
 
@@ -106,3 +106,66 @@ export const LIBRARY: LibraryOut = {
     },
   ],
 };
+
+export const POLICY: PolicyOut = {
+  id: 'p-sheet',
+  name: 'Spreadsheet order',
+  default_for: ['all', 'game'],
+  config: {
+    groups: [
+      {
+        key: 'all_time',
+        label: '🏆 All-time',
+        hof_tier: 'all_time',
+        status: null,
+        unreleased: null,
+        pinned: null,
+      },
+      {
+        key: 'backlog',
+        label: 'Backlog',
+        hof_tier: null,
+        status: ['backlog'],
+        unreleased: false,
+        pinned: null,
+      },
+      {
+        key: 'unreleased',
+        label: 'Unreleased',
+        hof_tier: null,
+        status: ['backlog'],
+        unreleased: true,
+        pinned: null,
+      },
+    ],
+    sort: [{ key: 'score', descending: false }],
+    weights: { length: 0.05, priority: 1.5, owned: 0 },
+  },
+};
+
+export const OTHER_POLICY: PolicyOut = {
+  ...POLICY,
+  id: 'p-short',
+  name: 'Shortest first',
+  default_for: [],
+  config: { ...POLICY.config, weights: { length: 1, priority: 0, owned: 0 } },
+};
+
+export const VIEW: ViewOut = {
+  id: 'v-short',
+  name: 'Short games',
+  medium: 'game',
+  layout: 'table',
+  columns: ['title', 'score'],
+  filters: {},
+  policy_id: 'p-short',
+};
+
+/** The fixture item with this title (throws when missing). */
+export function libraryItem(title: string): LibraryItem {
+  const item = LIBRARY.groups.flatMap((group) => group.items).find((i) => i.title === title);
+  if (!item) {
+    throw new Error(`No fixture item ${title}`);
+  }
+  return item;
+}

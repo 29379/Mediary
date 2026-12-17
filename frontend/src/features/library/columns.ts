@@ -54,6 +54,16 @@ export const DEFAULT_COLUMNS: Partial<Record<Medium, readonly ColumnId[]>> = { g
 /** The 3 fields a compact (phone) row shows under the title. */
 export const COMPACT_FIELDS: readonly ColumnId[] = ['status', 'enjoyment', 'score'];
 
+/** Every column the picker offers, in its default order. */
+export const ALL_COLUMN_IDS = Object.keys(COLUMNS) as readonly ColumnId[];
+
+/** The column that can't be hidden. */
+export const REQUIRED_COLUMN: ColumnId = 'title';
+
+export function defaultColumnIds(medium: Medium): readonly ColumnId[] {
+  return DEFAULT_COLUMNS[medium] ?? GAME_COLUMNS;
+}
+
 export function columnsFor(medium: Medium): readonly Column[] {
-  return (DEFAULT_COLUMNS[medium] ?? GAME_COLUMNS).map((id) => COLUMNS[id]);
+  return defaultColumnIds(medium).map((id) => COLUMNS[id]);
 }

@@ -11,6 +11,9 @@ export const STATUS_LABELS: Record<Status, string> = {
 
 export const NONE = '–';
 
+/** PRIORITY values, 1 = most wanted (README §5). */
+export const PRIORITY_VALUES: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
 /** Up to two decimals, trailing zeros dropped: 6.75, 1.9, 12. */
 export function formatNumber(value: number): string {
   return String(Math.round(value * 100) / 100);

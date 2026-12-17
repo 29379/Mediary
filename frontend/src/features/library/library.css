@@ -340,3 +340,261 @@
 .tile-meta {
   font-size: 0.78rem;
 }
+
+/* Stage 12: views, columns, inline edits, pins, policy editor */
+.library-page.with-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: var(--gap);
+  align-items: start;
+}
+
+.library-main {
+  min-width: 0;
+}
+
+.library-toolbar button,
+.library-toolbar select,
+.policy-editor button,
+.policy-editor select,
+.policy-editor input:not([type='checkbox'], [type='range']),
+.save-as input,
+.save-as button,
+.menu-panel button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+}
+
+.library-toolbar button[aria-pressed='true'],
+.library-toolbar button[aria-expanded='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.menu,
+.view-switcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-panel {
+  top: calc(100% + 4px);
+  left: 0;
+  right: auto;
+  min-width: 220px;
+}
+
+.unsaved {
+  font-size: 0.85rem;
+}
+
+.column-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.column-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.column-move {
+  display: flex;
+  gap: 2px;
+}
+
+.column-move button {
+  padding: 0 6px;
+}
+
+.save-as {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inline-select {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 1px 2px;
+}
+
+.inline-select:hover,
+.inline-select:focus {
+  border-color: var(--border);
+  background: var(--surface-raised);
+}
+
+.pin-button {
+  border: none;
+  background: none;
+  padding: 0 4px 0 0;
+  cursor: pointer;
+  opacity: 0;
+  filter: grayscale(1);
+}
+
+.item-row:hover .pin-button,
+.pin-button:focus-visible {
+  opacity: 0.5;
+}
+
+.pin-button.pinned {
+  opacity: 1;
+  filter: none;
+}
+
+.col-drag {
+  width: 24px;
+}
+
+.drag-handle {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: grab;
+  padding: 0 4px;
+  touch-action: none;
+}
+
+.item-row.selected {
+  background: var(--accent-soft);
+}
+
+.item-row.dragging {
+  position: relative;
+  z-index: 2;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+}
+
+.policy-editor {
+  position: sticky;
+  top: var(--gap);
+  max-height: calc(100vh - 2 * var(--gap));
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--gap);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.editor-header h2,
+.editor-section h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: var(--gap);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.rule-list,
+.sort-keys {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rule {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px;
+}
+
+.rule-head,
+.sort-key {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.rule-head input {
+  flex: 1;
+  min-width: 0;
+}
+
+.rule-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+
+.rule-statuses {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.rule-statuses legend {
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.weight {
+  display: grid;
+  grid-template-columns: 9rem 1fr 3rem;
+  align-items: center;
+  gap: 8px;
+}
+
+.weight output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.problems {
+  margin: 0;
+  padding-left: 1.2rem;
+}

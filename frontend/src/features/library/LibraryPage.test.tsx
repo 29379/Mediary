@@ -1,31 +1,88 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { describe, expect, it } from 'vitest';
 
+import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts';
 import { stubViewport } from '../../shared/ui/__fixtures__/matchMedia.ts';
-import { LIBRARY } from './__fixtures__/library.ts';
+import { LIBRARY, OTHER_POLICY, POLICY, VIEW, libraryItem } from './__fixtures__/library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
 
-function renderPage(path: string) {
+function Location() {
+  const location = useLocation();
+  return <output data-testid="location">{location.pathname + location.search}</output>;
+}
+
+function renderPage(path = '/library/game') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/library/:medium" element={<LibraryPage />} />
+          <Route
+            path="/library/:medium"
+            element={
+              <>
+                <LibraryPage />
+                <Location />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
+const SILENT_HILL = libraryItem('Silent Hill');
+const MYSTERY = libraryItem('Mystery Game');
+
+function stubApi(extra: Record<string, object> = {}) {
+  return fakeApi({
+    'GET /api/library': (call: FakeCall) => ({
+      ...LIBRARY,
+      policy_name: call.search.includes('policy=p-short') ? 'Shortest first' : 'Spreadsheet order',
+    }),
+    'GET /api/views': [VIEW],
+    'GET /api/sort-policies': [POLICY, OTHER_POLICY],
+    'GET /api/sort-policies/defaults': { all: POLICY.id, game: POLICY.id },
+    'GET /api/entries/*': {
+      sessions: [
+        { id: 's-old', sequence: 0 },
+        { id: 's-new', sequence: 1 },
+      ],
+    },
+    'PATCH /api/entries/*': {},
+    'PATCH /api/sessions/*': {},
+    'PUT /api/entries/*/pin': {},
+    'POST /api/views': (call: FakeCall) => ({ ...(call.body as object), id: 'v-new' }),
+    'PUT /api/views/*': VIEW,
+    'PATCH /api/sort-policies/*': POLICY,
+    'PUT /api/sort-policies/defaults/*': {},
+    ...extra,
+  });
+}
+
+function writes(calls: readonly FakeCall[]) {
+  return calls.filter((call) => call.method !== 'GET');
+}
+
+function libraryLoads(calls: readonly FakeCall[]) {
+  return calls.filter((call) => call.method === 'GET' && call.path === '/api/library').length;
+}
+
+function headers() {
+  return screen
+    .getAllByRole('columnheader')
+    .map((th) => th.textContent)
+    .filter((text) => text !== 'Cover' && text !== 'Reorder');
+}
+
 describe('LibraryPage', () => {
   it('loads the library for the medium and remembers the layout', async () => {
     stubViewport(1280);
-    const fetchMock = vi.fn(() => Promise.resolve(Response.json(LIBRARY)));
-    vi.stubGlobal('fetch', fetchMock);
-    renderPage('/library/game');
+    const { fetchMock } = stubApi();
+    renderPage();
 
     expect(await screen.findByText('4 games · sorted by Spreadsheet order')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith('/api/library?medium=game', expect.anything());
@@ -40,12 +97,214 @@ describe('LibraryPage', () => {
 
   it('shows the API error', async () => {
     stubViewport(1280);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(Response.json({ detail: 'unknown view' }, { status: 404 }))),
-    );
-    renderPage('/library/game');
+    stubApi({ 'GET /api/library': Response.json({ detail: 'unknown view' }, { status: 404 }) });
+    renderPage();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('unknown view');
+  });
+
+  it('switches to a saved view: its columns and policy', async () => {
+    stubViewport(1280);
+    const { calls } = stubApi();
+    renderPage();
+    await screen.findByText(/sorted by Spreadsheet order/);
+
+    fireEvent.change(await screen.findByRole('combobox', { name: 'View' }), {
+      target: { value: VIEW.id },
+    });
+
+    expect(await screen.findByText(/sorted by Shortest first/)).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/library/game?view=v-short');
+    expect(calls.some((c) => c.search === '?medium=game&view=v-short&policy=p-short')).toBe(true);
+    expect(headers()).toEqual(['Title', 'Score']);
+  });
+
+  it('picks columns and saves them as a new view', async () => {
+    stubViewport(1280);
+    const { calls } = stubApi();
+    renderPage();
+    await screen.findByText(/sorted by/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    const picker = screen.getByRole('dialog', { name: 'Columns' });
+    expect(within(picker).getByRole('checkbox', { name: 'Title' })).toBeDisabled();
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Platform' }));
+    fireEvent.click(within(picker).getByRole('button', { name: 'Move Score up' }));
+
+    expect(headers()).toEqual([
+      'Title',
+      'Year',
+      'Length',
+      'Score',
+      'Priority',
+      'Status',
+      'Quality',
+      'Enjoyment',
+      'HoF',
+      'Note',
+    ]);
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save as…' }));
+    const form = screen.getByRole('form', { name: 'Save view as' });
+    fireEvent.change(within(form).getByLabelText('View name'), { target: { value: 'Lean' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent('?view=v-new');
+    });
+    expect(writes(calls)).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        path: '/api/views',
+        body: {
+          name: 'Lean',
+          medium: 'game',
+          layout: 'table',
+          columns: [
+            'title',
+            'year',
+            'length',
+            'score',
+            'priority',
+            'status',
+            'quality',
+            'enjoyment',
+            'hof',
+            'note',
+          ],
+          filters: {},
+          policy_id: null,
+        },
+      }),
+    ]);
+  });
+
+  it('edits priority and status inline, then refetches', async () => {
+    stubViewport(1280);
+    const { calls } = stubApi();
+    renderPage();
+    await screen.findByText(/sorted by/);
+    const loads = libraryLoads(calls);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Priority of Silent Hill' }), {
+      target: { value: '5' },
+    });
+    await waitFor(() => {
+      expect(libraryLoads(calls)).toBe(loads + 1);
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status of Silent Hill' }), {
+      target: { value: 'finished' },
+    });
+    await waitFor(() => {
+      expect(libraryLoads(calls)).toBe(loads + 2);
+    });
+
+    expect(writes(calls)).toEqual([
+      expect.objectContaining({
+        method: 'PATCH',
+        path: `/api/entries/${SILENT_HILL.entry_id}`,
+        body: { priority: 5 },
+      }),
+      expect.objectContaining({
+        method: 'PATCH',
+        path: '/api/sessions/s-new',
+        body: { status: 'finished', confirm_split: false },
+      }),
+    ]);
+  });
+
+  it('pins a row', async () => {
+    stubViewport(1280);
+    const { calls } = stubApi();
+    renderPage();
+    await screen.findByText(/sorted by/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pin Silent Hill' }));
+    await waitFor(() => {
+      expect(writes(calls)).toEqual([
+        expect.objectContaining({
+          method: 'PUT',
+          path: `/api/entries/${SILENT_HILL.entry_id}/pin`,
+        }),
+      ]);
+    });
+  });
+
+  it('keeps phone rows read-only', async () => {
+    stubViewport(400);
+    stubApi();
+    renderPage();
+    await screen.findByText(/sorted by/);
+
+    expect(screen.queryByRole('combobox', { name: /Priority of/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sort policy' })).not.toBeInTheDocument();
+  });
+
+  it('edits the sort policy with a live preview, saves it and sets a default', async () => {
+    stubViewport(1280);
+    const { calls } = stubApi();
+    renderPage();
+    await screen.findByText(/sorted by/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort policy' }));
+    const editor = await screen.findByRole('complementary', { name: 'Sort policy editor' });
+    expect(within(editor).getByText(/Click a row/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Mystery Game'));
+    const preview = within(editor).getByRole('region', { name: 'Preview' });
+    expect(preview).toHaveTextContent('Preview: Mystery Game');
+    expect(preview).toHaveTextContent('Group' + 'Backlog');
+
+    fireEvent.change(within(editor).getByRole('slider', { name: /Priority/ }), {
+      target: { value: '1' },
+    });
+    const total = within(preview).getByRole('rowheader', { name: 'Score' }).parentElement;
+    expect(total).toHaveTextContent(`now ${String(MYSTERY.breakdown.total)}10.6`);
+
+    expect(within(editor).getByRole('button', { name: 'Default for games' })).toBeDisabled();
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(1);
+    });
+    expect(writes(calls)[0]).toMatchObject({
+      method: 'PATCH',
+      path: '/api/sort-policies/p-sheet',
+      body: {
+        name: 'Spreadsheet order',
+        config: { weights: { length: 0.05, priority: 1, owned: 0 } },
+      },
+    });
+
+    fireEvent.change(within(editor).getByRole('combobox', { name: 'Policy' }), {
+      target: { value: OTHER_POLICY.id },
+    });
+    expect(await screen.findByText(/sorted by Shortest first/)).toBeInTheDocument();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    fireEvent.click(within(editor).getByRole('button', { name: 'Set as the games default' }));
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(2);
+    });
+    expect(writes(calls)[1]).toMatchObject({
+      method: 'PUT',
+      path: '/api/sort-policies/defaults/game',
+      body: { policy_id: 'p-short' },
+    });
+  });
+
+  it('reorders group rules in the editor', async () => {
+    stubViewport(1280);
+    stubApi();
+    renderPage();
+    await screen.findByText(/sorted by/);
+    fireEvent.click(screen.getByRole('button', { name: 'Sort policy' }));
+    const editor = await screen.findByRole('complementary', { name: 'Sort policy editor' });
+
+    fireEvent.click(within(editor).getByRole('button', { name: 'Move Unreleased up' }));
+    const labels = within(editor)
+      .getAllByRole('textbox', { name: /^Group \d label$/ })
+      .map((input) => (input as HTMLInputElement).value);
+    expect(labels).toEqual(['🏆 All-time', 'Unreleased', 'Backlog']);
+    expect(within(editor).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 });

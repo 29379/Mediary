@@ -1,0 +1,68 @@
+// Inline edits in the library table. Each change is sent at once; the table refetches and re-sorts.
+import type { LibraryItem, Status } from '../../shared/api/client.ts';
+import { NONE, PRIORITY_VALUES, STATUS_LABELS } from './format.ts';
+import type { RowActions } from './libraryApi.ts';
+
+const STATUSES = Object.keys(STATUS_LABELS) as Status[];
+
+export function PrioritySelect({ item, actions }: { item: LibraryItem; actions: RowActions }) {
+  return (
+    <select
+      className="inline-select"
+      aria-label={`Priority of ${item.title}`}
+      value={item.priority === null ? '' : String(item.priority)}
+      disabled={actions.pending}
+      onChange={(event) => {
+        const value = event.target.value;
+        actions.setPriority(item, value === '' ? null : Number(value));
+      }}
+    >
+      <option value="">{NONE}</option>
+      {PRIORITY_VALUES.map((value) => (
+        <option key={value} value={String(value)}>
+          {value}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function StatusSelect({ item, actions }: { item: LibraryItem; actions: RowActions }) {
+  return (
+    <select
+      className="inline-select"
+      aria-label={`Status of ${item.title}`}
+      value={item.status}
+      disabled={actions.pending}
+      onChange={(event) => {
+        actions.setStatus(item, event.target.value as Status);
+      }}
+    >
+      {STATUSES.map((status) => (
+        <option key={status} value={status}>
+          {STATUS_LABELS[status]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function PinButton({ item, actions }: { item: LibraryItem; actions: RowActions }) {
+  const pinned = item.pin_position !== null;
+  return (
+    <button
+      type="button"
+      className={`pin-button${pinned ? ' pinned' : ''}`}
+      aria-pressed={pinned}
+      aria-label={`${pinned ? 'Unpin' : 'Pin'} ${item.title}`}
+      title={pinned ? 'Unpin' : 'Pin to the top of its group'}
+      disabled={actions.pending}
+      onClick={(event) => {
+        event.stopPropagation();
+        actions.togglePin(item);
+      }}
+    >
+      📌
+    </button>
+  );
+}

@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 
 import type { LibraryItem } from '../../shared/api/client.ts';
+import { useDismiss } from '../../shared/ui/useDismiss.ts';
 import { formatNumber } from './format.ts';
 
 /** The PRIORITY SCORE as a button; clicking it shows how the score came about. */
@@ -9,28 +10,11 @@ export function ScoreBreakdown({ item }: { item: LibraryItem }) {
   const wrapper = useRef<HTMLSpanElement>(null);
   const popoverId = useId();
   const b = item.breakdown;
+  const close = useCallback(() => {
+    setOpen(false);
+  }, []);
 
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-    const onPointer = (event: PointerEvent) => {
-      if (!wrapper.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [open]);
+  useDismiss(open, wrapper, close);
 
   const estimated = b.length_estimated || b.priority_estimated;
   return (
