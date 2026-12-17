@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts';
+import { jobStarted, makeJob } from '../../shared/api/__fixtures__/jobs.ts';
 import { stubViewport } from '../../shared/ui/__fixtures__/matchMedia.ts';
 import { LIBRARY, OTHER_POLICY, POLICY, VIEW, libraryItem } from './__fixtures__/library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
@@ -75,7 +76,7 @@ function headers() {
   return screen
     .getAllByRole('columnheader')
     .map((th) => th.textContent)
-    .filter((text) => text !== 'Cover' && text !== 'Reorder');
+    .filter((text) => text !== 'Cover' && text !== 'Reorder' && text !== 'Select');
 }
 
 describe('LibraryPage', () => {
@@ -307,5 +308,60 @@ describe('LibraryPage', () => {
       .map((input) => (input as HTMLInputElement).value);
     expect(labels).toEqual(['🏆 All-time', 'Unreleased', 'Backlog']);
     expect(within(editor).getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('re-fetches covers for the checked rows and lists the ones left unchanged', async () => {
+    stubViewport(1280);
+    const { calls } = stubApi({
+      'POST /api/covers/bulk-refetch': jobStarted('j-bulk'),
+      'GET /api/jobs/j-bulk': makeJob({
+        id: 'j-bulk',
+        result: {
+          fetched: 1,
+          exhausted: 1,
+          failed: 0,
+          entries: [
+            { entry_id: SILENT_HILL.entry_id, status: 'fetched', message: null },
+            { entry_id: MYSTERY.entry_id, status: 'exhausted', message: 'Nothing new to try.' },
+          ],
+        },
+      }),
+    });
+    renderPage();
+    await screen.findByText(/sorted by Spreadsheet order/);
+    const loadsBefore = libraryLoads(calls);
+
+    expect(screen.getByRole('button', { name: 'Re-fetch covers' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Silent Hill' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Mystery Game' }));
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Re-fetch covers' }));
+
+    const toast = await screen.findByText(/Covers re-fetched: 1 fetched, 1 exhausted, 0 failed/);
+    expect(toast.parentElement).toHaveTextContent('Mystery Game: Nothing new to try.');
+    expect(writes(calls)).toEqual([
+      expect.objectContaining({
+        path: '/api/covers/bulk-refetch',
+        body: { entry_ids: [SILENT_HILL.entry_id, MYSTERY.entry_id] },
+      }),
+    ]);
+    expect(screen.getByText('0 selected')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(libraryLoads(calls)).toBeGreaterThan(loadsBefore);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(/Covers re-fetched/)).not.toBeInTheDocument();
+  });
+
+  it('selects every row at once', async () => {
+    stubViewport(1280);
+    stubApi();
+    renderPage();
+    await screen.findByText(/sorted by Spreadsheet order/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+
+    expect(screen.getByText('4 selected')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
   });
 });

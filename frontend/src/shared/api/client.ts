@@ -30,13 +30,20 @@ export type HofConflict = Schemas['HofConflict'];
 export type HofItemOut = Schemas['HofItemOut'];
 export type PeriodOut = Schemas['PeriodOut'];
 export type PlatformOut = Schemas['PlatformOut'];
+export type CoverOut = Schemas['CoverOut'];
+export type CandidateOut = Schemas['CandidateOut'];
+export type ToCheckOut = Schemas['ToCheckOut'];
+export type JobOut = Schemas['JobOut'];
+export type JobStarted = Schemas['JobStarted'];
 
 type GetOperation<P extends keyof paths> = paths[P]['get'];
 type JsonOf<Op> = Op extends { responses: { 200: { content: { 'application/json': infer T } } } }
   ? T
   : Op extends { responses: { 201: { content: { 'application/json': infer T } } } }
     ? T
-    : never;
+    : Op extends { responses: { 202: { content: { 'application/json': infer T } } } }
+      ? T
+      : never;
 type QueryOf<Op> = Op extends { parameters: { query?: infer Q } } ? Q : never;
 
 export type ApiResponse<P extends keyof paths> = JsonOf<GetOperation<P>>;
@@ -166,4 +173,24 @@ export async function apiRequest<P extends keyof paths, M extends Method>(
     return undefined as JsonOf<Operation<P, M>>;
   }
   return (await response.json()) as JsonOf<Operation<P, M>>;
+}
+
+/** POST raw bytes (an uploaded or pasted image) as the request body; no multipart. */
+export async function apiUpload<P extends keyof paths>(
+  path: P,
+  params: PathParamsOf<Operation<P, 'post'>>,
+  body: Blob,
+): Promise<JsonOf<Operation<P, 'post'>>> {
+  const response = await fetch(fillPath(path, params ?? {}), {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': body.type || 'application/octet-stream',
+    },
+    body,
+  });
+  if (!response.ok) {
+    throw await apiError(response);
+  }
+  return (await response.json()) as JsonOf<Operation<P, 'post'>>;
 }

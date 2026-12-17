@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -12,17 +13,26 @@ import {
   type SessionOut,
   type Want,
 } from '../../shared/api/client.ts';
+import { CoverTab } from '../covers/index.ts';
 import { DetailsTab, type DetailsActions } from './DetailsTab.tsx';
-import { useEntry, useEntryWrite, useHofActions, usePeriods, usePlatforms } from './entryApi.ts';
+import {
+  entryKey,
+  useEntry,
+  useEntryWrite,
+  useHofActions,
+  usePeriods,
+  usePlatforms,
+} from './entryApi.ts';
 import './entry.css';
 import { EntryHeader, type HeaderActions } from './EntryHeader.tsx';
 import { HofConflictDialog } from './HofDialogs.tsx';
 import { SessionsTab, type SessionActions } from './SessionsTab.tsx';
 
-type Tab = 'sessions' | 'details';
+type Tab = 'sessions' | 'details' | 'cover';
 const TABS: readonly { key: Tab; label: string }[] = [
   { key: 'sessions', label: 'Sessions' },
   { key: 'details', label: 'Details' },
+  { key: 'cover', label: 'Cover' },
 ];
 
 const EMPTY_PERIODS: readonly PeriodOut[] = [];
@@ -41,6 +51,7 @@ function ErrorAlert({ error, onDismiss }: { error: Error; onDismiss: () => void 
 
 function EntryDetail({ entry }: { entry: EntryOut }) {
   const [tab, setTab] = useState<Tab>('sessions');
+  const client = useQueryClient();
   const periods = usePeriods().data ?? EMPTY_PERIODS;
   const platforms = usePlatforms().data ?? EMPTY_PLATFORMS;
   const write = useEntryWrite(entry.id);
@@ -165,15 +176,22 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
         ))}
       </div>
       <div role="tabpanel" id={`entry-panel-${tab}`} aria-labelledby={`entry-tab-${tab}`}>
-        {tab === 'sessions' ? (
+        {tab === 'sessions' && (
           <SessionsTab
             entry={entry}
             periods={periods}
             platforms={platforms}
             actions={sessionActions}
           />
-        ) : (
+        )}
+        {tab === 'details' && (
           <DetailsTab entry={entry} platforms={platforms} actions={detailsActions} />
+        )}
+        {tab === 'cover' && (
+          <CoverTab
+            entry={entry}
+            onChanged={() => client.invalidateQueries({ queryKey: [...entryKey(entry.id)] })}
+          />
         )}
       </div>
       {hof.prompt && (
@@ -198,7 +216,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   );
 }
 
-/** `/entries/:entryId`: cover header, Sessions and Details tabs, HALL OF FAME controls. */
+/** `/entries/:entryId`: cover header, Sessions / Details / Cover tabs, HALL OF FAME controls. */
 export function EntryPage() {
   const { entryId = '' } = useParams();
   const entry = useEntry(entryId);

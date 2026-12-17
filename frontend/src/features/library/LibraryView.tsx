@@ -4,13 +4,14 @@ import { defaultColumnIds, type ColumnId } from './columns.ts';
 import { CompactList } from './CompactList.tsx';
 import { LibraryGrid } from './LibraryGrid.tsx';
 import type { RowActions } from './libraryApi.ts';
-import { LibraryTable, type RowSelection } from './LibraryTable.tsx';
+import { LibraryTable, type RowChecks, type RowSelection } from './LibraryTable.tsx';
 import type { Layout } from './layout.ts';
 import { useCollapsedGroups } from './useCollapsedGroups.ts';
 
 /**
  * The grouped library: a table (compact rows on the phone) or a grid of tiles.
- * With `actions`, the desktop table edits inline and drags pinned rows.
+ * With `actions`, the desktop table edits inline and drags pinned rows; with `checks`, rows
+ * get checkboxes for bulk actions.
  */
 export function LibraryView({
   library,
@@ -19,6 +20,7 @@ export function LibraryView({
   columns,
   actions,
   selection,
+  checks,
 }: {
   library: LibraryOut;
   medium: Medium;
@@ -26,6 +28,7 @@ export function LibraryView({
   columns?: readonly ColumnId[] | undefined;
   actions?: RowActions | undefined;
   selection?: RowSelection | undefined;
+  checks?: RowChecks | undefined;
 }) {
   const isPhone = useIsPhone();
   const collapse = useCollapsedGroups();
@@ -45,6 +48,7 @@ export function LibraryView({
       collapse={collapse}
       actions={actions}
       selection={selection}
+      checks={checks}
     />
   );
 }

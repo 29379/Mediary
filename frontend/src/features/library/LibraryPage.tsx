@@ -9,6 +9,8 @@ import {
 } from '../../shared/api/client.ts';
 import { useIsPhone } from '../../shared/ui/useMediaQuery.ts';
 import { useStoredState } from '../../shared/ui/useStoredState.ts';
+import { BulkBar, RefetchToast } from './BulkActions.tsx';
+import { useBulkRefetch } from './bulkRefetch.ts';
 import { ColumnPicker } from './ColumnPicker.tsx';
 import { countLabel } from './format.ts';
 import { LAYOUT_KEY, LAYOUTS, type Layout } from './layout.ts';
@@ -111,6 +113,8 @@ function MediumLibrary({ medium }: { medium: Medium }) {
   const viewTask = useApiTask([viewsKey(medium)]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  const refetch = useBulkRefetch();
 
   const selectView = (id: string | null) => {
     setSearchParams(id === null ? {} : { view: id });
@@ -147,6 +151,18 @@ function MediumLibrary({ medium }: { medium: Medium }) {
 
   const editing = !isPhone && working.layout === 'table';
   const selectedItem = library.data ? findItem(library.data.groups, selectedId) : null;
+  const allIds = library.data?.groups.flatMap((g) => g.items.map((i) => i.entry_id)) ?? [];
+  const toggleChecked = (entryId: string) => {
+    setChecked((before) => {
+      const next = new Set(before);
+      if (!next.delete(entryId)) {
+        next.add(entryId);
+      }
+      return next;
+    });
+  };
+  const titleOf = (entryId: string) =>
+    (library.data && findItem(library.data.groups, entryId)?.title) ?? entryId;
   const error = rows.error ?? viewTask.error;
 
   return (
@@ -211,6 +227,23 @@ function MediumLibrary({ medium }: { medium: Medium }) {
               {countLabel(library.data.total, ITEM_NOUN[medium])} · sorted by{' '}
               {library.data.policy_name}
             </p>
+            {editing && (
+              <BulkBar
+                count={checked.size}
+                total={allIds.length}
+                busy={refetch.running}
+                onRefetch={() => {
+                  refetch.start([...checked]);
+                  setChecked(new Set());
+                }}
+                onSelectAll={() => {
+                  setChecked(new Set(allIds));
+                }}
+                onClear={() => {
+                  setChecked(new Set());
+                }}
+              />
+            )}
             <LibraryView
               library={library.data}
               medium={medium}
@@ -223,10 +256,12 @@ function MediumLibrary({ medium }: { medium: Medium }) {
                   setSelectedId(item.entry_id);
                 },
               }}
+              checks={editing ? { checked, toggle: toggleChecked } : undefined}
             />
           </>
         )}
       </div>
+      <RefetchToast refetch={refetch} titleOf={titleOf} />
       {editorOpen && !isPhone && (
         <PolicyEditor
           medium={medium}

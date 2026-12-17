@@ -30,20 +30,42 @@ export interface RowSelection {
   readonly onSelect: (item: LibraryItem) => void;
 }
 
+/** Multi-select for bulk actions (a checkbox per row). */
+export interface RowChecks {
+  readonly checked: ReadonlySet<string>;
+  readonly toggle: (entryId: string) => void;
+}
+
 interface RowProps {
   readonly item: LibraryItem;
   readonly columns: readonly ColumnId[];
   readonly actions: RowActions | undefined;
   readonly selection: RowSelection | undefined;
+  readonly checks: RowChecks | undefined;
 }
 
 function rowClass(item: LibraryItem, selection: RowSelection | undefined): string {
   return selection?.selectedId === item.entry_id ? 'item-row selected' : 'item-row';
 }
 
-function Cells({ item, columns, actions }: Omit<RowProps, 'selection'>) {
+function Cells({ item, columns, actions, checks }: Omit<RowProps, 'selection'>) {
   return (
     <>
+      {checks && (
+        <td className="col-check">
+          <input
+            type="checkbox"
+            aria-label={`Select ${item.title}`}
+            checked={checks.checked.has(item.entry_id)}
+            onClick={(event) => {
+              event.stopPropagation();
+            }}
+            onChange={() => {
+              checks.toggle(item.entry_id);
+            }}
+          />
+        </td>
+      )}
       <td className="col-cover">
         <Cover item={item} kind="thumb" />
       </td>
@@ -56,7 +78,7 @@ function Cells({ item, columns, actions }: Omit<RowProps, 'selection'>) {
   );
 }
 
-function PlainRow({ item, columns, actions, selection }: RowProps) {
+function PlainRow({ item, columns, actions, selection, checks }: RowProps) {
   return (
     <tr
       className={rowClass(item, selection)}
@@ -65,13 +87,13 @@ function PlainRow({ item, columns, actions, selection }: RowProps) {
       }}
     >
       {actions && <td className="col-drag" />}
-      <Cells item={item} columns={columns} actions={actions} />
+      <Cells item={item} columns={columns} actions={actions} checks={checks} />
     </tr>
   );
 }
 
 /** A pinned row: it can be dragged by its handle within its group. */
-function PinnedRow({ item, columns, actions, selection }: RowProps) {
+function PinnedRow({ item, columns, actions, selection, checks }: RowProps) {
   const {
     attributes,
     listeners,
@@ -102,7 +124,7 @@ function PinnedRow({ item, columns, actions, selection }: RowProps) {
           ⠿
         </button>
       </td>
-      <Cells item={item} columns={columns} actions={actions} />
+      <Cells item={item} columns={columns} actions={actions} checks={checks} />
     </tr>
   );
 }
@@ -148,14 +170,16 @@ export function LibraryTable({
   collapse,
   actions,
   selection,
+  checks,
 }: {
   columns: readonly ColumnId[];
   groups: readonly LibraryGroup[];
   collapse: GroupCollapse;
   actions?: RowActions | undefined;
   selection?: RowSelection | undefined;
+  checks?: RowChecks | undefined;
 }) {
-  const span = columns.length + (actions ? 2 : 1);
+  const span = columns.length + (actions ? 2 : 1) + (checks ? 1 : 0);
   return (
     <PinDnd groups={groups} actions={actions}>
       <table className="library-table">
@@ -164,6 +188,11 @@ export function LibraryTable({
             {actions && (
               <th scope="col" className="col-drag">
                 <span className="visually-hidden">Reorder</span>
+              </th>
+            )}
+            {checks && (
+              <th scope="col" className="col-check">
+                <span className="visually-hidden">Select</span>
               </th>
             )}
             <th scope="col" className="col-cover">
@@ -204,6 +233,7 @@ export function LibraryTable({
                         columns={columns}
                         actions={actions}
                         selection={selection}
+                        checks={checks}
                       />
                     );
                   })}

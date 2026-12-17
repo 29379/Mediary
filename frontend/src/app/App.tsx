@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
+import { ToCheckPage } from '../features/covers/index.ts';
 import { EntryPage } from '../features/entry/index.ts';
 import { LibraryPage } from '../features/library/index.ts';
 import { createQueryClient } from '../shared/api/queryClient.ts';
@@ -17,6 +18,7 @@ export function AppRoutes() {
         <Route path="library" element={<Navigate to="/library/game" replace />} />
         <Route path="library/:medium" element={<LibraryPage />} />
         <Route path="entries/:entryId" element={<EntryPage />} />
+        <Route path="covers/to-check" element={<ToCheckPage />} />
         {PLACEHOLDER_PAGES.map((page) => (
           <Route
             key={page.path}

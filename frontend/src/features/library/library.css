@@ -355,6 +355,8 @@
 
 .library-toolbar button,
 .library-toolbar select,
+.bulk-bar button,
+.toast button,
 .policy-editor button,
 .policy-editor select,
 .policy-editor input:not([type='checkbox'], [type='range']),
@@ -468,8 +470,47 @@ button:disabled {
   filter: none;
 }
 
-.col-drag {
+.col-drag,
+.col-check {
   width: 24px;
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bulk-bar a {
+  margin-left: auto;
+}
+
+/* Bulk re-fetch progress and results. */
+.toast {
+  position: fixed;
+  right: var(--gap);
+  bottom: var(--gap);
+  z-index: 40;
+  max-width: min(420px, calc(100vw - 2 * var(--gap)));
+  max-height: 50vh;
+  overflow: auto;
+  padding: var(--gap);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.toast p {
+  margin: 0 0 6px;
+}
+
+.toast ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 0.85rem;
 }
 
 .drag-handle {
