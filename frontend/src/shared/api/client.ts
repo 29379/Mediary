@@ -53,6 +53,7 @@ export type ScatterOut = Schemas['ScatterOut'];
 export type HallOfFameOut = Schemas['HallOfFameOut'];
 export type TopByYearOut = Schemas['TopByYearOut'];
 export type YearInReviewOut = Schemas['YearInReviewOut'];
+export type StoredFile = Schemas['StoredFile'];
 
 type GetOperation<P extends keyof paths> = paths[P]['get'];
 type JsonOf<Op> = Op extends { responses: { 200: { content: { 'application/json': infer T } } } }

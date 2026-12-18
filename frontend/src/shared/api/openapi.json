@@ -2847,6 +2847,133 @@
           }
         }
       }
+    },
+    "/api/backups": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Get Backups",
+        "description": "Database snapshots in data/backups/, newest first.",
+        "operationId": "get_backups_api_backups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoredFile"
+                  },
+                  "type": "array",
+                  "title": "Response Get Backups Api Backups Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Back Up Now",
+        "description": "Snapshot the database now (the oldest snapshots beyond `backups.keep` are deleted).",
+        "operationId": "back_up_now_api_backups_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredFile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exports": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Get Exports",
+        "description": "FULL EXPORT archives in data/exports/, newest first.",
+        "operationId": "get_exports_api_exports_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoredFile"
+                  },
+                  "type": "array",
+                  "title": "Response Get Exports Api Exports Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Export Now",
+        "description": "Write a FULL EXPORT: every table incl. Private fields, as JSON + a CSV per table.",
+        "operationId": "export_now_api_exports_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredFile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exports/{name}": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Download Export",
+        "operationId": "download_export_api_exports__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6121,6 +6248,30 @@
           "dropped"
         ],
         "title": "Status"
+      },
+      "StoredFile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "size",
+          "created_at"
+        ],
+        "title": "StoredFile"
       },
       "TitleFirst": {
         "type": "string",

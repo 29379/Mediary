@@ -39,3 +39,11 @@ def test_merge_does_not_mutate_inputs() -> None:
 
     assert merge(base, {"a": {"y": 3}}) == {"a": {"x": 1, "y": 3}}
     assert base == {"a": {"x": 1, "y": 2}}
+
+
+def test_backups_keep_default_and_minimum(tmp_path: Path) -> None:
+    assert load_settings(tmp_path).backups.keep == 10
+    (tmp_path / "config.local.toml").write_text("[backups]\nkeep = 0\n", encoding="utf-8")
+
+    with pytest.raises(ValidationError):
+        load_settings(tmp_path)

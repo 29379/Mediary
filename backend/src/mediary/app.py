@@ -1,5 +1,6 @@
 """FastAPI app factory: API routers plus the built frontend when it exists."""
 
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,6 +15,7 @@ from mediary.api import (
     covers,
     dashboards,
     entries,
+    export,
     hall_of_fame,
     health,
     import_review,
@@ -27,6 +29,9 @@ from mediary.api import (
 from mediary.config import Settings, load_settings
 from mediary.db import create_db_engine, database_url, require_migrated, session_factory
 from mediary.jobs import JobQueue
+
+# Windows may not know the PWA manifest type; browsers want it right.
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 class SpaStaticFiles(StaticFiles):
@@ -49,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_db_engine(database_url(settings.data_dir))
     try:
         require_migrated(engine)
+        app.state.engine = engine
         app.state.sessions = session_factory(engine)
         app.state.jobs = JobQueue(app.state.sessions)
         app.state.jobs.start()
@@ -81,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search.router)
     app.include_router(quick_add.router)
     app.include_router(dashboards.router)
+    app.include_router(export.router)
     # Mounted last so /api routes take precedence over the static frontend.
     if settings.frontend_dist.is_dir():
         app.mount("/", SpaStaticFiles(directory=settings.frontend_dist, html=True), name="frontend")

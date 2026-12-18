@@ -17,6 +17,8 @@ from mediary.db import (
     require_migrated,
     session_factory,
 )
+from mediary.export import backup_database
+from mediary.export.backups import backups_dir
 from mediary.imports import enrichment, spreadsheet
 from mediary.imports.report import ImportReport
 from mediary.library.seed import seed_platforms
@@ -28,6 +30,12 @@ from mediary.views.service import seed_policies
 
 def _serve(_: argparse.Namespace) -> None:
     settings = load_settings()
+    backup = backup_database(settings.data_dir, settings.backups.keep)
+    if backup:
+        folder = backups_dir(settings.data_dir)
+        print(
+            f"Backup: {folder / backup.name} (keeping the last {settings.backups.keep})", flush=True
+        )
     uvicorn.run(create_app(settings), host=settings.server.host, port=settings.server.port)
 
 

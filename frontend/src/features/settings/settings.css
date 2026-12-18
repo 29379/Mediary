@@ -21,3 +21,34 @@
 .settings-page .error {
   color: var(--danger);
 }
+
+.data-safety {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 640px;
+}
+
+.data-safety h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.data-safety-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.data-safety-block h3,
+.data-safety-block p {
+  margin: 0;
+}
+
+.data-safety-files {
+  margin: 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}

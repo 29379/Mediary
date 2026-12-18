@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiGet, apiRequest, type Preferences, type TitleFirst } from '../../shared/api/client.ts';
+import { DataSafety } from './DataSafety.tsx';
 import './settings.css';
 
 const SETTINGS_KEY = ['settings'] as const;
@@ -31,7 +32,7 @@ function useSaveSettings() {
   });
 }
 
-/** Settings (README §11): for now, which title is shown first and sorted by. */
+/** Settings (README §11): which title is shown first and sorted by, plus data safety. */
 export function SettingsPage() {
   const settings = useSettings();
   const save = useSaveSettings();
@@ -69,6 +70,7 @@ export function SettingsPage() {
           {save.error.message}
         </p>
       )}
+      <DataSafety />
     </section>
   );
 }

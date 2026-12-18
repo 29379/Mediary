@@ -6,7 +6,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DATA_DIR_ENV = "MEDIARY_DATA_DIR"
@@ -22,6 +22,10 @@ class ServerSettings(_Frozen):
     port: int
 
 
+class BackupSettings(_Frozen):
+    keep: int = Field(ge=1)
+
+
 class ApiKeys(_Frozen):
     rawg: str
     tmdb: str
@@ -31,6 +35,7 @@ class ApiKeys(_Frozen):
 
 class Settings(_Frozen):
     server: ServerSettings
+    backups: BackupSettings
     keys: ApiKeys
     data_dir: Path
     frontend_dist: Path

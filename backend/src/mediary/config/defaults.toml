@@ -4,6 +4,10 @@
 host = "127.0.0.1"
 port = 8765
 
+[backups]
+# Database snapshots kept in data/backups/ (one per `mediary serve` plus "Back up now").
+keep = 10
+
 # API keys stay empty here; put real ones in data/config.local.toml (git-ignored).
 [keys]
 rawg = ""
