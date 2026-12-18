@@ -13,6 +13,7 @@ from mediary.library.enums import Visibility
 from mediary.library.models import Entry
 from mediary.side_datasets.models import SideDataset, SideDictionaryEntry, SideItem, SideSubject
 from mediary.side_datasets.parameters import DatasetParameters, load_defaults
+from mediary.side_datasets.stats import StatsCategory, StatsInput, StatsItem, StatsSubject
 
 
 class DuplicateNameError(ValueError):
@@ -271,6 +272,34 @@ def list_items(
     if subject is not None:
         query = query.where(SideItem.subject_id == subject.id)
     return list(db.scalars(query))
+
+
+def stats_input(db: Session, dataset: SideDataset) -> StatsInput:
+    """The dataset as plain data for `mediary.side_datasets.stats` (three queries)."""
+    items: dict[uuid.UUID, list[StatsItem]] = {}
+    for item in list_items(db, dataset):
+        items.setdefault(item.subject_id, []).append(
+            StatsItem(id=item.id, name=item.name, category=item.category, rating=item.rating)
+        )
+    return StatsInput(
+        subjects=tuple(
+            StatsSubject(
+                id=subject.id,
+                label=subject.label,
+                short_label=subject.short_label,
+                items=tuple(items.get(subject.id, ())),
+            )
+            for subject in dataset.subjects
+        ),
+        dictionary=tuple(
+            StatsCategory(category=row.category, group=row.group, source=row.source)
+            for row in dataset.dictionary
+        ),
+        parameters=parameters_of(dataset),
+        rating_min=dataset.rating_min,
+        rating_max=dataset.rating_max,
+        settings=load_defaults().stats,
+    )
 
 
 def check_rating(dataset: SideDataset, rating: int) -> None:

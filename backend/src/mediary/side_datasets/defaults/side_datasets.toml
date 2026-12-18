@@ -10,3 +10,11 @@ small_sample_n = 10 # fewer rated items than this → "*" and left out of rankin
 window_half_width = 0.15 # windowed progression: ± this share of the play order
 min_items_per_window = 3 # a window with fewer rated items is skipped
 moving_average_half_window = 2 # explorer moving average: ± this many items
+
+# Fixed settings of the statistics (the boss sheet's formulas), the same for every dataset.
+[stats]
+top_ratings = 2 # "% top" = share of ratings among the scale's top N values (5–6 on 1–6)
+bottom_ratings = 2 # "% bottom" = share among the bottom N valid values (1–2 on 1–6)
+margin_factor = 2.0 # "within the margin of error" = a difference below this × the standard error
+min_trend_items = 3 # trend slope / correlation need at least this many rated items
+progression_steps = 20 # windowed progression points: 0 %, 5 %, … 100 %

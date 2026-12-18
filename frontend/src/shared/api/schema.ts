@@ -1111,6 +1111,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/side-datasets/{dataset_id}/stats': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Stats
+     * @description Every panel table and chart series, computed from the current data.
+     */
+    get: operations['get_stats_api_side_datasets__dataset_id__stats_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/explorer': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Explorer
+     * @description One subject's rated items in PLAY ORDER with the moving average.
+     *
+     *     `perspective` = `all` or `group:<group label>`.
+     */
+    get: operations['get_explorer_api_side_datasets__dataset_id__explorer_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/side-datasets/{dataset_id}/import-changes': {
     parameters: {
       query?: never;
@@ -2351,6 +2393,15 @@ export interface components {
       /** Applied */
       applied: number;
     };
+    /** SideCountSummary */
+    SideCountSummary: {
+      /** Compared */
+      compared: number;
+      /** Higher */
+      higher: number;
+      /** Clearly Higher */
+      clearly_higher: number;
+    };
     /** SideDatasetFileImport */
     SideDatasetFileImport: {
       /** Path */
@@ -2412,6 +2463,30 @@ export interface components {
       zero_unrated?: boolean | null;
       visibility?: components['schemas']['Visibility'] | null;
     };
+    /** SideDatasetStats */
+    SideDatasetStats: {
+      /** Rating Values */
+      rating_values: number[];
+      /** Groups */
+      groups: string[];
+      /** Sources */
+      sources: string[];
+      parameters: components['schemas']['DatasetParameters'];
+      /** Subjects */
+      subjects: components['schemas']['SideSubjectRef'][];
+      /** Perspectives */
+      perspectives: components['schemas']['SidePerspectiveStats'][];
+      /** Group Comparison */
+      group_comparison: components['schemas']['SideGroupComparison'][];
+      /** Source Comparison */
+      source_comparison: components['schemas']['SideSourceComparison'][];
+      /** Trends */
+      trends: components['schemas']['SideSubjectTrends'][];
+      /** Progression */
+      progression: components['schemas']['SideProgressionSeries'][];
+      quality: components['schemas']['SideQualityChecks'];
+      questions: components['schemas']['SideQuestions'];
+    };
     /** SideDatasetSummaryOut */
     SideDatasetSummaryOut: {
       /**
@@ -2435,6 +2510,64 @@ export interface components {
       group: string;
       /** Source */
       source: string;
+    };
+    /** SideExplorer */
+    SideExplorer: {
+      /**
+       * Subject Id
+       * Format: uuid
+       */
+      subject_id: string;
+      perspective: components['schemas']['SidePerspective'];
+      /** Points */
+      points: components['schemas']['SideExplorerPoint'][];
+    };
+    /** SideExplorerPoint */
+    SideExplorerPoint: {
+      /**
+       * Item Id
+       * Format: uuid
+       */
+      item_id: string;
+      /** Name */
+      name: string;
+      /** Category */
+      category: string;
+      /** Rating */
+      rating: number;
+      /** Number */
+      number: number;
+      /** Number In Subject */
+      number_in_subject: number;
+      /** Moving Average */
+      moving_average: number;
+    };
+    /**
+     * SideGroupComparison
+     * @description First group (Main) - second group (Optional) in one subject.
+     */
+    SideGroupComparison: {
+      /**
+       * Subject Id
+       * Format: uuid
+       */
+      subject_id: string;
+      /** N First */
+      n_first: number;
+      /** N Second */
+      n_second: number;
+      /** Mean First */
+      mean_first: number | null;
+      /** Mean Second */
+      mean_second: number | null;
+      /** Difference */
+      difference: number | null;
+      /** Margin */
+      margin: number | null;
+      /** Clear */
+      clear: boolean | null;
+      /** Small Sample */
+      small_sample: boolean;
     };
     /** SideItemIn */
     SideItemIn: {
@@ -2500,6 +2633,121 @@ export interface components {
       /** Item Ids */
       item_ids: string[];
     };
+    /** SidePerspective */
+    SidePerspective: {
+      /** Key */
+      key: string;
+      /** Group */
+      group: string | null;
+    };
+    /** SidePerspectiveQuestions */
+    SidePerspectiveQuestions: {
+      perspective: components['schemas']['SidePerspective'];
+      highest_mean: components['schemas']['SideRanking'] | null;
+      lowest_mean: components['schemas']['SideRanking'] | null;
+      most_consistent: components['schemas']['SideRanking'] | null;
+      most_variable: components['schemas']['SideRanking'] | null;
+      biggest_increase: components['schemas']['SideRanking'] | null;
+      biggest_increase_without_dlc: components['schemas']['SideRanking'] | null;
+      /** Excluded */
+      excluded: string[];
+    };
+    /** SidePerspectiveStats */
+    SidePerspectiveStats: {
+      perspective: components['schemas']['SidePerspective'];
+      /** Rows */
+      rows: components['schemas']['SideSubjectStats'][];
+      /** Highest */
+      highest: number | null;
+      /** Highest Se */
+      highest_se: number | null;
+      /** Lowest */
+      lowest: number | null;
+      /** Lowest Se */
+      lowest_se: number | null;
+    };
+    /** SideProgressionLine */
+    SideProgressionLine: {
+      /**
+       * Subject Id
+       * Format: uuid
+       */
+      subject_id: string;
+      /** N */
+      n: number;
+      /** Enough */
+      enough: boolean;
+      /** Means */
+      means: (number | null)[];
+      /** Counts */
+      counts: number[];
+    };
+    /** SideProgressionSeries */
+    SideProgressionSeries: {
+      perspective: components['schemas']['SidePerspective'];
+      /** Positions */
+      positions: number[];
+      /** Lines */
+      lines: components['schemas']['SideProgressionLine'][];
+    };
+    /** SideQualityChecks */
+    SideQualityChecks: {
+      /** Unknown Category Items */
+      unknown_category_items: number;
+      /** Unknown Categories */
+      unknown_categories: string[];
+      /** Unrated Items */
+      unrated_items: number;
+      /** Rated Items */
+      rated_items: number;
+      /** Empty Subjects */
+      empty_subjects: number;
+    };
+    /** SideQuestions */
+    SideQuestions: {
+      /** Perspectives */
+      perspectives: components['schemas']['SidePerspectiveQuestions'][];
+      first_group_higher: components['schemas']['SideCountSummary'];
+      dlc_higher: components['schemas']['SideCountSummary'];
+      rising: components['schemas']['SideCountSummary'];
+      rising_without_dlc: components['schemas']['SideCountSummary'];
+    };
+    /** SideRanking */
+    SideRanking: {
+      /** Subject Ids */
+      subject_ids: string[];
+      /** Value */
+      value: number;
+      /** Within Margin */
+      within_margin: string[];
+    };
+    /**
+     * SideSourceComparison
+     * @description Second source (DLC) - first source (base game), every rated item of one subject.
+     */
+    SideSourceComparison: {
+      /**
+       * Subject Id
+       * Format: uuid
+       */
+      subject_id: string;
+      /** N Base */
+      n_base: number;
+      /** N Dlc */
+      n_dlc: number;
+      /** Mean Base */
+      mean_base: number | null;
+      /** Mean Dlc */
+      mean_dlc: number | null;
+      /** Difference */
+      difference: number | null;
+      /** Margin */
+      margin: number | null;
+      /** Clear */
+      clear: boolean | null;
+      /** Small Sample */
+      small_sample: boolean;
+    };
     /** SideSubjectIn */
     SideSubjectIn: {
       /** Label */
@@ -2540,6 +2788,91 @@ export interface components {
        * @default false
        */
       unlink_entry: boolean;
+    };
+    /** SideSubjectRef */
+    SideSubjectRef: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Label */
+      label: string;
+      /** Short Label */
+      short_label: string;
+      /** Has Items */
+      has_items: boolean;
+    };
+    /** SideSubjectStats */
+    SideSubjectStats: {
+      /**
+       * Subject Id
+       * Format: uuid
+       */
+      subject_id: string;
+      stats: components['schemas']['SideSummaryStats'];
+    };
+    /** SideSubjectTrends */
+    SideSubjectTrends: {
+      /**
+       * Subject Id
+       * Format: uuid
+       */
+      subject_id: string;
+      all: components['schemas']['SideTrendFit'];
+      base: components['schemas']['SideTrendFit'];
+      /** Groups */
+      groups: {
+        [key: string]: components['schemas']['SideTrendFit'];
+      };
+    };
+    /** SideSummaryStats */
+    SideSummaryStats: {
+      /** N */
+      n: number;
+      /** Mean */
+      mean: number | null;
+      /** Median */
+      median: number | null;
+      /** Q1 */
+      q1: number | null;
+      /** Q3 */
+      q3: number | null;
+      /** Sd */
+      sd: number | null;
+      /** Se */
+      se: number | null;
+      /** Min */
+      min: number | null;
+      /** Max */
+      max: number | null;
+      /** Share Top */
+      share_top: number | null;
+      /** Share Bottom */
+      share_bottom: number | null;
+      /** Ci Low */
+      ci_low: number | null;
+      /** Ci High */
+      ci_high: number | null;
+      /** Meets Threshold */
+      meets_threshold: boolean;
+      /** Small Sample */
+      small_sample: boolean;
+      /** Near Highest */
+      near_highest: boolean;
+      /** Near Lowest */
+      near_lowest: boolean;
+      /** Distribution */
+      distribution: number[];
+    };
+    /** SideTrendFit */
+    SideTrendFit: {
+      /** N */
+      n: number;
+      /** Slope */
+      slope: number | null;
+      /** R */
+      r: number | null;
     };
     /**
      * SortField
@@ -5073,6 +5406,71 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SideDatasetOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_stats_api_side_datasets__dataset_id__stats_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideDatasetStats'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_explorer_api_side_datasets__dataset_id__explorer_get: {
+    parameters: {
+      query: {
+        subject: string;
+        perspective?: string;
+      };
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideExplorer'];
         };
       };
       /** @description Validation Error */

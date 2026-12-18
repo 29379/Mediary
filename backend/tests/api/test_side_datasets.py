@@ -169,3 +169,39 @@ def test_cli_import_prints_the_report(
     out = capsys.readouterr().out
     assert out.startswith("dry run: side_dataset: read 5, created 5")
     assert "items Game A: 3" in out
+
+
+def test_stats_and_explorer(app_client: TestClient) -> None:
+    base = f"/api/side-datasets/{_dataset(app_client)['id']}"
+    dictionary = [{"category": "Main", "group": "Main", "source": "Base"}]
+    app_client.put(f"{base}/dictionary", json=dictionary)
+    sid = app_client.post(f"{base}/subjects", json={"label": "Elden Ring"}).json()["id"]
+    first = _item(app_client, base, sid, "Margit", 4)
+    _item(app_client, base, sid, "Godrick", 0)
+    _item(app_client, base, sid, "Rennala", 6)
+
+    stats = app_client.get(f"{base}/stats")
+    assert stats.status_code == 200, stats.text
+    body = stats.json()
+    assert body["groups"] == ["Main"] and body["rating_values"] == [1, 2, 3, 4, 5, 6]
+    assert [p["perspective"]["key"] for p in body["perspectives"]] == ["group:Main", "all"]
+    row = body["perspectives"][1]["rows"][0]
+    assert (row["subject_id"], row["stats"]["n"], row["stats"]["mean"]) == (sid, 2, 5)
+    assert body["quality"]["unrated_items"] == 1
+    assert len(body["progression"][0]["positions"]) == 21
+
+    explorer = app_client.get(f"{base}/explorer", params={"subject": sid})
+    assert explorer.status_code == 200, explorer.text
+    points = explorer.json()["points"]
+    assert (points[0]["item_id"], points[0]["rating"]) == (first, 4)
+    assert [p["moving_average"] for p in points] == [5, 5]
+    grouped = app_client.get(
+        f"{base}/explorer", params={"subject": sid, "perspective": "group:Main"}
+    )
+    assert grouped.json()["perspective"] == {"key": "group:Main", "group": "Main"}
+
+    bad = app_client.get(f"{base}/explorer", params={"subject": sid, "perspective": "group:X"})
+    assert bad.status_code == 422
+    unknown = "00000000-0000-0000-0000-000000000000"
+    assert app_client.get(f"{base}/explorer", params={"subject": unknown}).status_code == 404
+    assert app_client.get(f"/api/side-datasets/{unknown}/stats").status_code == 404

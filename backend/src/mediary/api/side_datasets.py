@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from mediary.api.deps import Db
 from mediary.library.enums import Visibility
-from mediary.side_datasets import service
+from mediary.side_datasets import service, stats
 from mediary.side_datasets.models import SideDataset, SideItem, SideSubject
 from mediary.side_datasets.parameters import DatasetParameters
 from mediary.side_datasets.service import DictionaryRow, ItemChange
@@ -248,6 +248,29 @@ def set_dictionary(
     rows = [DictionaryRow(row.category, row.group, row.source) for row in body]
     _run(lambda: service.set_dictionary(db, dataset, rows))
     return _dataset_out(dataset)
+
+
+@router.get("/{dataset_id}/stats")
+def get_stats(dataset_id: uuid.UUID, db: Db) -> stats.SideDatasetStats:
+    """Every panel table and chart series, computed from the current data."""
+    dataset = _dataset_or_404(db, dataset_id)
+    return stats.compute_stats(service.stats_input(db, dataset))
+
+
+@router.get("/{dataset_id}/explorer")
+def get_explorer(
+    dataset_id: uuid.UUID, subject: uuid.UUID, db: Db, perspective: str = stats.ALL
+) -> stats.SideExplorer:
+    """One subject's rated items in PLAY ORDER with the moving average.
+
+    `perspective` = `all` or `group:<group label>`.
+    """
+    subject_row = _subject_or_404(db, dataset_id, subject)
+    data = service.stats_input(db, subject_row.dataset)
+    try:
+        return stats.explore(data, subject_row.id, perspective)
+    except stats.UnknownPerspectiveError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 @router.post("/{dataset_id}/import-changes")

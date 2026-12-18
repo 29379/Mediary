@@ -3321,6 +3321,114 @@
         }
       }
     },
+    "/api/side-datasets/{dataset_id}/stats": {
+      "get": {
+        "tags": [
+          "side datasets"
+        ],
+        "summary": "Get Stats",
+        "description": "Every panel table and chart series, computed from the current data.",
+        "operationId": "get_stats_api_side_datasets__dataset_id__stats_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SideDatasetStats"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/side-datasets/{dataset_id}/explorer": {
+      "get": {
+        "tags": [
+          "side datasets"
+        ],
+        "summary": "Get Explorer",
+        "description": "One subject's rated items in PLAY ORDER with the moving average.\n\n`perspective` = `all` or `group:<group label>`.",
+        "operationId": "get_explorer_api_side_datasets__dataset_id__explorer_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Subject"
+            }
+          },
+          {
+            "name": "perspective",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "all",
+              "title": "Perspective"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SideExplorer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/side-datasets/{dataset_id}/import-changes": {
       "post": {
         "tags": [
@@ -7153,6 +7261,29 @@
         ],
         "title": "SideChangesOut"
       },
+      "SideCountSummary": {
+        "properties": {
+          "compared": {
+            "type": "integer",
+            "title": "Compared"
+          },
+          "higher": {
+            "type": "integer",
+            "title": "Higher"
+          },
+          "clearly_higher": {
+            "type": "integer",
+            "title": "Clearly Higher"
+          }
+        },
+        "type": "object",
+        "required": [
+          "compared",
+          "higher",
+          "clearly_higher"
+        ],
+        "title": "SideCountSummary"
+      },
       "SideDatasetFileImport": {
         "properties": {
           "path": {
@@ -7345,6 +7476,98 @@
         "type": "object",
         "title": "SideDatasetPatch"
       },
+      "SideDatasetStats": {
+        "properties": {
+          "rating_values": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Rating Values"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/DatasetParameters"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SideSubjectRef"
+            },
+            "type": "array",
+            "title": "Subjects"
+          },
+          "perspectives": {
+            "items": {
+              "$ref": "#/components/schemas/SidePerspectiveStats"
+            },
+            "type": "array",
+            "title": "Perspectives"
+          },
+          "group_comparison": {
+            "items": {
+              "$ref": "#/components/schemas/SideGroupComparison"
+            },
+            "type": "array",
+            "title": "Group Comparison"
+          },
+          "source_comparison": {
+            "items": {
+              "$ref": "#/components/schemas/SideSourceComparison"
+            },
+            "type": "array",
+            "title": "Source Comparison"
+          },
+          "trends": {
+            "items": {
+              "$ref": "#/components/schemas/SideSubjectTrends"
+            },
+            "type": "array",
+            "title": "Trends"
+          },
+          "progression": {
+            "items": {
+              "$ref": "#/components/schemas/SideProgressionSeries"
+            },
+            "type": "array",
+            "title": "Progression"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/SideQualityChecks"
+          },
+          "questions": {
+            "$ref": "#/components/schemas/SideQuestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rating_values",
+          "groups",
+          "sources",
+          "parameters",
+          "subjects",
+          "perspectives",
+          "group_comparison",
+          "source_comparison",
+          "trends",
+          "progression",
+          "quality",
+          "questions"
+        ],
+        "title": "SideDatasetStats"
+      },
       "SideDatasetSummaryOut": {
         "properties": {
           "id": {
@@ -7403,6 +7626,166 @@
           "source"
         ],
         "title": "SideDictionaryEntry"
+      },
+      "SideExplorer": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "perspective": {
+            "$ref": "#/components/schemas/SidePerspective"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SideExplorerPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "perspective",
+          "points"
+        ],
+        "title": "SideExplorer"
+      },
+      "SideExplorerPoint": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "rating": {
+            "type": "integer",
+            "title": "Rating"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "number_in_subject": {
+            "type": "integer",
+            "title": "Number In Subject"
+          },
+          "moving_average": {
+            "type": "number",
+            "title": "Moving Average"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "name",
+          "category",
+          "rating",
+          "number",
+          "number_in_subject",
+          "moving_average"
+        ],
+        "title": "SideExplorerPoint"
+      },
+      "SideGroupComparison": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "n_first": {
+            "type": "integer",
+            "title": "N First"
+          },
+          "n_second": {
+            "type": "integer",
+            "title": "N Second"
+          },
+          "mean_first": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean First"
+          },
+          "mean_second": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Second"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          },
+          "clear": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clear"
+          },
+          "small_sample": {
+            "type": "boolean",
+            "title": "Small Sample"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "n_first",
+          "n_second",
+          "mean_first",
+          "mean_second",
+          "difference",
+          "margin",
+          "clear",
+          "small_sample"
+        ],
+        "title": "SideGroupComparison",
+        "description": "First group (Main) - second group (Optional) in one subject."
       },
       "SideItemIn": {
         "properties": {
@@ -7607,6 +7990,450 @@
         ],
         "title": "SideOrderIn"
       },
+      "SidePerspective": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "group"
+        ],
+        "title": "SidePerspective"
+      },
+      "SidePerspectiveQuestions": {
+        "properties": {
+          "perspective": {
+            "$ref": "#/components/schemas/SidePerspective"
+          },
+          "highest_mean": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideRanking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lowest_mean": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideRanking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_consistent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideRanking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_variable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideRanking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "biggest_increase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideRanking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "biggest_increase_without_dlc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideRanking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "excluded": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Excluded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "perspective",
+          "highest_mean",
+          "lowest_mean",
+          "most_consistent",
+          "most_variable",
+          "biggest_increase",
+          "biggest_increase_without_dlc",
+          "excluded"
+        ],
+        "title": "SidePerspectiveQuestions"
+      },
+      "SidePerspectiveStats": {
+        "properties": {
+          "perspective": {
+            "$ref": "#/components/schemas/SidePerspective"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SideSubjectStats"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "highest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest"
+          },
+          "highest_se": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest Se"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest"
+          },
+          "lowest_se": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Se"
+          }
+        },
+        "type": "object",
+        "required": [
+          "perspective",
+          "rows",
+          "highest",
+          "highest_se",
+          "lowest",
+          "lowest_se"
+        ],
+        "title": "SidePerspectiveStats"
+      },
+      "SideProgressionLine": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "enough": {
+            "type": "boolean",
+            "title": "Enough"
+          },
+          "means": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Means"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "n",
+          "enough",
+          "means",
+          "counts"
+        ],
+        "title": "SideProgressionLine"
+      },
+      "SideProgressionSeries": {
+        "properties": {
+          "perspective": {
+            "$ref": "#/components/schemas/SidePerspective"
+          },
+          "positions": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Positions"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SideProgressionLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "perspective",
+          "positions",
+          "lines"
+        ],
+        "title": "SideProgressionSeries"
+      },
+      "SideQualityChecks": {
+        "properties": {
+          "unknown_category_items": {
+            "type": "integer",
+            "title": "Unknown Category Items"
+          },
+          "unknown_categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknown Categories"
+          },
+          "unrated_items": {
+            "type": "integer",
+            "title": "Unrated Items"
+          },
+          "rated_items": {
+            "type": "integer",
+            "title": "Rated Items"
+          },
+          "empty_subjects": {
+            "type": "integer",
+            "title": "Empty Subjects"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unknown_category_items",
+          "unknown_categories",
+          "unrated_items",
+          "rated_items",
+          "empty_subjects"
+        ],
+        "title": "SideQualityChecks"
+      },
+      "SideQuestions": {
+        "properties": {
+          "perspectives": {
+            "items": {
+              "$ref": "#/components/schemas/SidePerspectiveQuestions"
+            },
+            "type": "array",
+            "title": "Perspectives"
+          },
+          "first_group_higher": {
+            "$ref": "#/components/schemas/SideCountSummary"
+          },
+          "dlc_higher": {
+            "$ref": "#/components/schemas/SideCountSummary"
+          },
+          "rising": {
+            "$ref": "#/components/schemas/SideCountSummary"
+          },
+          "rising_without_dlc": {
+            "$ref": "#/components/schemas/SideCountSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "perspectives",
+          "first_group_higher",
+          "dlc_higher",
+          "rising",
+          "rising_without_dlc"
+        ],
+        "title": "SideQuestions"
+      },
+      "SideRanking": {
+        "properties": {
+          "subject_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Subject Ids"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "within_margin": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Within Margin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_ids",
+          "value",
+          "within_margin"
+        ],
+        "title": "SideRanking"
+      },
+      "SideSourceComparison": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "n_base": {
+            "type": "integer",
+            "title": "N Base"
+          },
+          "n_dlc": {
+            "type": "integer",
+            "title": "N Dlc"
+          },
+          "mean_base": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Base"
+          },
+          "mean_dlc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Dlc"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          },
+          "clear": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clear"
+          },
+          "small_sample": {
+            "type": "boolean",
+            "title": "Small Sample"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "n_base",
+          "n_dlc",
+          "mean_base",
+          "mean_dlc",
+          "difference",
+          "margin",
+          "clear",
+          "small_sample"
+        ],
+        "title": "SideSourceComparison",
+        "description": "Second source (DLC) - first source (base game), every rated item of one subject."
+      },
       "SideSubjectIn": {
         "properties": {
           "label": {
@@ -7738,6 +8565,305 @@
         },
         "type": "object",
         "title": "SideSubjectPatch"
+      },
+      "SideSubjectRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "short_label": {
+            "type": "string",
+            "title": "Short Label"
+          },
+          "has_items": {
+            "type": "boolean",
+            "title": "Has Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "short_label",
+          "has_items"
+        ],
+        "title": "SideSubjectRef"
+      },
+      "SideSubjectStats": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/SideSummaryStats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "stats"
+        ],
+        "title": "SideSubjectStats"
+      },
+      "SideSubjectTrends": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "all": {
+            "$ref": "#/components/schemas/SideTrendFit"
+          },
+          "base": {
+            "$ref": "#/components/schemas/SideTrendFit"
+          },
+          "groups": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SideTrendFit"
+            },
+            "type": "object",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "all",
+          "base",
+          "groups"
+        ],
+        "title": "SideSubjectTrends"
+      },
+      "SideSummaryStats": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "q1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q1"
+          },
+          "q3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q3"
+          },
+          "sd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sd"
+          },
+          "se": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "share_top": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Top"
+          },
+          "share_bottom": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Bottom"
+          },
+          "ci_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci Low"
+          },
+          "ci_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci High"
+          },
+          "meets_threshold": {
+            "type": "boolean",
+            "title": "Meets Threshold"
+          },
+          "small_sample": {
+            "type": "boolean",
+            "title": "Small Sample"
+          },
+          "near_highest": {
+            "type": "boolean",
+            "title": "Near Highest"
+          },
+          "near_lowest": {
+            "type": "boolean",
+            "title": "Near Lowest"
+          },
+          "distribution": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Distribution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "mean",
+          "median",
+          "q1",
+          "q3",
+          "sd",
+          "se",
+          "min",
+          "max",
+          "share_top",
+          "share_bottom",
+          "ci_low",
+          "ci_high",
+          "meets_threshold",
+          "small_sample",
+          "near_highest",
+          "near_lowest",
+          "distribution"
+        ],
+        "title": "SideSummaryStats"
+      },
+      "SideTrendFit": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "slope": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slope"
+          },
+          "r": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "slope",
+          "r"
+        ],
+        "title": "SideTrendFit"
       },
       "SortField": {
         "type": "string",

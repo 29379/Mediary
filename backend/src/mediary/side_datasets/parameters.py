@@ -17,11 +17,24 @@ class DatasetParameters(BaseModel):
     moving_average_half_window: int = Field(ge=0)
 
 
+class StatsSettings(BaseModel):
+    """Fixed settings of the statistics (`[stats]` in side_datasets.toml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    top_ratings: PositiveInt
+    bottom_ratings: PositiveInt
+    margin_factor: float = Field(gt=0)
+    min_trend_items: int = Field(ge=2)
+    progression_steps: PositiveInt
+
+
 class SideDatasetDefaults(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     rating_scale: tuple[int, int]
     parameters: DatasetParameters
+    stats: StatsSettings
 
 
 @cache
