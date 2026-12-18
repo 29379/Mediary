@@ -1,5 +1,5 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
 import { ToCheckPage } from '../features/covers/index.ts';
@@ -12,6 +12,18 @@ import { createQueryClient } from '../shared/api/queryClient.ts';
 import { PLACEHOLDER_PAGES } from './navigation.ts';
 import { MorePage, NotFoundPage, PlaceholderPage } from './Pages.tsx';
 import { Shell } from './Shell.tsx';
+
+// Dashboards carry ECharts (most of the bundle), so they load on first visit.
+const DashboardPage = lazy(() =>
+  import('../features/dashboards/index.ts').then((m) => ({ default: m.DashboardPage })),
+);
+const YearInReviewPage = lazy(() =>
+  import('../features/dashboards/index.ts').then((m) => ({ default: m.YearInReviewPage })),
+);
+
+function Lazy({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<p className="page muted">Loading…</p>}>{children}</Suspense>;
+}
 
 export function AppRoutes() {
   return (
@@ -26,6 +38,22 @@ export function AppRoutes() {
         <Route path="import" element={<Navigate to="/import/review" replace />} />
         <Route path="import/review" element={<ImportReviewPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route
+          path="dashboards"
+          element={
+            <Lazy>
+              <DashboardPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="dashboards/year-in-review/:period?"
+          element={
+            <Lazy>
+              <YearInReviewPage />
+            </Lazy>
+          }
+        />
         {PLACEHOLDER_PAGES.map((page) => (
           <Route
             key={page.path}

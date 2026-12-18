@@ -43,6 +43,16 @@ export type ReviewItem = Schemas['ReviewItemOut'];
 export type Resolution = Schemas['Resolution'];
 export type Preferences = Schemas['Preferences'];
 export type TitleFirst = Schemas['TitleFirst'];
+export type PeriodMode = Schemas['PeriodMode'];
+export type WidgetKind = Schemas['WidgetKind'];
+export type DashItem = Schemas['ItemOut'];
+export type CountsOut = Schemas['CountsOut'];
+export type CountRow = Schemas['CountRowOut'];
+export type DistributionsOut = Schemas['DistributionsOut'];
+export type ScatterOut = Schemas['ScatterOut'];
+export type HallOfFameOut = Schemas['HallOfFameOut'];
+export type TopByYearOut = Schemas['TopByYearOut'];
+export type YearInReviewOut = Schemas['YearInReviewOut'];
 
 type GetOperation<P extends keyof paths> = paths[P]['get'];
 type JsonOf<Op> = Op extends { responses: { 200: { content: { 'application/json': infer T } } } }

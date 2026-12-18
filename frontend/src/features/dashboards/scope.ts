@@ -1,0 +1,33 @@
+// Pure helpers for the dashboard's period selector.
+import type { CountRow, PeriodMode, PeriodOut } from '../../shared/api/client.ts';
+
+export interface PeriodChoice {
+  readonly value: string;
+  readonly label: string;
+}
+
+export const MODE_LABELS: Record<PeriodMode, string> = {
+  played: 'Period played',
+  release: 'Release year',
+};
+
+export const ALL_LABELS: Record<PeriodMode, string> = {
+  played: 'All periods',
+  release: 'All years',
+};
+
+/** Played: every PERIOD, newest first (yearly periods sort by name; undated ones go last). */
+export function playedChoices(periods: readonly PeriodOut[]): PeriodChoice[] {
+  const sortKey = (p: PeriodOut) => p.start_date ?? '';
+  return [...periods]
+    .sort((a, b) => sortKey(b).localeCompare(sortKey(a)) || a.name.localeCompare(b.name))
+    .map((p) => ({ value: p.id, label: p.name }));
+}
+
+/** Release: the years that have entries (rows of the all-years counts), newest first. */
+export function releaseChoices(rows: readonly CountRow[]): PeriodChoice[] {
+  return rows
+    .filter((row) => /^\d+$/.test(row.key))
+    .map((row) => ({ value: row.key, label: row.label }))
+    .reverse();
+}
