@@ -393,6 +393,48 @@
         }
       }
     },
+    "/api/imports/saved-pages": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Import Saved Pages",
+        "description": "Import scores from saved Glitchwave / Metacritic / HLTB pages (a job; its result is the\nImportReport). Unsure matches and rating conflicts go to IMPORT REVIEW.",
+        "operationId": "import_saved_pages_api_imports_saved_pages_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedPagesImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entries/{entry_id}/cover/fetch": {
       "post": {
         "tags": [
@@ -7541,6 +7583,34 @@
           "unmatched"
         ],
         "title": "ReviewState"
+      },
+      "SavedPagesImport": {
+        "properties": {
+          "site": {
+            "type": "string",
+            "enum": [
+              "glitchwave",
+              "metacritic",
+              "hltb"
+            ],
+            "title": "Site"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "site",
+          "path"
+        ],
+        "title": "SavedPagesImport"
       },
       "ScatterOut": {
         "properties": {

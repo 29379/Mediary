@@ -19,7 +19,7 @@ from mediary.db import (
 )
 from mediary.export import backup_database
 from mediary.export.backups import backups_dir
-from mediary.imports import enrichment, side_dataset, spreadsheet, steam_owned
+from mediary.imports import enrichment, saved_pages, side_dataset, spreadsheet, steam_owned
 from mediary.imports.report import ImportReport
 from mediary.library.seed import seed_platforms
 from mediary.metadata.games import game_sources
@@ -126,6 +126,23 @@ def _import_steam(args: argparse.Namespace) -> None:
     _print_report(report)
 
 
+def _import_saved_pages(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+    try:
+        require_migrated(engine)
+        report = saved_pages.run_saved_pages_import(
+            session_factory(engine), args.site, Path(args.path), dry_run=args.dry_run
+        )
+    except (NotMigratedError, saved_pages.SavedPagesError) as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    _print_report(report)
+    for row in report.unmatched:
+        print(f"  to review: {row.title} ({row.reason})")
+
+
 def _enrich(args: argparse.Namespace) -> None:
     settings = load_settings()
     engine = create_db_engine(database_url(settings.data_dir))
@@ -212,6 +229,13 @@ def build_parser() -> argparse.ArgumentParser:
     steam.add_argument("--dry-run", action="store_true", help="report only, change nothing")
     steam.add_argument("--verbose", action="store_true", help="print progress as it goes")
     steam.set_defaults(handler=_import_steam)
+    pages = importers.add_parser(
+        "saved-pages", help="scores from saved Glitchwave / Metacritic / HLTB pages"
+    )
+    pages.add_argument("site", choices=saved_pages.SITES, help="the site the pages are from")
+    pages.add_argument("path", help="a saved .html page, or a folder of them")
+    pages.add_argument("--dry-run", action="store_true", help="report only, change nothing")
+    pages.set_defaults(handler=_import_saved_pages)
     enrich = commands.add_parser(
         "enrich", help="match unmatched games to metadata sources (unsure ones → import review)"
     )

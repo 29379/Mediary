@@ -32,13 +32,15 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from mediary.config import Settings
 from mediary.covers.pipeline import CoverPipeline, cover_sources
 from mediary.covers.storage import CoverStore
-from mediary.imports.matching import (
-    LocalWork,
-    MatchSettings,
-    load_match_settings,
-    normalise_title,
-    similarity,
+from mediary.imports.library_match import (
+    IdIndex,
+    LibraryWork,
+    chosen_work,
+    library_candidate,
+    local_work,
+    similar_works,
 )
+from mediary.imports.matching import MatchSettings, load_match_settings
 from mediary.imports.report import ImportReport
 from mediary.imports.review import ImportReviewItem, ReviewKind, queue_review
 from mediary.library import service
@@ -54,12 +56,10 @@ from mediary.metadata.steam_owned import OwnedGame, SteamOwnedClient
 IMPORTER = "steam_owned"
 MEDIUM = Medium.GAME
 STEAM = "steam"
-LIBRARY = "library"  # the candidate source of a game already in the library
 
 log = logging.getLogger(__name__)
 
 type Progress = Callable[[float, str], None]
-type IdIndex = dict[tuple[str, str], uuid.UUID]
 
 
 class SteamImportSettings(BaseModel):
@@ -73,14 +73,6 @@ class SteamImportSettings(BaseModel):
 def load_steam_import_settings() -> SteamImportSettings:
     path = resources.files("mediary.imports").joinpath("defaults/steam_owned.toml")
     return SteamImportSettings.model_validate(tomllib.loads(path.read_text("utf-8")))
-
-
-@dataclass(frozen=True)
-class LibraryWork:
-    """A library game without a Steam ID: a possible match for a new Steam game."""
-
-    id: uuid.UUID
-    local: LocalWork
 
 
 @dataclass(frozen=True)
@@ -110,39 +102,11 @@ def raised_progress(current: float | None, hours: float) -> float | None:
     return hours
 
 
-def similar_works(
-    title: str, library: Sequence[LibraryWork], settings: MatchSettings
-) -> list[tuple[float, LibraryWork]]:
-    """Library games whose title (or Polish title) is similar enough, best first."""
-    key = normalise_title(title)
-    scored: list[tuple[float, LibraryWork]] = []
-    for work in library:
-        best = max((similarity(key, other) for other in work.local.keys), default=0.0)
-        if best >= settings.min_similarity:
-            scored.append((best, work))
-    scored.sort(key=lambda pair: (-pair[0], pair[1].local.title.casefold()))
-    return scored[: settings.review_candidates]
-
-
 def merge_target(
     choice: Mapping[str, Any] | None, id_index: Mapping[tuple[str, str], uuid.UUID], own: uuid.UUID
 ) -> uuid.UUID | None:
-    """The library WORK a review decision says the Steam game is, when not its own WORK:
-    a candidate's `work_id`, else the WORK owning one of its external IDs."""
-    if not choice:
-        return None
-    target: uuid.UUID | None = None
-    raw = choice.get("work_id")
-    if isinstance(raw, str):
-        try:
-            target = uuid.UUID(raw)
-        except ValueError:
-            target = None
-    if target is None:
-        ids = choice.get("external_ids") or {}
-        target = next(
-            (id_index[k] for k in ((s, str(v)) for s, v in ids.items()) if k in id_index), None
-        )
+    """The library WORK a review decision says the Steam game is, when not its own WORK."""
+    target = chosen_work(choice, id_index)
     return target if target != own else None
 
 
@@ -159,21 +123,6 @@ def new_entry_candidate(game: OwnedGame, work_id: uuid.UUID) -> dict[str, Any]:
         "kind": "new entry",
         "score": None,
         "work_id": str(work_id),
-    }
-
-
-def library_candidate(score: float, work: LibraryWork) -> dict[str, Any]:
-    return {
-        "source": LIBRARY,
-        "source_id": str(work.id),
-        "title": work.local.title,
-        "polish_title": work.local.polish_title,
-        "year": work.local.year,
-        "external_ids": dict(work.local.external_ids),
-        "cover_url": None,
-        "kind": "already in your library",
-        "score": round(score, 3),
-        "work_id": str(work.id),
     }
 
 
@@ -229,7 +178,7 @@ class _Run:
         )
         self.entries: dict[uuid.UUID, Entry] = {entry.work_id: entry for entry in entries}
         self.library = [
-            LibraryWork(entry.work_id, _local(entry.work))
+            LibraryWork(entry.work_id, local_work(entry.work))
             for entry in self.entries.values()
             if STEAM not in {external.source for external in entry.work.external_ids}
         ]
@@ -356,15 +305,6 @@ class _Run:
         self.library = [work for work in self.library if work.id != target_id]
         self.report.count("merged into a library game")
         return target_id
-
-
-def _local(work: Work) -> LocalWork:
-    return LocalWork(
-        title=work.original_title,
-        year=work.release_date.year if work.release_date else None,
-        polish_title=work.polish_title,
-        external_ids={external.source: external.value for external in work.external_ids},
-    )
 
 
 def run_import(

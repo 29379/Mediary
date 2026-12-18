@@ -1,13 +1,13 @@
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, PositiveInt
 
 from mediary.api.deps import Jobs
 from mediary.covers.storage import CoverStore
-from mediary.imports import enrichment, side_dataset, spreadsheet, steam_owned
+from mediary.imports import enrichment, saved_pages, side_dataset, spreadsheet, steam_owned
 from mediary.jobs import JobContext
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
@@ -100,3 +100,25 @@ def import_side_dataset(body: SideDatasetFileImport, request: Request, jobs: Job
         return result.model_dump(mode="json")
 
     return JobStarted(job_id=jobs.submit("import:side-dataset", run))
+
+
+class SavedPagesImport(BaseModel):
+    site: Literal["glitchwave", "metacritic", "hltb"]
+    path: str  # a saved page, or a folder of them, on the PC running the server
+    dry_run: bool = False
+
+
+@router.post("/saved-pages", status_code=status.HTTP_202_ACCEPTED)
+def import_saved_pages(body: SavedPagesImport, request: Request, jobs: Jobs) -> JobStarted:
+    """Import scores from saved Glitchwave / Metacritic / HLTB pages (a job; its result is the
+    ImportReport). Unsure matches and rating conflicts go to IMPORT REVIEW."""
+    path = Path(body.path)
+    if not path.exists():
+        raise HTTPException(422, f"no file or folder at {body.path}")
+    sessions = request.app.state.sessions
+
+    def run(_: JobContext) -> dict[str, Any]:
+        report = saved_pages.run_saved_pages_import(sessions, body.site, path, dry_run=body.dry_run)
+        return report.as_result()
+
+    return JobStarted(job_id=jobs.submit(f"import:{body.site}", run))

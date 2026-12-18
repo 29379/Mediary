@@ -1,0 +1,45 @@
+# Saved-page IMPORTERS (mediary.imports.saved_pages): the user saves their own rating pages
+# ("Save page as… → Webpage, complete" or "HTML only") and Mediary reads the local files.
+# Mediary never contacts these sites. Class names are never relied on (sites rename them);
+# each game is found by its link to the site's game page. See page.py for how a card is read.
+#
+# The rules were written without real saved pages (none were available on 18/12/2026):
+# if a page reads no scores, adjust `rating_rules` here, not the code.
+
+# Files read when a folder is given (several pages of one collection are fine).
+file_patterns = ["*.html", "*.htm"]
+
+[sites.glitchwave]
+label = "Glitchwave"
+game_link = '(?:^|glitchwave\.com)/game/([^/?#]+)'
+scale_min = 0.5
+scale_max = 5
+rating_rules = [
+  { source = "attr", regex = '(\d(?:\.\d+)?)\s*(?:/\s*5\s*)?stars?' },
+  { source = "text", regex = '(\d(?:\.\d+)?)\s*(?:/\s*5\s*)?stars?' },
+  { source = "text", regex = '^(\d(?:\.\d{1,2})?)$', class_hint = "rating" },
+]
+
+[sites.metacritic]
+label = "Metacritic"
+game_link = '(?:^|metacritic\.com)/game/([^/?#]+)'
+scale_min = 0
+scale_max = 10
+rating_rules = [
+  { source = "attr", regex = '(\d{1,2})\s*(?:/|out of)\s*10\b' },
+  { source = "text", regex = '(\d{1,2})\s*/\s*10\b' },
+  { source = "text", regex = '^(\d{1,2})$', class_hint = "score" },
+]
+
+[sites.hltb]
+label = "HowLongToBeat"
+game_link = '(?:^|howlongtobeat\.com)/game(?:/|\?id=)(\d+)'
+scale_min = 0
+scale_max = 100
+zero_unrated = true
+external_source = "hltb"
+rating_rules = [
+  { source = "text", regex = '^(\d{1,3})\s*%$' },
+  { source = "attr", regex = '(\d{1,3})\s*%' },
+  { source = "text", regex = '^(\d{1,3})$', class_hint = "rating" },
+]

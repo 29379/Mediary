@@ -179,6 +179,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/imports/saved-pages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Saved Pages
+     * @description Import scores from saved Glitchwave / Metacritic / HLTB pages (a job; its result is the
+     *     ImportReport). Unsure matches and rating conflicts go to IMPORT REVIEW.
+     */
+    post: operations['import_saved_pages_api_imports_saved_pages_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/cover/fetch': {
     parameters: {
       query?: never;
@@ -2492,6 +2513,21 @@ export interface components {
      * @enum {string}
      */
     ReviewState: 'open' | 'confirmed' | 'picked' | 'unmatched';
+    /** SavedPagesImport */
+    SavedPagesImport: {
+      /**
+       * Site
+       * @enum {string}
+       */
+      site: 'glitchwave' | 'metacritic' | 'hltb';
+      /** Path */
+      path: string;
+      /**
+       * Dry Run
+       * @default false
+       */
+      dry_run: boolean;
+    };
     /** ScatterOut */
     ScatterOut: {
       medium: components['schemas']['Medium'];
@@ -3747,6 +3783,39 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['SideDatasetFileImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_saved_pages_api_imports_saved_pages_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SavedPagesImport'];
       };
     };
     responses: {

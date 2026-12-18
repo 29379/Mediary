@@ -88,6 +88,9 @@ export function conflictFields(
 /** The MEDIUM each importer's rows belong to, for the manual search (a later importer adds its own). */
 export const IMPORTER_MEDIUM: Readonly<Record<string, Medium>> = {
   enrichment: 'game',
+  glitchwave: 'game',
+  hltb: 'game',
+  metacritic: 'game',
   spreadsheet: 'game',
   steam_owned: 'game',
 };
