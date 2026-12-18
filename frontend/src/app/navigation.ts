@@ -29,6 +29,5 @@ export const MORE_ITEMS: readonly NavItem[] = SIDEBAR_ITEMS.filter(
 
 /** Placeholder pages: path → title. */
 export const PLACEHOLDER_PAGES: readonly { path: string; title: string }[] = [
-  { path: 'tier-lists', title: 'Tier lists' },
   { path: 'friends', title: 'Friends' },
 ];

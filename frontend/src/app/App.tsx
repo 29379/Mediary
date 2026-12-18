@@ -8,6 +8,7 @@ import { ImportReviewPage } from '../features/import-review/index.ts';
 import { LibraryPage } from '../features/library/index.ts';
 import { QuickAddPage } from '../features/quick-add/index.ts';
 import { SettingsPage } from '../features/settings/index.ts';
+import { TierListPage, TierListsPage } from '../features/tier-lists/index.ts';
 import { createQueryClient } from '../shared/api/queryClient.ts';
 import { PLACEHOLDER_PAGES } from './navigation.ts';
 import { MorePage, NotFoundPage, PlaceholderPage } from './Pages.tsx';
@@ -45,6 +46,8 @@ export function AppRoutes() {
         <Route path="import" element={<Navigate to="/import/review" replace />} />
         <Route path="import/review" element={<ImportReviewPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="tier-lists" element={<TierListsPage />} />
+        <Route path="tier-lists/:listId" element={<TierListPage />} />
         <Route
           path="dashboards"
           element={
