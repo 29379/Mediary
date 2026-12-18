@@ -13,3 +13,6 @@ rawg = ""
 tmdb = ""
 steam = ""
 discogs = ""
+
+[accounts]
+steam_id = ""   # SteamID64 for the Steam owned-games import (game details must be public)

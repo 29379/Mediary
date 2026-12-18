@@ -21,6 +21,7 @@ class ImageTemplate(_Frozen):
 class SteamSettings(_Frozen):
     search_url: str
     details_url: str
+    owned_games_url: str
     language: str
     country: str
     types: tuple[str, ...]

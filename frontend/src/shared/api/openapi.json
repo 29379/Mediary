@@ -309,6 +309,48 @@
         }
       }
     },
+    "/api/imports/steam": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Import Steam Owned",
+        "description": "Import owned games and playtime from Steam (a job; its result is the ImportReport).\nNeeds `[keys] steam` and `[accounts] steam_id`; the job fails with the reason otherwise.\nUnknown games become Backlog entries, flagged in IMPORT REVIEW.",
+        "operationId": "import_steam_owned_api_imports_steam_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SteamOwnedImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/imports/side-dataset": {
       "post": {
         "tags": [
@@ -9759,6 +9801,17 @@
           "dropped"
         ],
         "title": "Status"
+      },
+      "SteamOwnedImport": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "SteamOwnedImport"
       },
       "StoredFile": {
         "properties": {

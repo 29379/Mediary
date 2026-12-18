@@ -261,11 +261,13 @@ def fetch_json(
     params: Params | None = None,
     *,
     missing_ok: bool = False,
+    refresh: bool = False,
 ) -> Any:
     """`get_json` for SOURCE clients: failures become `SourceError` (a 404 becomes None when
-    `missing_ok`). Messages never contain the URL, which may carry an API key."""
+    `missing_ok`; `refresh` skips the cache). Messages never contain the URL, which may carry
+    an API key."""
     try:
-        return http.get_json(url, params).data
+        return http.get_json(url, params, refresh=refresh).data
     except httpx.HTTPStatusError as error:
         if missing_ok and error.response.status_code == 404:
             return None

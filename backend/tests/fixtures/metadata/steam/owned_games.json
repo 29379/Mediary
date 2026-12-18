@@ -1,0 +1,59 @@
+{
+  "response": {
+    "game_count": 4,
+    "games": [
+      {
+        "appid": 753640,
+        "name": "Outer Wilds",
+        "playtime_forever": 1830,
+        "img_icon_url": "6dc7e1c7c1f5f3f8b0a7a1c1e0b0d0f0a0b0c0d0",
+        "has_community_visible_stats": true,
+        "playtime_windows_forever": 1830,
+        "playtime_mac_forever": 0,
+        "playtime_linux_forever": 0,
+        "playtime_deck_forever": 0,
+        "rtime_last_played": 1700000000,
+        "playtime_disconnected": 0
+      },
+      {
+        "appid": 1145360,
+        "name": "Hades",
+        "playtime_forever": 3121,
+        "img_icon_url": "a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4",
+        "has_community_visible_stats": true,
+        "playtime_windows_forever": 3121,
+        "playtime_mac_forever": 0,
+        "playtime_linux_forever": 0,
+        "playtime_deck_forever": 0,
+        "rtime_last_played": 1690000000,
+        "playtime_disconnected": 0
+      },
+      {
+        "appid": 620,
+        "name": "Portal 2",
+        "playtime_forever": 0,
+        "img_icon_url": "2e478fc6874d06ae5baf0d147f6f21203291aa02",
+        "has_community_visible_stats": true,
+        "playtime_windows_forever": 0,
+        "playtime_mac_forever": 0,
+        "playtime_linux_forever": 0,
+        "playtime_deck_forever": 0,
+        "rtime_last_played": 0,
+        "playtime_disconnected": 0
+      },
+      {
+        "appid": 367520,
+        "name": "Hollow Knight",
+        "playtime_forever": 45,
+        "img_icon_url": "4ac5f0b0a0c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9",
+        "has_community_visible_stats": true,
+        "playtime_windows_forever": 45,
+        "playtime_mac_forever": 0,
+        "playtime_linux_forever": 0,
+        "playtime_deck_forever": 0,
+        "rtime_last_played": 1600000000,
+        "playtime_disconnected": 0
+      }
+    ]
+  }
+}

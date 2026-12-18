@@ -4,6 +4,8 @@
 [steam]
 search_url = "https://store.steampowered.com/api/storesearch/"
 details_url = "https://store.steampowered.com/api/appdetails"
+# Steam Web API (key + SteamID64): the owned-games import. Never cached between runs.
+owned_games_url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/"
 language = "english"
 country = "US"
 # Only these appdetails types become candidates (no soundtracks, demos, videos).

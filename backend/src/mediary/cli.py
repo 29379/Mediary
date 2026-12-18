@@ -19,7 +19,7 @@ from mediary.db import (
 )
 from mediary.export import backup_database
 from mediary.export.backups import backups_dir
-from mediary.imports import enrichment, side_dataset, spreadsheet
+from mediary.imports import enrichment, side_dataset, spreadsheet, steam_owned
 from mediary.imports.report import ImportReport
 from mediary.library.seed import seed_platforms
 from mediary.metadata.games import game_sources
@@ -104,6 +104,28 @@ def _import_bosses(args: argparse.Namespace) -> None:
         print("  (not applied: confirm them in the app or via POST .../import-changes)")
 
 
+def _import_steam(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+
+    def progress(share: float, title: str) -> None:
+        print(f"[{share:4.0%}] {title}", flush=True)
+
+    try:
+        require_migrated(engine)
+        report = steam_owned.run_steam_import(
+            session_factory(engine),
+            settings,
+            dry_run=args.dry_run,
+            progress=progress if args.verbose else None,
+        )
+    except (NotMigratedError, SourceError) as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    _print_report(report)
+
+
 def _enrich(args: argparse.Namespace) -> None:
     settings = load_settings()
     engine = create_db_engine(database_url(settings.data_dir))
@@ -184,6 +206,12 @@ def build_parser() -> argparse.ArgumentParser:
     bosses.add_argument("path", help="path to the .xlsx or .csv file")
     bosses.add_argument("--dry-run", action="store_true", help="report only, change nothing")
     bosses.set_defaults(handler=_import_bosses)
+    steam = importers.add_parser(
+        "steam", help="owned games + playtime from the Steam Web API (key + SteamID64 in config)"
+    )
+    steam.add_argument("--dry-run", action="store_true", help="report only, change nothing")
+    steam.add_argument("--verbose", action="store_true", help="print progress as it goes")
+    steam.set_defaults(handler=_import_steam)
     enrich = commands.add_parser(
         "enrich", help="match unmatched games to metadata sources (unsure ones → import review)"
     )

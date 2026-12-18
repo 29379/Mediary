@@ -14,3 +14,9 @@ rawg = ""
 tmdb = ""
 steam = ""
 discogs = ""
+
+# Account IDs: also empty here, set in data/config.local.toml.
+[accounts]
+# SteamID64 (17 digits, e.g. from your profile URL or steamid.io); the profile's game
+# details must be public for the owned-games import.
+steam_id = ""

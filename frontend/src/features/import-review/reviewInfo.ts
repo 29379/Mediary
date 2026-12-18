@@ -89,6 +89,7 @@ export function conflictFields(
 export const IMPORTER_MEDIUM: Readonly<Record<string, Medium>> = {
   enrichment: 'game',
   spreadsheet: 'game',
+  steam_owned: 'game',
 };
 
 /** "(2019)" from a review item's payload, when it has a year. */

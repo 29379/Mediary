@@ -1,0 +1,457 @@
+"""Steam owned-games import (README §7): ownership and playtime from the Steam Web API.
+
+Every owned game is matched on its Steam app id (a WORK's `steam` external ID):
+
+- **known** → a COPY (Steam, digital) unless the ENTRY already has one on that PLATFORM, and
+  the playtime in hours as the latest SESSION's PROGRESS when that is unknown or lower (never
+  lowered: hours on other platforms may be in it);
+- **unknown** → a new WORK + Backlog ENTRY with that COPY and PROGRESS, flagged in IMPORT
+  REVIEW (importer `steam_owned`, source key = the app id). The proposal is the new entry;
+  the other candidates are library games without a Steam ID and a similar title. Picking
+  one of them (or a manually searched hit whose ID a library game has) merges on the next
+  run: the new entry is deleted, while still untouched, and its IDs, COPY and PROGRESS go
+  to the picked game. New entries get metadata and a COVER like a QUICK-ADD.
+
+Idempotent: a re-run adds no second COPY and never lowers PROGRESS. An app id whose
+imported entry was deleted in the app (its review item remains) is not created again.
+"""
+
+import logging
+import tomllib
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from functools import cache
+from importlib import resources
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload, sessionmaker
+
+from mediary.config import Settings
+from mediary.covers.pipeline import CoverPipeline, cover_sources
+from mediary.covers.storage import CoverStore
+from mediary.imports.matching import (
+    LocalWork,
+    MatchSettings,
+    load_match_settings,
+    normalise_title,
+    similarity,
+)
+from mediary.imports.report import ImportReport
+from mediary.imports.review import ImportReviewItem, ReviewKind, queue_review
+from mediary.library import service
+from mediary.library.enums import CopyFormat, Medium, Status
+from mediary.library.models import Copy, Entry, Platform, Work, WorkExternalId
+from mediary.library.quick_add import complete_entry
+from mediary.library.rules import latest_session, new_entry
+from mediary.metadata.games import game_length_source, game_match_sources
+from mediary.metadata.http import create_http_client
+from mediary.metadata.settings import load_metadata_settings
+from mediary.metadata.steam_owned import OwnedGame, SteamOwnedClient
+
+IMPORTER = "steam_owned"
+MEDIUM = Medium.GAME
+STEAM = "steam"
+LIBRARY = "library"  # the candidate source of a game already in the library
+
+log = logging.getLogger(__name__)
+
+type Progress = Callable[[float, str], None]
+type IdIndex = dict[tuple[str, str], uuid.UUID]
+
+
+class SteamImportSettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    platform: str
+    format: CopyFormat
+
+
+@cache
+def load_steam_import_settings() -> SteamImportSettings:
+    path = resources.files("mediary.imports").joinpath("defaults/steam_owned.toml")
+    return SteamImportSettings.model_validate(tomllib.loads(path.read_text("utf-8")))
+
+
+@dataclass(frozen=True)
+class LibraryWork:
+    """A library game without a Steam ID: a possible match for a new Steam game."""
+
+    id: uuid.UUID
+    local: LocalWork
+
+
+@dataclass(frozen=True)
+class NewSteamEntry:
+    work_id: uuid.UUID
+    entry_id: uuid.UUID
+    title: str
+
+
+@dataclass
+class SteamImportResult:
+    report: ImportReport
+    new_entries: list[NewSteamEntry] = field(default_factory=list)
+
+
+# --- pure rules ------------------------------------------------------------------------
+
+
+def playtime_hours(minutes: int) -> float:
+    return round(minutes / 60, 1)
+
+
+def raised_progress(current: float | None, hours: float) -> float | None:
+    """The PROGRESS to store, or None to keep it: Steam's hours only when they say more."""
+    if hours <= 0 or (current is not None and current >= hours):
+        return None
+    return hours
+
+
+def similar_works(
+    title: str, library: Sequence[LibraryWork], settings: MatchSettings
+) -> list[tuple[float, LibraryWork]]:
+    """Library games whose title (or Polish title) is similar enough, best first."""
+    key = normalise_title(title)
+    scored: list[tuple[float, LibraryWork]] = []
+    for work in library:
+        best = max((similarity(key, other) for other in work.local.keys), default=0.0)
+        if best >= settings.min_similarity:
+            scored.append((best, work))
+    scored.sort(key=lambda pair: (-pair[0], pair[1].local.title.casefold()))
+    return scored[: settings.review_candidates]
+
+
+def merge_target(
+    choice: Mapping[str, Any] | None, id_index: Mapping[tuple[str, str], uuid.UUID], own: uuid.UUID
+) -> uuid.UUID | None:
+    """The library WORK a review decision says the Steam game is, when not its own WORK:
+    a candidate's `work_id`, else the WORK owning one of its external IDs."""
+    if not choice:
+        return None
+    target: uuid.UUID | None = None
+    raw = choice.get("work_id")
+    if isinstance(raw, str):
+        try:
+            target = uuid.UUID(raw)
+        except ValueError:
+            target = None
+    if target is None:
+        ids = choice.get("external_ids") or {}
+        target = next(
+            (id_index[k] for k in ((s, str(v)) for s, v in ids.items()) if k in id_index), None
+        )
+    return target if target != own else None
+
+
+def new_entry_candidate(game: OwnedGame, work_id: uuid.UUID) -> dict[str, Any]:
+    images = load_metadata_settings().steam.images
+    return {
+        "source": STEAM,
+        "source_id": game.app_id,
+        "title": game.name,
+        "polish_title": None,
+        "year": None,
+        "external_ids": {STEAM: game.app_id},
+        "cover_url": images[0].url.format(appid=game.app_id) if images else None,
+        "kind": "new entry",
+        "score": None,
+        "work_id": str(work_id),
+    }
+
+
+def library_candidate(score: float, work: LibraryWork) -> dict[str, Any]:
+    return {
+        "source": LIBRARY,
+        "source_id": str(work.id),
+        "title": work.local.title,
+        "polish_title": work.local.polish_title,
+        "year": work.local.year,
+        "external_ids": dict(work.local.external_ids),
+        "cover_url": None,
+        "kind": "already in your library",
+        "score": round(score, 3),
+        "work_id": str(work.id),
+    }
+
+
+def _untouched(entry: Entry) -> bool:
+    """Still as the import made it: one unrated Backlog SESSION with no note, no PRIORITY."""
+    if len(entry.sessions) != 1 or entry.priority is not None:
+        return False
+    session = entry.sessions[0]
+    return (
+        session.status is Status.BACKLOG
+        and session.quality is None
+        and session.enjoyment is None
+        and not session.note
+    )
+
+
+# --- the import ------------------------------------------------------------------------
+
+
+class _Run:
+    """One import inside one database transaction."""
+
+    def __init__(
+        self,
+        db: Session,
+        report: ImportReport,
+        settings: SteamImportSettings,
+        match_settings: MatchSettings,
+    ) -> None:
+        self.db = db
+        self.report = report
+        self.settings = settings
+        self.match_settings = match_settings
+        self.platform = self._platform(settings.platform)
+        self.id_index: IdIndex = {
+            (row.source, row.value): row.work_id for row in db.scalars(select(WorkExternalId))
+        }
+        self.decisions = {
+            item.source_key: item
+            for item in db.scalars(
+                select(ImportReviewItem).where(ImportReviewItem.importer == IMPORTER)
+            )
+        }
+        entries = db.scalars(
+            select(Entry)
+            .join(Work)
+            .where(Work.medium == MEDIUM)
+            .options(
+                selectinload(Entry.sessions),
+                selectinload(Entry.copies),
+                selectinload(Entry.work).selectinload(Work.external_ids),
+            )
+        )
+        self.entries: dict[uuid.UUID, Entry] = {entry.work_id: entry for entry in entries}
+        self.library = [
+            LibraryWork(entry.work_id, _local(entry.work))
+            for entry in self.entries.values()
+            if STEAM not in {external.source for external in entry.work.external_ids}
+        ]
+        self.new_entries: list[NewSteamEntry] = []
+
+    def _platform(self, name: str) -> Platform:
+        platform = self.db.scalar(select(Platform).where(Platform.name == name))
+        if platform is None:
+            platform = Platform(name=name)
+            self.db.add(platform)
+            self.db.flush()
+            self.report.count(f"platform {name} added")
+        return platform
+
+    def game(self, game: OwnedGame) -> None:
+        report = self.report
+        work_id = self.id_index.get((STEAM, game.app_id))
+        decision = self.decisions.get(game.app_id)
+        if work_id is not None and decision is not None:
+            target = merge_target(decision.choice, self.id_index, work_id)
+            if target is not None:
+                work_id = self._merge(game, decision, work_id, target)
+        if work_id is None:
+            if decision is not None:
+                report.skipped += 1
+                report.count("deleted in the app, not re-created")
+                return
+            self._create(game)
+            report.created += 1
+            return
+        entry = self.entries.get(work_id)
+        if entry is None:
+            report.skipped += 1
+            report.warn(f"{game.name!r}: Steam app {game.app_id} belongs to a non-game work")
+            return
+        if self._apply(entry, game):
+            report.updated += 1
+        else:
+            report.skipped += 1
+
+    def _apply(self, entry: Entry, game: OwnedGame) -> bool:
+        changed = False
+        if not any(copy.platform_id == self.platform.id for copy in entry.copies):
+            entry.copies.append(Copy(platform=self.platform, format=self.settings.format))
+            self.report.count("copies added")
+            changed = True
+        session = latest_session(entry.sessions)
+        progress = raised_progress(session.progress, playtime_hours(game.playtime_minutes))
+        if progress is not None:
+            session.progress = progress
+            self.report.count("playtime updated")
+            changed = True
+        return changed
+
+    def _create(self, game: OwnedGame) -> None:
+        work = Work(
+            medium=MEDIUM,
+            original_title=game.name,
+            external_ids=[WorkExternalId(source=STEAM, value=game.app_id)],
+        )
+        entry = new_entry(work)
+        self.db.add(entry)
+        self._apply(entry, game)
+        self.db.flush()
+        self.entries[work.id] = entry
+        self.id_index[(STEAM, game.app_id)] = work.id
+        similar = similar_works(game.name, self.library, self.match_settings)
+        queue_review(
+            self.db,
+            importer=IMPORTER,
+            kind=ReviewKind.MATCH,
+            source_key=game.app_id,
+            title=game.name,
+            payload={
+                "app_id": game.app_id,
+                "title": game.name,
+                "playtime_hours": playtime_hours(game.playtime_minutes),
+                "work_id": str(work.id),
+                "entry_id": str(entry.id),
+            },
+            candidates=[
+                new_entry_candidate(game, work.id),
+                *(library_candidate(score, other) for score, other in similar),
+            ],
+        )
+        self.new_entries.append(NewSteamEntry(work.id, entry.id, game.name))
+        if similar:
+            self.report.count("new entries with a similar library game")
+
+    def _merge(
+        self, game: OwnedGame, decision: ImportReviewItem, own: uuid.UUID, target_id: uuid.UUID
+    ) -> uuid.UUID:
+        """Fold the entry an earlier run created into the picked library game."""
+        imported = self.entries.get(own)
+        target = self.entries.get(target_id)
+        if target is None:
+            self.report.warn(f"{game.name!r}: the game picked in review is not in the library")
+            return own
+        if any(external.source == STEAM for external in target.work.external_ids):
+            self.report.warn(
+                f"{game.name!r}: the game picked in review already has another Steam ID"
+            )
+            return own
+        if (
+            imported is None
+            or str(imported.id) != decision.payload.get("entry_id")
+            or not _untouched(imported)
+        ):
+            self.report.warn(
+                f"{game.name!r}: the entry an earlier Steam import created was changed since; "
+                "merge it into the picked game by hand"
+            )
+            return own
+        moved = [(external.source, external.value) for external in imported.work.external_ids]
+        service.delete_entry(self.db, imported)
+        del self.entries[own]
+        have = {external.source for external in target.work.external_ids}
+        for source, value in moved:
+            self.id_index.pop((source, value), None)
+            if source not in have:
+                target.work.external_ids.append(WorkExternalId(source=source, value=value))
+                self.id_index[(source, value)] = target_id
+        self.db.flush()
+        self.library = [work for work in self.library if work.id != target_id]
+        self.report.count("merged into a library game")
+        return target_id
+
+
+def _local(work: Work) -> LocalWork:
+    return LocalWork(
+        title=work.original_title,
+        year=work.release_date.year if work.release_date else None,
+        polish_title=work.polish_title,
+        external_ids={external.source: external.value for external in work.external_ids},
+    )
+
+
+def run_import(
+    sessions: sessionmaker[Session],
+    games: Sequence[OwnedGame],
+    *,
+    dry_run: bool = False,
+    settings: SteamImportSettings | None = None,
+    match_settings: MatchSettings | None = None,
+) -> SteamImportResult:
+    """Apply the owned games in one transaction (rolled back on a dry run)."""
+    report = ImportReport(importer=IMPORTER, dry_run=dry_run)
+    with sessions() as db:
+        run = _Run(
+            db,
+            report,
+            settings or load_steam_import_settings(),
+            match_settings or load_match_settings(),
+        )
+        seen: set[str] = set()
+        for game in games:
+            if game.app_id in seen:
+                continue
+            seen.add(game.app_id)
+            report.read += 1
+            run.game(game)
+        if dry_run:
+            db.rollback()
+            return SteamImportResult(report)
+        db.commit()
+    return SteamImportResult(report, run.new_entries)
+
+
+type Complete = Callable[[NewSteamEntry], Mapping[str, Any]]
+
+
+def complete_new_entries(
+    result: SteamImportResult, complete: Complete, progress: Progress | None = None
+) -> None:
+    """Metadata and a COVER for each new entry (`complete` = QUICK-ADD's background part).
+    A failure is a warning; the entry stays as imported."""
+    report = result.report
+    total = len(result.new_entries)
+    for number, new in enumerate(result.new_entries):
+        if progress is not None:
+            progress(0.1 + 0.9 * number / total, new.title)
+        try:
+            outcome = complete(new)
+        except Exception as error:  # one bad entry must not stop the others
+            log.exception("completing %s failed", new.title)
+            report.warn(f"{new.title!r}: metadata / cover failed: {error}")
+            continue
+        report.count("new entries completed")
+        if (outcome.get("cover") or {}).get("status") == "fetched":
+            report.count("covers fetched")
+
+
+def run_steam_import(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    *,
+    dry_run: bool = False,
+    progress: Progress | None = None,
+) -> ImportReport:
+    """Fetch the owned games, import them, then complete the new entries. Raises
+    `SourceError` when Steam can't be asked (no key / SteamID64, private profile, HTTP)."""
+    with create_http_client(settings.data_dir) as http:
+        if progress is not None:
+            progress(0.0, "owned games")
+        client = SteamOwnedClient(http, settings.keys.steam, settings.accounts.steam_id)
+        result = run_import(sessions, client.owned_games(), dry_run=dry_run)
+        if result.new_entries:
+            pipeline = CoverPipeline(
+                sessions,
+                CoverStore.for_data_dir(settings.data_dir),
+                http,
+                cover_sources(http, settings.keys),
+            )
+            sources = game_match_sources(http, settings.keys)
+            length_source = game_length_source(http)
+
+            def complete(new: NewSteamEntry) -> Mapping[str, Any]:
+                return complete_entry(
+                    sessions, sources, length_source, pipeline, new.work_id, new.entry_id
+                )
+
+            complete_new_entries(result, complete, progress)
+    if progress is not None:
+        progress(1.0, "done")
+    return result.report

@@ -33,10 +33,17 @@ class ApiKeys(_Frozen):
     discogs: str
 
 
+class Accounts(_Frozen):
+    """The user's own account IDs at SOURCES (not secrets, but personal: never in the repo)."""
+
+    steam_id: str  # SteamID64 (17 digits), for the Steam owned-games import
+
+
 class Settings(_Frozen):
     server: ServerSettings
     backups: BackupSettings
     keys: ApiKeys
+    accounts: Accounts
     data_dir: Path
     frontend_dist: Path
 

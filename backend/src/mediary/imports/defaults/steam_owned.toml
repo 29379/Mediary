@@ -1,0 +1,5 @@
+# Steam owned-games import (mediary.imports.steam_owned).
+
+# The PLATFORM of the COPY added to every owned game (created when missing) and its format.
+platform = "Steam"
+format = "digital"

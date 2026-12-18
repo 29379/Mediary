@@ -7,7 +7,7 @@ from pydantic import BaseModel, PositiveInt
 
 from mediary.api.deps import Jobs
 from mediary.covers.storage import CoverStore
-from mediary.imports import enrichment, side_dataset, spreadsheet
+from mediary.imports import enrichment, side_dataset, spreadsheet, steam_owned
 from mediary.jobs import JobContext
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
@@ -58,6 +58,27 @@ def enrich_games(body: Enrichment, request: Request, jobs: Jobs) -> JobStarted:
         return report.as_result()
 
     return JobStarted(job_id=jobs.submit("import:enrichment", run))
+
+
+class SteamOwnedImport(BaseModel):
+    dry_run: bool = False
+
+
+@router.post("/steam", status_code=status.HTTP_202_ACCEPTED)
+def import_steam_owned(body: SteamOwnedImport, request: Request, jobs: Jobs) -> JobStarted:
+    """Import owned games and playtime from Steam (a job; its result is the ImportReport).
+    Needs `[keys] steam` and `[accounts] steam_id`; the job fails with the reason otherwise.
+    Unknown games become Backlog entries, flagged in IMPORT REVIEW."""
+    sessions = request.app.state.sessions
+    settings = request.app.state.settings
+
+    def run(context: JobContext) -> dict[str, Any]:
+        report = steam_owned.run_steam_import(
+            sessions, settings, dry_run=body.dry_run, progress=context.report
+        )
+        return report.as_result()
+
+    return JobStarted(job_id=jobs.submit("import:steam", run))
 
 
 class SideDatasetFileImport(BaseModel):
