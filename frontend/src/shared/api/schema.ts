@@ -1292,6 +1292,204 @@ export interface paths {
     patch: operations['update_item_api_side_datasets__dataset_id__items__item_id__patch'];
     trace?: never;
   };
+  '/api/tier-lists/exports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Exports
+     * @description Exported tier-list PNGs in data/exports/, newest first.
+     */
+    get: operations['list_exports_api_tier_lists_exports_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tier-lists/exports/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download Export */
+    get: operations['download_export_api_tier_lists_exports__name__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tier-lists': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Tier Lists */
+    get: operations['list_tier_lists_api_tier_lists_get'];
+    put?: never;
+    /** Create Tier List */
+    post: operations['create_tier_list_api_tier_lists_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tier-lists/{list_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Tier List */
+    get: operations['get_tier_list_api_tier_lists__list_id__get'];
+    put?: never;
+    post?: never;
+    /** Delete Tier List */
+    delete: operations['delete_tier_list_api_tier_lists__list_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Tier List */
+    patch: operations['update_tier_list_api_tier_lists__list_id__patch'];
+    trace?: never;
+  };
+  '/api/tier-lists/{list_id}/candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Candidates
+     * @description ENTRIES of the list's MEDIUM in its scope and not yet on it (the tray), by title.
+     */
+    get: operations['candidates_api_tier_lists__list_id__candidates_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tier-lists/{list_id}/tiers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Tier
+     * @description A new tier at the bottom (TIER LISTS only).
+     */
+    post: operations['add_tier_api_tier_lists__list_id__tiers_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tier-lists/{list_id}/tiers/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Reorder Tiers */
+    put: operations['reorder_tiers_api_tier_lists__list_id__tiers_order_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tier-lists/{list_id}/tiers/{tier_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Tier
+     * @description Remove a tier; its tiles go back to the candidate tray.
+     */
+    delete: operations['delete_tier_api_tier_lists__list_id__tiers__tier_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Tier */
+    patch: operations['update_tier_api_tier_lists__list_id__tiers__tier_id__patch'];
+    trace?: never;
+  };
+  '/api/tier-lists/{list_id}/placements/{entry_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Place
+     * @description Place an ENTRY, or move it within / between tiers: it is inserted at `position`
+     *     (last when omitted) and the other tiles keep their order.
+     */
+    put: operations['place_api_tier_lists__list_id__placements__entry_id__put'];
+    post?: never;
+    /**
+     * Unplace
+     * @description Take an ENTRY off the list (back to the tray).
+     */
+    delete: operations['unplace_api_tier_lists__list_id__placements__entry_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/tier-lists/{list_id}/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Export Png
+     * @description Render the list as a PNG into data/exports/ (a job). Its result has the file `name`,
+     *     `size` and the download `url`.
+     */
+    post: operations['export_png_api_tier_lists__list_id__export_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2078,6 +2276,33 @@ export interface components {
       entry_id: string;
       /** Pin Position */
       pin_position: number;
+    };
+    /** PlaceIn */
+    PlaceIn: {
+      /** Tier Id */
+      tier_id?: string | null;
+      /** Position */
+      position?: number | null;
+    };
+    /** PlacementOut */
+    PlacementOut: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /** Title */
+      title: string;
+      /** Year */
+      year: number | null;
+      /** Tile Url */
+      tile_url: string;
+      /** Generated */
+      generated: boolean;
+      /** Tier Id */
+      tier_id: string | null;
+      /** Position */
+      position: number;
     };
     /** PlatformOut */
     PlatformOut: {
@@ -2931,6 +3156,127 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+    };
+    /** TierIn */
+    TierIn: {
+      /** Label */
+      label: string;
+      /** Colour */
+      colour: string;
+    };
+    /** TierListIn */
+    TierListIn: {
+      /** Name */
+      name: string;
+      medium: components['schemas']['Medium'];
+      /** @default tier_list */
+      kind: components['schemas']['TierListKind'];
+      /**
+       * @default {
+       *       "statuses": []
+       *     }
+       */
+      scope: components['schemas']['TierScope'];
+      /** Tiers */
+      tiers?: components['schemas']['TierIn'][] | null;
+    };
+    /**
+     * TierListKind
+     * @enum {string}
+     */
+    TierListKind: 'tier_list' | 'ranking';
+    /** TierListOut */
+    TierListOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      medium: components['schemas']['Medium'];
+      kind: components['schemas']['TierListKind'];
+      scope: components['schemas']['TierScope'];
+      /** Tiers */
+      tiers: components['schemas']['TierOut'][];
+      /** Placements */
+      placements: components['schemas']['PlacementOut'][];
+    };
+    /** TierListPatch */
+    TierListPatch: {
+      /** Name */
+      name?: string | null;
+      scope?: components['schemas']['TierScope'] | null;
+    };
+    /** TierListSummaryOut */
+    TierListSummaryOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      medium: components['schemas']['Medium'];
+      kind: components['schemas']['TierListKind'];
+      /** Placed */
+      placed: number;
+    };
+    /** TierOrderIn */
+    TierOrderIn: {
+      /** Tier Ids */
+      tier_ids: string[];
+    };
+    /** TierOut */
+    TierOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Label */
+      label: string;
+      /** Colour */
+      colour: string;
+      /** Position */
+      position: number;
+    };
+    /** TierPatch */
+    TierPatch: {
+      /** Label */
+      label?: string | null;
+      /** Colour */
+      colour?: string | null;
+    };
+    /** TierScope */
+    TierScope: {
+      /**
+       * Statuses
+       * @default []
+       */
+      statuses: components['schemas']['Status'][];
+      /** Period Id */
+      period_id?: string | null;
+      /** Release Year From */
+      release_year_from?: number | null;
+      /** Release Year To */
+      release_year_to?: number | null;
+    };
+    /** TierTileOut */
+    TierTileOut: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /** Title */
+      title: string;
+      /** Year */
+      year: number | null;
+      /** Tile Url */
+      tile_url: string;
+      /** Generated */
+      generated: boolean;
     };
     /**
      * TitleFirst
@@ -5778,6 +6124,482 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SideItemOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_exports_api_tier_lists_exports_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoredFile'][];
+        };
+      };
+    };
+  };
+  download_export_api_tier_lists_exports__name__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_tier_lists_api_tier_lists_get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'] | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListSummaryOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_tier_list_api_tier_lists_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TierListIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_tier_list_api_tier_lists__list_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_tier_list_api_tier_lists__list_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_tier_list_api_tier_lists__list_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TierListPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  candidates_api_tier_lists__list_id__candidates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierTileOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_tier_api_tier_lists__list_id__tiers_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TierIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  reorder_tiers_api_tier_lists__list_id__tiers_order_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TierOrderIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_tier_api_tier_lists__list_id__tiers__tier_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+        tier_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_tier_api_tier_lists__list_id__tiers__tier_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+        tier_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TierPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  place_api_tier_lists__list_id__placements__entry_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlaceIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  unplace_api_tier_lists__list_id__placements__entry_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierListOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  export_png_api_tier_lists__list_id__export_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
         };
       };
       /** @description Validation Error */

@@ -25,6 +25,7 @@ from mediary.api import (
     quick_add,
     search,
     side_datasets,
+    tierlists,
     views,
 )
 from mediary.config import Settings, load_settings
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dashboards.router)
     app.include_router(export.router)
     app.include_router(side_datasets.router)
+    app.include_router(tierlists.router)
     # Mounted last so /api routes take precedence over the static frontend.
     if settings.frontend_dist.is_dir():
         app.mount("/", SpaStaticFiles(directory=settings.frontend_dist, html=True), name="frontend")

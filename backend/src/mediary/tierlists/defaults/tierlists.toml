@@ -1,0 +1,30 @@
+# TIER LIST defaults (README §6).
+
+# The tiers a new TIER LIST starts with, top first. Labels and colours ("#rrggbb") are editable.
+default_tiers = [
+    { label = "S", colour = "#ff7f7f" },
+    { label = "A", colour = "#ffbf7f" },
+    { label = "B", colour = "#ffdf7f" },
+    { label = "C", colour = "#ffff7f" },
+    { label = "D", colour = "#bfff7f" },
+    { label = "F", colour = "#7fbfff" },
+]
+
+[export]
+# The PNG's width in pixels; tiles are the MEDIUM's `tile` cover size (library/defaults/media.toml)
+# and wrap onto more lines when a tier is full.
+width = 1200
+# Width of the tier label column (pixels).
+label_width = 160
+# Space around and between tiles (pixels).
+gap = 4
+# Height of the list name header (pixels); 0 = no header.
+header_height = 64
+background = "#1a1d23"
+header_colour = "#e8eaed"
+# A TrueType font file; empty = Pillow's built-in font.
+font_path = ""
+# Text sizes in pixels: the list name, tier labels, and rank numbers on RANKING tiles.
+header_size = 32
+label_size = 40
+rank_size = 22
