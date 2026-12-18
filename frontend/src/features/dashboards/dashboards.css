@@ -84,26 +84,6 @@
   font-size: 0.85rem;
 }
 
-.dash-table summary {
-  cursor: pointer;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.dash-table table {
-  margin-top: 6px;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.dash-table th,
-.dash-table td {
-  padding: 2px 10px 2px 0;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-}
-
 .dash-hof {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));

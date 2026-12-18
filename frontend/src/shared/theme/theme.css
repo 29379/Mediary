@@ -22,6 +22,13 @@
   --series-5: #e24d8b;
   --chart-grid: #30343c;
   --chart-axis: #474b53;
+  /* Ordinal ramp (one hue, low → high), validated with the dataviz script --ordinal. */
+  --seq-1: #1757ac;
+  --seq-2: #2370cd;
+  --seq-3: #338ced;
+  --seq-4: #6aabf1;
+  --seq-5: #9dc8f7;
+  --seq-6: #cce3fd;
 }
 
 :root[data-theme='light'] {
@@ -45,6 +52,12 @@
   --series-5: #ee7fac;
   --chart-grid: #e7e7e7;
   --chart-axis: #c2c2c2;
+  --seq-1: #84b9f3;
+  --seq-2: #519ced;
+  --seq-3: #257de0;
+  --seq-4: #1b64be;
+  --seq-5: #0f4a96;
+  --seq-6: #0b2f62;
 }
 
 :root {

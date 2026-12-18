@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import type { CountRow, DistributionsOut } from '../../shared/api/client.ts';
-import { EChart, useChartTokens } from '../../shared/charts/index.ts';
+import { DataTable, EChart, useChartTokens } from '../../shared/charts/index.ts';
 import { STATUS_LABELS, formatNumber } from '../library/index.ts';
 import {
   countsOption,
@@ -38,44 +38,6 @@ export function WidgetCard<T>({
       )}
       {query.data !== undefined && children(query.data)}
     </section>
-  );
-}
-
-/** The chart's numbers as a table (the accessible view of every chart). */
-function DataTable({
-  caption,
-  head,
-  rows,
-}: {
-  caption: string;
-  head: readonly string[];
-  rows: readonly (readonly (string | number)[])[];
-}) {
-  return (
-    <details className="dash-table">
-      <summary>Show as a table</summary>
-      <table>
-        <caption className="visually-hidden">{caption}</caption>
-        <thead>
-          <tr>
-            {head.map((h) => (
-              <th key={h} scope="col">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={i}>
-              {row.map((cell, j) => (
-                <td key={j}>{cell}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </details>
   );
 }
 

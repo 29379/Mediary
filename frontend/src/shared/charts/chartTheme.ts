@@ -8,6 +8,8 @@ export interface ChartTokens {
   readonly axis: string;
   /** Categorical slots in their fixed order (never cycled, never re-ordered by rank). */
   readonly series: readonly string[];
+  /** One-hue ordinal ramp, lowest value first (e.g. rating values 1–6). */
+  readonly ordinal: readonly string[];
 }
 
 /** The dark defaults, used when a token can't be read (e.g. tests without the stylesheet). */
@@ -18,9 +20,11 @@ export const FALLBACK_TOKENS: ChartTokens = {
   grid: '#30343c',
   axis: '#474b53',
   series: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b'],
+  ordinal: ['#1757ac', '#2370cd', '#338ced', '#6aabf1', '#9dc8f7', '#cce3fd'],
 };
 
 const SERIES_VARS = ['--series-1', '--series-2', '--series-3', '--series-4', '--series-5'];
+const ORDINAL_VARS = ['--seq-1', '--seq-2', '--seq-3', '--seq-4', '--seq-5', '--seq-6'];
 
 /** Read the tokens from computed CSS variables; missing ones fall back to the dark defaults. */
 export function readChartTokens(read: (name: string) => string): ChartTokens {
@@ -32,6 +36,7 @@ export function readChartTokens(read: (name: string) => string): ChartTokens {
     grid: pick('--chart-grid', FALLBACK_TOKENS.grid),
     axis: pick('--chart-axis', FALLBACK_TOKENS.axis),
     series: SERIES_VARS.map((name, i) => pick(name, FALLBACK_TOKENS.series[i] ?? '')),
+    ordinal: ORDINAL_VARS.map((name, i) => pick(name, FALLBACK_TOKENS.ordinal[i] ?? '')),
   };
 }
 

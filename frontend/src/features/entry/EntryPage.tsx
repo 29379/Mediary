@@ -14,6 +14,7 @@ import {
   type Want,
 } from '../../shared/api/client.ts';
 import { CoverTab } from '../covers/index.ts';
+import { SideDatasetCards, useLinkedSubjects } from '../side-datasets/index.ts';
 import { DetailsTab, type DetailsActions } from './DetailsTab.tsx';
 import {
   entryKey,
@@ -28,12 +29,14 @@ import { EntryHeader, type HeaderActions } from './EntryHeader.tsx';
 import { HofConflictDialog } from './HofDialogs.tsx';
 import { SessionsTab, type SessionActions } from './SessionsTab.tsx';
 
-type Tab = 'sessions' | 'details' | 'cover';
+type Tab = 'sessions' | 'details' | 'cover' | 'side';
 const TABS: readonly { key: Tab; label: string }[] = [
   { key: 'sessions', label: 'Sessions' },
   { key: 'details', label: 'Details' },
   { key: 'cover', label: 'Cover' },
 ];
+/** Shown only when a SIDE DATASET subject is linked to the entry. */
+const SIDE_TAB: { key: Tab; label: string } = { key: 'side', label: 'Side datasets' };
 
 const EMPTY_PERIODS: readonly PeriodOut[] = [];
 const EMPTY_PLATFORMS: readonly PlatformOut[] = [];
@@ -58,6 +61,8 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   const hof = useHofActions(entry);
   const pending = write.isPending || hof.pending;
   const entryParams = { entry_id: entry.id };
+  const linked = useLinkedSubjects(entry.id);
+  const tabs = linked.length > 0 ? [...TABS, SIDE_TAB] : TABS;
 
   const run = (task: () => Promise<EntryOut>) => {
     write.mutate(task);
@@ -159,7 +164,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
         />
       )}
       <div className="entry-tabs" role="tablist" aria-label="Entry sections">
-        {TABS.map(({ key, label }) => (
+        {tabs.map(({ key, label }) => (
           <button
             key={key}
             type="button"
@@ -193,6 +198,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
             onChanged={() => client.invalidateQueries({ queryKey: [...entryKey(entry.id)] })}
           />
         )}
+        {tab === 'side' && <SideDatasetCards linked={linked} />}
       </div>
       {hof.prompt && (
         <HofConflictDialog

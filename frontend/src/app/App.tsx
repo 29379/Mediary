@@ -13,12 +13,19 @@ import { PLACEHOLDER_PAGES } from './navigation.ts';
 import { MorePage, NotFoundPage, PlaceholderPage } from './Pages.tsx';
 import { Shell } from './Shell.tsx';
 
-// Dashboards carry ECharts (most of the bundle), so they load on first visit.
+// Dashboards and side datasets carry ECharts (most of the bundle), so they load on first visit.
 const DashboardPage = lazy(() =>
   import('../features/dashboards/index.ts').then((m) => ({ default: m.DashboardPage })),
 );
 const YearInReviewPage = lazy(() =>
   import('../features/dashboards/index.ts').then((m) => ({ default: m.YearInReviewPage })),
+);
+
+const SideDatasetsPage = lazy(() =>
+  import('../features/side-datasets/pages.ts').then((m) => ({ default: m.SideDatasetsPage })),
+);
+const SideDatasetPage = lazy(() =>
+  import('../features/side-datasets/pages.ts').then((m) => ({ default: m.SideDatasetPage })),
 );
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -51,6 +58,22 @@ export function AppRoutes() {
           element={
             <Lazy>
               <YearInReviewPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="side-datasets"
+          element={
+            <Lazy>
+              <SideDatasetsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="side-datasets/:datasetId"
+          element={
+            <Lazy>
+              <SideDatasetPage />
             </Lazy>
           }
         />
