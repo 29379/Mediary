@@ -1,0 +1,37 @@
+# Layout of the FromSoftware boss sheets for the SIDE DATASET importer (README §10).
+# Columns are found by their header text in row 1, not by letter.
+
+dataset_name = "FromSoftware bosses"
+rating_scale = [1, 6] # 1 = bad … 6 = great
+zero_unrated = true # 0 = not rated / not met: kept, left out of the statistics
+
+[sheets]
+items = "FS Bosses - Database"
+dictionary = "Słownik"
+
+# Item rows (the items sheet, or a CSV with the same header row).
+[headers]
+subject = ["Game"]
+image = ["Image"]
+name = ["Boss"]
+category = ["Category"]
+rating = ["Rating"]
+
+# The dictionary sheet holds three tables side by side.
+[dictionary_headers]
+category = ["Kategoria"]
+group = ["Grupa"]
+source = ["Źródło"]
+subject = ["Gra (slot)"]
+short_label = ["Skrót"]
+parameter = ["Parametr"]
+value = ["Wartość"]
+
+# Parameter rows: the start of the label in the `Parametr` column → the PARAMETER it sets.
+# A parameter the sheet doesn't give keeps its default (side_datasets/defaults).
+[parameters]
+min_valid_rating = "Najniższa ważna ocena"
+small_sample_n = "Próg małej próby"
+window_half_width = "Półszerokość okna wygładzania"
+min_items_per_window = "Min. bossów w oknie"
+moving_average_half_window = "Półokno średniej ruchomej"

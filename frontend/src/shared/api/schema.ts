@@ -136,6 +136,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/imports/side-dataset': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Side Dataset
+     * @description Import the boss SIDE DATASET (a job). Its result is a `SideDatasetImport`: the report,
+     *     plus, on a re-import, the changes to confirm via `/api/side-datasets/{id}/import-changes`.
+     */
+    post: operations['import_side_dataset_api_imports_side_dataset_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/cover/fetch': {
     parameters: {
       query?: never;
@@ -1013,6 +1034,222 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/side-datasets': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Datasets */
+    get: operations['list_datasets_api_side_datasets_get'];
+    put?: never;
+    /** Create Dataset */
+    post: operations['create_dataset_api_side_datasets_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Dataset
+     * @description The dataset with its PARAMETERS, DICTIONARY and SUBJECTS (in order, with item counts).
+     */
+    get: operations['get_dataset_api_side_datasets__dataset_id__get'];
+    put?: never;
+    post?: never;
+    /** Delete Dataset */
+    delete: operations['delete_dataset_api_side_datasets__dataset_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Dataset */
+    patch: operations['update_dataset_api_side_datasets__dataset_id__patch'];
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/parameters': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Parameters */
+    put: operations['set_parameters_api_side_datasets__dataset_id__parameters_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/dictionary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Dictionary
+     * @description Replace the DICTIONARY (category → group, source) with the given rows, in order.
+     */
+    put: operations['set_dictionary_api_side_datasets__dataset_id__dictionary_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/import-changes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Apply Import Changes
+     * @description Apply the re-import changes the user confirmed (from the import job's result).
+     */
+    post: operations['apply_import_changes_api_side_datasets__dataset_id__import_changes_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/subjects': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Subject */
+    post: operations['add_subject_api_side_datasets__dataset_id__subjects_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/subjects/{subject_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Subject
+     * @description Delete a subject and all its items.
+     */
+    delete: operations['delete_subject_api_side_datasets__dataset_id__subjects__subject_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Subject */
+    patch: operations['update_subject_api_side_datasets__dataset_id__subjects__subject_id__patch'];
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/subjects/{subject_id}/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Reorder Items
+     * @description Set the subject's PLAY ORDER; returns its items in the new order.
+     */
+    put: operations['reorder_items_api_side_datasets__dataset_id__subjects__subject_id__order_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/items': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Items
+     * @description Items by subject, then PLAY ORDER; `subject` limits them to one subject.
+     */
+    get: operations['list_items_api_side_datasets__dataset_id__items_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/subjects/{subject_id}/items': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Item
+     * @description Add an item at the end of the subject's PLAY ORDER.
+     */
+    post: operations['add_item_api_side_datasets__dataset_id__subjects__subject_id__items_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/items/{item_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Item
+     * @description Delete an item; the items after it move up in the PLAY ORDER.
+     */
+    delete: operations['delete_item_api_side_datasets__dataset_id__items__item_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Item */
+    patch: operations['update_item_api_side_datasets__dataset_id__items__item_id__patch'];
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1231,6 +1468,19 @@ export interface components {
      * @enum {string}
      */
     CropMethod: 'none' | 'face' | 'saliency' | 'entropy' | 'manual';
+    /** DatasetParameters */
+    DatasetParameters: {
+      /** Min Valid Rating */
+      min_valid_rating: number;
+      /** Small Sample N */
+      small_sample_n: number;
+      /** Window Half Width */
+      window_half_width: number;
+      /** Min Items Per Window */
+      min_items_per_window: number;
+      /** Moving Average Half Window */
+      moving_average_half_window: number;
+    };
     /**
      * DatePrecision
      * @description How much of a stored date is known. `year` dates are stored as 1 Jan, `month` as day 1.
@@ -1551,6 +1801,30 @@ export interface components {
       scale_max: number;
       /** Rated On */
       rated_on: string | null;
+    };
+    /**
+     * ItemChange
+     * @description One difference a re-import found between the file and the app (applied on confirm).
+     */
+    ItemChange: {
+      /**
+       * Item Id
+       * Format: uuid
+       */
+      item_id: string;
+      /** Subject */
+      subject: string;
+      /** Item */
+      item: string;
+      /**
+       * Field
+       * @enum {string}
+       */
+      field: 'category' | 'rating' | 'image_path';
+      /** Old */
+      old: string | number | null;
+      /** New */
+      new: string | number | null;
     };
     /** ItemOut */
     ItemOut: {
@@ -2067,6 +2341,206 @@ export interface components {
       /** Favourite In */
       favourite_in: string[];
     };
+    /** SideChangesIn */
+    SideChangesIn: {
+      /** Changes */
+      changes: components['schemas']['ItemChange'][];
+    };
+    /** SideChangesOut */
+    SideChangesOut: {
+      /** Applied */
+      applied: number;
+    };
+    /** SideDatasetFileImport */
+    SideDatasetFileImport: {
+      /** Path */
+      path: string;
+      /**
+       * Dry Run
+       * @default false
+       */
+      dry_run: boolean;
+    };
+    /** SideDatasetIn */
+    SideDatasetIn: {
+      /** Name */
+      name: string;
+      /** Rating Min */
+      rating_min?: number | null;
+      /** Rating Max */
+      rating_max?: number | null;
+      /**
+       * Zero Unrated
+       * @default true
+       */
+      zero_unrated: boolean;
+      /** @default friends */
+      visibility: components['schemas']['Visibility'];
+      parameters?: components['schemas']['DatasetParameters'] | null;
+    };
+    /** SideDatasetOut */
+    SideDatasetOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Rating Min */
+      rating_min: number;
+      /** Rating Max */
+      rating_max: number;
+      /** Zero Unrated */
+      zero_unrated: boolean;
+      visibility: components['schemas']['Visibility'];
+      parameters: components['schemas']['DatasetParameters'];
+      /** Dictionary */
+      dictionary: components['schemas']['SideDictionaryEntry'][];
+      /** Subjects */
+      subjects: components['schemas']['SideSubjectOut'][];
+    };
+    /** SideDatasetPatch */
+    SideDatasetPatch: {
+      /** Name */
+      name?: string | null;
+      /** Rating Min */
+      rating_min?: number | null;
+      /** Rating Max */
+      rating_max?: number | null;
+      /** Zero Unrated */
+      zero_unrated?: boolean | null;
+      visibility?: components['schemas']['Visibility'] | null;
+    };
+    /** SideDatasetSummaryOut */
+    SideDatasetSummaryOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      visibility: components['schemas']['Visibility'];
+      /** Subjects */
+      subjects: number;
+      /** Items */
+      items: number;
+    };
+    /** SideDictionaryEntry */
+    SideDictionaryEntry: {
+      /** Category */
+      category: string;
+      /** Group */
+      group: string;
+      /** Source */
+      source: string;
+    };
+    /** SideItemIn */
+    SideItemIn: {
+      /** Name */
+      name: string;
+      /** Category */
+      category: string;
+      /**
+       * Rating
+       * @default 0
+       */
+      rating: number;
+      /** Image Path */
+      image_path?: string | null;
+      /** Note */
+      note?: string | null;
+    };
+    /** SideItemOut */
+    SideItemOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Subject Id
+       * Format: uuid
+       */
+      subject_id: string;
+      /** Name */
+      name: string;
+      /** Category */
+      category: string;
+      /** Rating */
+      rating: number;
+      /** Play Order */
+      play_order: number;
+      /** Image Path */
+      image_path: string | null;
+      /** Note */
+      note: string | null;
+    };
+    /** SideItemPatch */
+    SideItemPatch: {
+      /** Name */
+      name?: string | null;
+      /** Category */
+      category?: string | null;
+      /** Rating */
+      rating?: number | null;
+      /** Image Path */
+      image_path?: string | null;
+      /** Note */
+      note?: string | null;
+      /**
+       * Clear
+       * @default []
+       */
+      clear: ('image_path' | 'note')[];
+    };
+    /** SideOrderIn */
+    SideOrderIn: {
+      /** Item Ids */
+      item_ids: string[];
+    };
+    /** SideSubjectIn */
+    SideSubjectIn: {
+      /** Label */
+      label: string;
+      /** Short Label */
+      short_label?: string | null;
+      /** Entry Id */
+      entry_id?: string | null;
+    };
+    /** SideSubjectOut */
+    SideSubjectOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Label */
+      label: string;
+      /** Short Label */
+      short_label: string;
+      /** Position */
+      position: number;
+      /** Entry Id */
+      entry_id: string | null;
+      /** Items */
+      items: number;
+    };
+    /** SideSubjectPatch */
+    SideSubjectPatch: {
+      /** Label */
+      label?: string | null;
+      /** Short Label */
+      short_label?: string | null;
+      /** Entry Id */
+      entry_id?: string | null;
+      /**
+       * Unlink Entry
+       * @default false
+       */
+      unlink_entry: boolean;
+    };
     /**
      * SortField
      * @enum {string}
@@ -2226,6 +2700,13 @@ export interface components {
       /** Policy Id */
       policy_id: string | null;
     };
+    /**
+     * Visibility
+     * @description Who may see a field or dataset (README §9): never leaves the PC, or goes into the
+     *     FRIENDS FILE.
+     * @enum {string}
+     */
+    Visibility: 'private' | 'friends';
     /**
      * Want
      * @enum {string}
@@ -2491,6 +2972,39 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['Enrichment'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_side_dataset_api_imports_side_dataset_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideDatasetFileImport'];
       };
     };
     responses: {
@@ -4342,6 +4856,531 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_datasets_api_side_datasets_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideDatasetSummaryOut'][];
+        };
+      };
+    };
+  };
+  create_dataset_api_side_datasets_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideDatasetIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideDatasetOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_dataset_api_side_datasets__dataset_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideDatasetOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_dataset_api_side_datasets__dataset_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_dataset_api_side_datasets__dataset_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideDatasetPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideDatasetOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  set_parameters_api_side_datasets__dataset_id__parameters_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DatasetParameters'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideDatasetOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  set_dictionary_api_side_datasets__dataset_id__dictionary_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideDictionaryEntry'][];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideDatasetOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  apply_import_changes_api_side_datasets__dataset_id__import_changes_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideChangesIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideChangesOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_subject_api_side_datasets__dataset_id__subjects_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideSubjectIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideSubjectOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_subject_api_side_datasets__dataset_id__subjects__subject_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+        subject_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_subject_api_side_datasets__dataset_id__subjects__subject_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+        subject_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideSubjectPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideSubjectOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  reorder_items_api_side_datasets__dataset_id__subjects__subject_id__order_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+        subject_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideOrderIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideItemOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_items_api_side_datasets__dataset_id__items_get: {
+    parameters: {
+      query?: {
+        subject?: string | null;
+      };
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideItemOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_item_api_side_datasets__dataset_id__subjects__subject_id__items_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+        subject_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideItemIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideItemOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_item_api_side_datasets__dataset_id__items__item_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_item_api_side_datasets__dataset_id__items__item_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideItemPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideItemOut'];
+        };
       };
       /** @description Validation Error */
       422: {

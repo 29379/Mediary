@@ -7,7 +7,7 @@ from pydantic import BaseModel, PositiveInt
 
 from mediary.api.deps import Jobs
 from mediary.covers.storage import CoverStore
-from mediary.imports import enrichment, spreadsheet
+from mediary.imports import enrichment, side_dataset, spreadsheet
 from mediary.jobs import JobContext
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
@@ -58,3 +58,24 @@ def enrich_games(body: Enrichment, request: Request, jobs: Jobs) -> JobStarted:
         return report.as_result()
 
     return JobStarted(job_id=jobs.submit("import:enrichment", run))
+
+
+class SideDatasetFileImport(BaseModel):
+    path: str  # the boss .xlsx (sheets "FS Bosses - Database" + "Słownik") or a CSV of items
+    dry_run: bool = False
+
+
+@router.post("/side-dataset", status_code=status.HTTP_202_ACCEPTED)
+def import_side_dataset(body: SideDatasetFileImport, request: Request, jobs: Jobs) -> JobStarted:
+    """Import the boss SIDE DATASET (a job). Its result is a `SideDatasetImport`: the report,
+    plus, on a re-import, the changes to confirm via `/api/side-datasets/{id}/import-changes`."""
+    path = Path(body.path)
+    if not path.is_file():
+        raise HTTPException(422, f"no file at {body.path}")
+    sessions = request.app.state.sessions
+
+    def run(_: JobContext) -> dict[str, Any]:
+        result = side_dataset.run_import(sessions, path, dry_run=body.dry_run)
+        return result.model_dump(mode="json")
+
+    return JobStarted(job_id=jobs.submit("import:side-dataset", run))

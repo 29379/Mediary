@@ -1,0 +1,12 @@
+# Defaults for a new SIDE DATASET (README §10). An import may bring its own values.
+
+# Rating scale of a dataset created without one.
+rating_scale = [1, 6]
+
+# PARAMETERS of a dataset created without them (the boss sheet's `Słownik` values).
+[parameters]
+min_valid_rating = 1 # the lowest rating counted; below it (0) = not rated
+small_sample_n = 10 # fewer rated items than this → "*" and left out of rankings
+window_half_width = 0.15 # windowed progression: ± this share of the play order
+min_items_per_window = 3 # a window with fewer rated items is skipped
+moving_average_half_window = 2 # explorer moving average: ± this many items

@@ -19,7 +19,7 @@ from mediary.db import (
 )
 from mediary.export import backup_database
 from mediary.export.backups import backups_dir
-from mediary.imports import enrichment, spreadsheet
+from mediary.imports import enrichment, side_dataset, spreadsheet
 from mediary.imports.report import ImportReport
 from mediary.library.seed import seed_platforms
 from mediary.metadata.games import game_sources
@@ -78,6 +78,30 @@ def _import_spreadsheet(args: argparse.Namespace) -> None:
     finally:
         engine.dispose()
     _print_report(report)
+
+
+def _import_bosses(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+    try:
+        require_migrated(engine)
+        result = side_dataset.run_import(
+            session_factory(engine), Path(args.path), dry_run=args.dry_run
+        )
+    except (NotMigratedError, spreadsheet.SpreadsheetError) as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    _print_report(result.report)
+    if result.dataset_id is not None:
+        print(f"  dataset id: {result.dataset_id}")
+    for change in result.changes:
+        print(
+            f"  change: {change.subject} / {change.item}: "
+            f"{change.field} {change.old!r} → {change.new!r}"
+        )
+    if result.changes:
+        print("  (not applied: confirm them in the app or via POST .../import-changes)")
 
 
 def _enrich(args: argparse.Namespace) -> None:
@@ -154,6 +178,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--covers", action="store_true", help="also import each row's picture as its cover"
     )
     sheet.set_defaults(handler=_import_spreadsheet)
+    bosses = importers.add_parser(
+        "bosses", help="the FromSoftware boss side dataset (.xlsx sheets or a CSV of items)"
+    )
+    bosses.add_argument("path", help="path to the .xlsx or .csv file")
+    bosses.add_argument("--dry-run", action="store_true", help="report only, change nothing")
+    bosses.set_defaults(handler=_import_bosses)
     enrich = commands.add_parser(
         "enrich", help="match unmatched games to metadata sources (unsure ones → import review)"
     )

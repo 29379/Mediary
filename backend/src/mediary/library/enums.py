@@ -51,3 +51,11 @@ class CustomFieldType(StrEnum):
     BOOLEAN = "boolean"
     CHOICE = "choice"
     DATE = "date"
+
+
+class Visibility(StrEnum):
+    """Who may see a field or dataset (README §9): never leaves the PC, or goes into the
+    FRIENDS FILE."""
+
+    PRIVATE = "private"
+    FRIENDS = "friends"
