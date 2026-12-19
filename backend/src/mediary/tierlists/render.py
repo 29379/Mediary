@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageDraw, ImageFont
 
-from mediary.covers.title_tile import text_colour, wrap
+from mediary.covers.title_tile import load_font, text_colour, wrap
 from mediary.tierlists.settings import ExportSettings, hex_to_rgb
 
 type Box = tuple[int, int, int, int]
@@ -83,18 +83,18 @@ def render(export: ExportList, settings: ExportSettings) -> Image.Image:
     ink = hex_to_rgb(settings.header_colour)
 
     if plan.header is not None:
-        font = _font(settings.font_path, settings.header_size)
+        font = _font(settings, settings.header_size)
         left, top, right, bottom = plan.header
         title = _fit(export.title, font, right - left - 4 * settings.gap, draw)
         draw.text(
             (left + 4 * settings.gap, (top + bottom) / 2), title, font=font, fill=ink, anchor="lm"
         )
 
-    label_font = _font(settings.font_path, settings.label_size)
+    label_font = _font(settings, settings.label_size)
     for label in plan.labels:
         _draw_label(draw, label, label_font, settings.gap)
 
-    rank_font = _font(settings.font_path, settings.rank_size)
+    rank_font = _font(settings, settings.rank_size)
     tile_images = [tile for row in export.rows for tile in row.tiles]
     for rank, (box, tile) in enumerate(zip(plan.tiles, tile_images, strict=True), start=1):
         size = (box[2] - box[0], box[3] - box[1])
@@ -152,7 +152,5 @@ def _line_height(font: Font) -> int:
     return int(bottom - top)
 
 
-def _font(path: str, size: int) -> Font:
-    if path:
-        return ImageFont.truetype(path, size)
-    return ImageFont.load_default(size)
+def _font(settings: ExportSettings, size: int) -> Font:
+    return load_font(settings.font_path, settings.font_fallbacks, size)

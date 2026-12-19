@@ -1,8 +1,20 @@
+from pathlib import Path
+
+import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from mediary.covers.title_tile import render_title_tile, text_colour, tile_colour, wrap
+from mediary.covers.settings import load_cover_settings
+from mediary.covers.title_tile import (
+    font_file,
+    load_font,
+    render_title_tile,
+    text_colour,
+    tile_colour,
+    wrap,
+)
 from mediary.library.enums import Medium
 from mediary.library.media import load_media_settings
+from mediary.tierlists.settings import load_tierlist_settings
 
 
 def test_tile_has_the_requested_size_for_every_medium() -> None:
@@ -60,3 +72,28 @@ def test_wrap_breaks_a_word_longer_than_the_line() -> None:
 
     assert len(lines) > 1
     assert "".join(lines) == "Supercalifragilisticexpialidocious"
+
+
+def test_font_file_prefers_the_path_then_the_first_existing_fallback(tmp_path: Path) -> None:
+    present = tmp_path / "present.ttf"
+    present.write_bytes(b"")
+    missing = str(tmp_path / "missing.ttf")
+    assert font_file("custom.ttf", [str(present)]) == "custom.ttf"
+    assert font_file("", [missing, str(present)]) == str(present)
+    assert font_file("", [missing]) is None
+
+
+def test_defaults_list_font_fallbacks_for_tiles_and_tier_lists() -> None:
+    assert load_cover_settings().title_tile.font_fallbacks
+    assert load_tierlist_settings().export.font_fallbacks
+
+
+def test_polish_letters_get_their_own_glyphs_with_the_default_fonts() -> None:
+    """S8.4: with Pillow's built-in font, ż / ł / ę were dropped and the tile was unreadable."""
+    settings = load_cover_settings().title_tile
+    if font_file(settings.font_path, settings.font_fallbacks) is None:
+        pytest.skip("no fallback font on this machine")
+    font = load_font(settings.font_path, settings.font_fallbacks, 40)
+    for plain, polish in [("z", "ż"), ("l", "ł"), ("e", "ę")]:
+        assert font.getmask(polish).getbbox() is not None
+        assert bytes(font.getmask(polish)) != bytes(font.getmask(plain))

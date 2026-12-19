@@ -14,6 +14,7 @@ from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.hall_of_fame.rules import (
     add_period_favourite,
     add_to_all_time,
+    ensure_played,
     is_over_cap,
     remove_and_renumber,
 )
@@ -114,7 +115,9 @@ def add_favourite(
     *,
     replace: uuid.UUID | None = None,
 ) -> PeriodFavourite:
-    """Add `session` to the PERIOD's favourites, first removing the `replace` session if given."""
+    """Add `session` to the PERIOD's favourites, first removing the `replace` session if given.
+    A Backlog session is refused (NotPlayedError); imports use the rules directly."""
+    ensure_played(session)
     medium = session.entry.work.medium
     items = period_items(db, medium, period.id)
     if replace is not None and not any(item.session_id == session.id for item in items):

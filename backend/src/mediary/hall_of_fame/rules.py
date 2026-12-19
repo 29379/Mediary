@@ -7,6 +7,7 @@ Each function gets the current items of one list: one MEDIUM's ALL-TIME LIST, or
 from collections.abc import Sequence
 
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
+from mediary.library.enums import Status
 from mediary.library.models import Entry, EntrySession, Period
 
 
@@ -20,6 +21,17 @@ class ListFullError(Exception):
 
 class OverCapError(Exception):
     """The list is over its cap (after an import): nothing can be added until it is trimmed."""
+
+
+class NotPlayedError(ValueError):
+    """Only a played SESSION (not Backlog) can be a PERIOD FAVOURITE."""
+
+
+def ensure_played(session: EntrySession) -> None:
+    if session.status is Status.BACKLOG:
+        raise NotPlayedError(
+            "only an in progress, paused, finished or dropped session can be a period favourite"
+        )
 
 
 def is_over_cap(count: int, cap: int) -> bool:

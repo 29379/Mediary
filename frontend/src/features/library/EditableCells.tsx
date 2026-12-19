@@ -1,7 +1,9 @@
-// Inline edits in the library table. Each change is sent at once; the table refetches and re-sorts.
+// Inline edits in the library table (priority, status, ratings, pins). Each change is sent at once;
+// the table refetches and re-sorts.
 import type { LibraryItem, Status } from '../../shared/api/client.ts';
 import { NONE, PRIORITY_VALUES, STATUS_LABELS } from './format.ts';
-import type { RowActions } from './libraryApi.ts';
+import { HalfStarInput } from '../entry/HalfStarInput.tsx';
+import type { RatingField, RowActions } from './libraryApi.ts';
 
 const STATUSES = Object.keys(STATUS_LABELS) as Status[];
 
@@ -44,6 +46,38 @@ export function StatusSelect({ item, actions }: { item: LibraryItem; actions: Ro
         </option>
       ))}
     </select>
+  );
+}
+
+const RATING_LABELS: Record<RatingField, string> = { quality: 'Quality', enjoyment: 'Enjoyment' };
+
+/** Half-star rating of the session the row shows (S13.3); an UNSPLIT score keeps its `*`. */
+export function RatingInput({
+  item,
+  field,
+  actions,
+}: {
+  item: LibraryItem;
+  field: RatingField;
+  actions: RowActions;
+}) {
+  return (
+    <span className={`inline-stars${item.unsplit ? ' unsplit' : ''}`}>
+      <HalfStarInput
+        label={`${RATING_LABELS[field]} of ${item.title}`}
+        value={item[field]}
+        onChange={(stars) => {
+          if (!actions.pending) {
+            actions.setRating(item, field, stars);
+          }
+        }}
+      />
+      {item.unsplit && (
+        <span className="muted" title="Imported score, not split into quality and enjoyment yet">
+          *
+        </span>
+      )}
+    </span>
   );
 }
 

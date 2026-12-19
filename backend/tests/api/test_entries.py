@@ -65,6 +65,24 @@ def test_duplicate_external_id_is_409_with_the_owner(app_client: TestClient) -> 
     assert response.json()["detail"]["entry_id"] == first["id"]
 
 
+def test_same_title_is_409_unless_forced(app_client: TestClient) -> None:
+    """S15.4: Halo 3 added by hand (no external IDs) a second and third time."""
+    first = add_game(app_client, "Halo 3", release_date="2007-09-25", external_ids={"steam": "1"})
+    by_hand = {"medium": "game", "title": "halo 3", "priority": 4}
+    response = app_client.post("/api/entries", json=by_hand)
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert (detail["entry_id"], detail["by_title"]) == (first["id"], True)
+    same_year = {**by_hand, "title": "HALO III", "release_date": "2007-01-01"}
+    assert app_client.post("/api/entries", json=same_year).status_code == 409
+    other_year = {**by_hand, "release_date": "2030-01-01"}
+    assert app_client.post("/api/entries", json=other_year).status_code == 201
+    forced = app_client.post("/api/entries", json={**by_hand, "force": True})
+    assert forced.status_code == 201
+    other_medium = {**by_hand, "medium": "film"}
+    assert app_client.post("/api/entries", json=other_medium).status_code == 201
+
+
 def test_update_entry_priority_tags_want(app_client: TestClient) -> None:
     entry = add_game(app_client, "Hades", priority=3)
     patched = app_client.patch(
@@ -126,6 +144,29 @@ def test_session_update_dates_period_and_ratings(app_client: TestClient) -> None
     assert bad.status_code == 422
     cleared = app_client.patch(f"/api/sessions/{session_id}", json={"finish_date": None}).json()
     assert cleared["sessions"][0]["finish_precision"] == "unknown"
+
+
+def test_session_finish_before_start_is_refused(app_client: TestClient) -> None:
+    """S13.2: a session may not run from Dec 2026 back to 1900."""
+    entry = add_game(app_client, "The NOexistenceN of you AND me")
+    session_id = entry["sessions"][0]["id"]
+    app_client.patch(
+        f"/api/sessions/{session_id}",
+        json={"start_date": "2026-12-05", "start_precision": "month"},
+    ).raise_for_status()
+    bad = app_client.patch(
+        f"/api/sessions/{session_id}",
+        json={"finish_date": "1900-01-01", "finish_precision": "year"},
+    )
+    assert bad.status_code == 422
+    assert "before the start" in bad.json()["detail"]
+    [session] = app_client.get(f"/api/entries/{entry['id']}").json()["sessions"]
+    assert session["finish_precision"] == "unknown"
+    same_year = app_client.patch(
+        f"/api/sessions/{session_id}",
+        json={"finish_date": "2026-01-01", "finish_precision": "year"},
+    )
+    assert same_year.status_code == 200
 
 
 def _unsplit_entry(app_client: TestClient, sessions: sessionmaker[Session]) -> str:

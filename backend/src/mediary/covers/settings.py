@@ -39,6 +39,7 @@ class TitleTileSettings(_Frozen):
     saturation: float = Field(ge=0, le=1)
     lightness: float = Field(ge=0, le=1)
     font_path: str
+    font_fallbacks: tuple[str, ...] = ()
     title_size: PositiveFloat
     margin: float = Field(ge=0, lt=0.5)
 

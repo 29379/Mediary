@@ -207,3 +207,19 @@ export function ruleMatches(item: LibraryItem, rule: GroupRule): boolean {
 export function groupLabelFor(item: LibraryItem, rules: readonly GroupRule[]): string {
   return rules.find((rule) => ruleMatches(item, rule))?.label ?? 'Other';
 }
+
+/**
+ * The row the policy editor previews, from the ticked rows in tick order (S12.6): backlog rows
+ * first, then the rest; within each, the most recently ticked. None ticked → no preview.
+ */
+export function previewItem(
+  groups: readonly { readonly items: readonly LibraryItem[] }[],
+  tickOrder: readonly string[],
+): LibraryItem | null {
+  const byId = new Map(groups.flatMap((group) => group.items.map((item) => [item.entry_id, item])));
+  const ticked = [...tickOrder]
+    .reverse()
+    .map((id) => byId.get(id))
+    .filter((item): item is LibraryItem => item !== undefined);
+  return ticked.find((item) => item.status === 'backlog') ?? ticked[0] ?? null;
+}

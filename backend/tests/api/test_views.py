@@ -15,9 +15,11 @@ CONFIG: dict[str, Any] = {
 def test_policy_crud_and_defaults(app_client: TestClient, sessions: sessionmaker[Session]) -> None:
     with sessions.begin() as db:
         seed_policies(db)
-    [seeded] = app_client.get("/api/sort-policies").json()
-    assert seeded["name"] == "Spreadsheet order"
+    policies = {p["name"]: p for p in app_client.get("/api/sort-policies").json()}
+    assert set(policies) == {"Library order", "Spreadsheet order"}
+    seeded = policies["Library order"]  # the default since S9.1
     assert "game" in seeded["default_for"]
+    assert policies["Spreadsheet order"]["default_for"] == []
 
     created = app_client.post("/api/sort-policies", json={"name": "Mine", "config": CONFIG})
     assert created.status_code == 201

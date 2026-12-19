@@ -62,9 +62,30 @@ async function latestSessionId(entryId: string): Promise<string> {
   return latest.id;
 }
 
+/** Which rating an inline star cell edits. */
+export type RatingField = 'quality' | 'enjoyment';
+
+interface SessionRatings {
+  readonly id: string;
+  readonly sequence: number;
+  readonly quality: number | null;
+  readonly enjoyment: number | null;
+}
+
+/**
+ * The SESSION whose ratings the library row shows (README §5: the latest rated one), else the
+ * latest one. An inline rating edit writes there, so the cell changes what it shows (S13.3).
+ */
+export function ratedSessionId(sessions: readonly SessionRatings[]): string | undefined {
+  const bySequence = [...sessions].sort((a, b) => b.sequence - a.sequence);
+  const rated = bySequence.find((s) => s.quality !== null || s.enjoyment !== null);
+  return (rated ?? bySequence[0])?.id;
+}
+
 export interface RowActions {
   readonly setPriority: (item: LibraryItem, priority: number | null) => void;
   readonly setStatus: (item: LibraryItem, status: Status) => void;
+  readonly setRating: (item: LibraryItem, field: RatingField, stars: number | null) => void;
   readonly togglePin: (item: LibraryItem) => void;
   readonly reorderPins: (groupKey: string, ids: readonly string[]) => void;
   readonly pending: boolean;
@@ -101,6 +122,25 @@ export function useRowActions() {
     [mutate],
   );
 
+  const setRating = useCallback(
+    (item: LibraryItem, field: RatingField, stars: number | null) => {
+      mutate(async () => {
+        const entry = await apiRequest('get', '/api/entries/{entry_id}', {
+          params: { entry_id: item.entry_id },
+        });
+        const sessionId = ratedSessionId(entry.sessions);
+        if (sessionId === undefined) {
+          throw new Error(`${item.title} has no session`);
+        }
+        return apiRequest('patch', '/api/sessions/{session_id}', {
+          params: { session_id: sessionId },
+          body: { [field]: stars, confirm_split: false },
+        });
+      });
+    },
+    [mutate],
+  );
+
   const togglePin = useCallback(
     (item: LibraryItem) => {
       const params = { entry_id: item.entry_id };
@@ -127,6 +167,7 @@ export function useRowActions() {
   const actions: RowActions = {
     setPriority,
     setStatus,
+    setRating,
     togglePin,
     reorderPins,
     pending: task.isPending,

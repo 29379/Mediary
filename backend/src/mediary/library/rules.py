@@ -89,6 +89,30 @@ def ensure_yearly_period(year: int, periods: Sequence[Period]) -> Period:
     return yearly_period(year)
 
 
+_PRECISION_RANK = {DatePrecision.DAY: 3, DatePrecision.MONTH: 2, DatePrecision.YEAR: 1}
+
+
+def dates_in_order(
+    start: date | None,
+    start_precision: DatePrecision,
+    finish: date | None,
+    finish_precision: DatePrecision,
+) -> bool:
+    """A SESSION may not finish before it starts. The dates are compared at the coarser of the
+    two precisions (start 12/2026 and finish 2026 are in order); an unknown date always is."""
+    if start is None or finish is None:
+        return True
+    ranks = (_PRECISION_RANK.get(start_precision, 0), _PRECISION_RANK.get(finish_precision, 0))
+    coarser = min(ranks)
+    if coarser == 0:
+        return True
+
+    def key(day: date) -> tuple[int, ...]:
+        return (day.year, day.month, day.day)[:coarser]
+
+    return key(start) <= key(finish)
+
+
 def session_date(session: EntrySession) -> date | None:
     """The date that places a SESSION in a PERIOD: the finish date, else the start date."""
     if session.finish_date is not None and session.finish_precision != DatePrecision.UNKNOWN:

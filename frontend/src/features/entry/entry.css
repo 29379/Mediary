@@ -252,62 +252,6 @@
   resize: vertical;
 }
 
-/* Half-star input: each star is two half-width buttons over a star glyph. */
-.half-stars {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.stars {
-  display: inline-flex;
-  gap: 2px;
-  border-radius: var(--radius);
-}
-
-.star {
-  position: relative;
-  display: inline-flex;
-  width: 1.4em;
-  height: 1.4em;
-  font-size: 1.1rem;
-}
-
-.stars-readonly .star {
-  width: 1em;
-  height: 1em;
-  font-size: 1rem;
-}
-
-.star::before {
-  content: '★';
-  position: absolute;
-  inset: 0;
-  color: var(--border);
-  line-height: 1;
-  pointer-events: none;
-}
-
-.star-full::before {
-  color: var(--gold);
-}
-
-.star-half::before {
-  background: linear-gradient(90deg, var(--gold) 50%, var(--border) 50%);
-  background-clip: text;
-  color: transparent;
-}
-
-.half-stars .star-hit {
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-}
-
 .details-tab {
   display: flex;
   flex-direction: column;

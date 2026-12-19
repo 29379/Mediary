@@ -2,6 +2,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
+import { NAVIGATE_FALLBACK_DENYLIST, SERVER_PATHS } from './src/app/serverPaths.ts';
+
 // The backend's default port (backend/src/mediary/config/defaults.toml).
 const backendUrl = process.env.MEDIARY_BACKEND_URL ?? 'http://127.0.0.1:8765';
 
@@ -36,15 +38,13 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,
         cleanupOutdatedCaches: true,
       },
     }),
   ],
   server: {
-    proxy: {
-      '/api': backendUrl,
-    },
+    proxy: Object.fromEntries(SERVER_PATHS.map((path) => [path, backendUrl])),
   },
   test: {
     environment: 'jsdom',

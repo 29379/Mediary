@@ -29,7 +29,7 @@ def test_default_groups_breakdown_and_title_tile(app_client: TestClient) -> None
     add_game(app_client, "Future", release_date=None)
     body = app_client.get("/api/library", params={"medium": "game"}).json()
     assert body["policy_id"] is None  # nothing seeded: the built-in default
-    assert body["policy_name"] == "Spreadsheet order"
+    assert body["policy_name"] == "Library order"
     assert body["total"] == 3
     groups = {g["key"]: g for g in body["groups"]}
     assert groups["unreleased"]["count"] == 1
@@ -40,6 +40,30 @@ def test_default_groups_breakdown_and_title_tile(app_client: TestClient) -> None
     assert known["cover"]["generated"] is True
     assert "title=Known" in known["cover"]["thumb"] and "year=2020" in known["cover"]["thumb"]
     assert app_client.get(known["cover"]["thumb"]).status_code == 200
+
+
+def test_default_order_puts_in_progress_first_and_hof_entries_in_their_status_group(
+    app_client: TestClient,
+) -> None:
+    """S9.1 / S12.4: 🏆 / ❤️ entries are no longer grouped apart, so a status change moves them."""
+    playing = add_game(app_client, "Playing")
+    star = add_game(app_client, "Star")
+    add_game(app_client, "Waiting")
+    for entry, status in [(playing, "in_progress"), (star, "finished")]:
+        app_client.patch(
+            f"/api/sessions/{entry['sessions'][0]['id']}", json={"status": status}
+        ).raise_for_status()
+    app_client.post("/api/hall-of-fame/all-time", json={"entry_id": star["id"]}).raise_for_status()
+
+    assert library_titles(app_client) == {
+        "in_progress": ["Playing"],
+        "backlog": ["Waiting"],
+        "finished": ["Star"],
+    }
+    assert list(library_titles(app_client)) == ["in_progress", "backlog", "finished"]
+
+    app_client.patch(f"/api/sessions/{star['sessions'][0]['id']}", json={"status": "dropped"})
+    assert library_titles(app_client)["dropped"] == ["Star"]
 
 
 def test_policy_view_and_unknown_ids(

@@ -150,6 +150,27 @@ def test_hof_tables(facts: Facts, seeded: Seeded) -> None:
     assert hof_tables(facts, Scope(PeriodMode.RELEASE, year=2020)).favourites == ()
 
 
+def test_favourites_by_period_are_chronological_and_count_all_timers(
+    facts: Facts, seeded: Seeded
+) -> None:
+    """S9.1: favourites per PERIOD, oldest first; a 🏆 entry counts in each PERIOD it was
+    played in (as on the spreadsheet's yearly sheets)."""
+
+    def groups(scope: Scope) -> list[tuple[str, list[str]]]:
+        return [
+            (g.period_name, [i.title for i in g.items]) for g in hof_tables(facts, scope).by_period
+        ]
+
+    assert groups(PLAYED) == [("Childhood", ["Bravo"]), ("2025", ["Alpha"])]
+    [childhood, in_2025] = hof_tables(facts, PLAYED).by_period
+    assert in_2025.items[0].tier is HofTier.ALL_TIME
+    assert in_2025.items[0].session_id == seeded.sessions["Alpha"]
+    assert childhood.items[0].period_name == "Childhood"
+    assert groups(_played(seeded, "2025")) == [("2025", ["Alpha"])]
+    assert groups(_played(seeded, "2026")) == []
+    assert groups(Scope(PeriodMode.RELEASE, year=2020)) == []
+
+
 def test_top_by_year_rank(facts: Facts, seeded: Seeded) -> None:
     [y2019] = top_by_year(facts, PLAYED, 5)  # 2020 has only a backlog game; Foxtrot no year
     assert y2019.year == 2019

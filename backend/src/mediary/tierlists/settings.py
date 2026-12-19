@@ -27,6 +27,7 @@ class ExportSettings(_Frozen):
     background: Colour
     header_colour: Colour
     font_path: str
+    font_fallbacks: tuple[str, ...] = ()
     header_size: PositiveInt
     label_size: PositiveInt
     rank_size: PositiveInt

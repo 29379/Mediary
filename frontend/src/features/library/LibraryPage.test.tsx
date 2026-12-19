@@ -1,12 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts';
 import { jobStarted, makeJob } from '../../shared/api/__fixtures__/jobs.ts';
 import { stubViewport } from '../../shared/ui/__fixtures__/matchMedia.ts';
-import { LIBRARY, OTHER_POLICY, POLICY, VIEW, libraryItem } from './__fixtures__/library.ts';
+import {
+  LIBRARY,
+  OTHER_POLICY,
+  POLICY,
+  VIEW,
+  libraryItem,
+  openAllGroups,
+} from './__fixtures__/library.ts';
 import { LibraryPage } from './LibraryPage.tsx';
 
 function Location() {
@@ -80,6 +87,35 @@ function headers() {
 }
 
 describe('LibraryPage', () => {
+  beforeEach(() => {
+    openAllGroups();
+  });
+
+  it('searches titles: collapsed groups with matches open, others hide', async () => {
+    stubViewport(1280);
+    window.localStorage.clear(); // the default: everything collapsed but In progress
+    stubApi();
+    renderPage();
+    await screen.findByText(/sorted by/);
+    expect(screen.queryByText('Silent Hill')).not.toBeInTheDocument();
+
+    const search = screen.getByRole('searchbox', { name: 'Search the library' });
+    fireEvent.change(search, { target: { value: 'cicha' } });
+    expect(screen.getByText('Silent Hill')).toBeInTheDocument();
+    expect(screen.queryByText('Mystery Game')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /All-time/ })).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(screen.getByText(/No titles match/)).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.queryByText('Silent Hill')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Backlog/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
   it('loads the library for the medium and remembers the layout', async () => {
     stubViewport(1280);
     const { fetchMock } = stubApi();
@@ -250,10 +286,10 @@ describe('LibraryPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Sort policy' }));
     const editor = await screen.findByRole('complementary', { name: 'Sort policy editor' });
-    expect(within(editor).getByText(/Click a row/)).toBeInTheDocument();
+    expect(within(editor).getByText(/Tick a row/)).toBeInTheDocument();
 
-    // Select the row (its title is a link to the entry page).
-    fireEvent.click(screen.getByRole('row', { name: /Mystery Game/ }));
+    // Tick the row: the preview follows the ticked rows (S12.6).
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Mystery Game' }));
     const preview = within(editor).getByRole('region', { name: 'Preview' });
     expect(preview).toHaveTextContent('Preview: Mystery Game');
     expect(preview).toHaveTextContent('Group' + 'Backlog');

@@ -658,3 +658,15 @@ button:disabled {
   background: var(--accent-soft);
   text-decoration: none;
 }
+
+.library-search {
+  min-width: 12rem;
+  padding: 4px 8px;
+}
+
+.inline-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}

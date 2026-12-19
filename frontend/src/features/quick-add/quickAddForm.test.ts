@@ -11,6 +11,7 @@ describe('quickAddBody', () => {
     expect(quickAddBody('game', HIT, { ...INITIAL_FORM, priority: 2, note: 'ignored' })).toEqual({
       medium: 'game',
       details: {},
+      force: false,
       title: 'Hades',
       polish_title: null,
       release_date: '2018-12-06',

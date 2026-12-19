@@ -80,10 +80,17 @@ class ScatterOut(WidgetBase):
     excluded_unsplit: int
 
 
+class PeriodFavouritesOut(BaseModel):
+    period_id: uuid.UUID
+    period_name: str
+    items: list[ItemOut]
+
+
 class HallOfFameOut(WidgetBase):
     kind: Literal["hall-of-fame"] = "hall-of-fame"
     all_time: list[ItemOut]
     favourites: list[ItemOut]
+    favourites_by_period: list[PeriodFavouritesOut]  # chronological, 🏆 counted where played
 
 
 class YearTopOut(BaseModel):
@@ -185,7 +192,17 @@ def _widget(kind: WidgetKind, facts: Facts, scope: Scope, base: WidgetBase, n: i
         case WidgetKind.HALL_OF_FAME:
             tables = queries.hof_tables(facts, scope)
             return HallOfFameOut(
-                **common, all_time=_items(tables.all_time), favourites=_items(tables.favourites)
+                **common,
+                all_time=_items(tables.all_time),
+                favourites=_items(tables.favourites),
+                favourites_by_period=[
+                    PeriodFavouritesOut(
+                        period_id=group.period_id,
+                        period_name=group.period_name,
+                        items=_items(group.items),
+                    )
+                    for group in tables.by_period
+                ],
             )
         case WidgetKind.TOP_BY_YEAR:
             years = [

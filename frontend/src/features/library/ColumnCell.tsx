@@ -1,7 +1,7 @@
 import type { LibraryItem } from '../../shared/api/client.ts';
 import { HofBadges, Rating, TitleCell } from './cells.tsx';
 import type { ColumnId } from './columns.ts';
-import { PrioritySelect, StatusSelect } from './EditableCells.tsx';
+import { PrioritySelect, RatingInput, StatusSelect } from './EditableCells.tsx';
 import {
   NONE,
   STATUS_LABELS,
@@ -13,7 +13,7 @@ import {
 import type { RowActions } from './libraryApi.ts';
 import { ScoreBreakdown } from './ScoreBreakdown.tsx';
 
-/** One column's value for one item; with `actions`, priority and status are editable. */
+/** One column's value for one item; with `actions`, priority, status and ratings are editable. */
 export function ColumnCell({
   id,
   item,
@@ -51,9 +51,12 @@ export function ColumnCell({
     case 'status':
       return actions ? <StatusSelect item={item} actions={actions} /> : STATUS_LABELS[item.status];
     case 'quality':
-      return <Rating value={formatStars(item.quality)} unsplit={item.unsplit} />;
     case 'enjoyment':
-      return <Rating value={formatStars(item.enjoyment)} unsplit={item.unsplit} />;
+      return actions ? (
+        <RatingInput item={item} field={id} actions={actions} />
+      ) : (
+        <Rating value={formatStars(item[id])} unsplit={item.unsplit} />
+      );
     case 'hof':
       return <HofBadges item={item} />;
     case 'note':

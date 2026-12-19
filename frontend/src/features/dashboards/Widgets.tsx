@@ -168,13 +168,18 @@ export function HallOfFameWidget({ scope }: { scope: DashboardScope }) {
             />
           </div>
           <div>
-            <h3>{scope.period === null ? '❤️ Favourites' : '🏆 / ❤️ in this scope'}</h3>
-            <ItemTiles
-              items={data.favourites}
-              medium={scope.medium}
-              empty="No favourites in this scope."
-              note={(item) => item.period_name ?? undefined}
-            />
+            <h3>❤️ Favourites by period</h3>
+            {data.favourites_by_period.length === 0 && (
+              <p className="muted">No favourites in this scope.</p>
+            )}
+            {data.favourites_by_period.map((group) => (
+              <section key={group.period_id} aria-label={`Favourites ${group.period_name}`}>
+                <h4>
+                  {group.period_name} · {group.items.length}
+                </h4>
+                <ItemTiles items={group.items} medium={scope.medium} empty="" />
+              </section>
+            ))}
           </div>
         </div>
       )}

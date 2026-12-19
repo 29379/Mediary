@@ -1,5 +1,6 @@
 // Synthetic library data shaped by the generated schema types.
 import type { LibraryItem, LibraryOut, PolicyOut, ViewOut } from '../../../shared/api/client.ts';
+import { groupsStorageKey } from '../useCollapsedGroups.ts';
 
 let counter = 0;
 
@@ -168,4 +169,10 @@ export function libraryItem(title: string): LibraryItem {
     throw new Error(`No fixture item ${title}`);
   }
   return item;
+}
+
+/** Groups start collapsed except In progress (S9.1); tests that read rows open them first. */
+export function openAllGroups(library: LibraryOut = LIBRARY): void {
+  const open = Object.fromEntries(library.groups.map((group) => [group.key, true]));
+  window.localStorage.setItem(groupsStorageKey(library.medium ?? 'game'), JSON.stringify(open));
 }

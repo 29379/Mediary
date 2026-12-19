@@ -5512,6 +5512,11 @@
               }
             ],
             "title": "Entry Id"
+          },
+          "by_title": {
+            "type": "boolean",
+            "title": "By Title",
+            "default": false
           }
         },
         "type": "object",
@@ -5632,6 +5637,11 @@
               }
             ],
             "title": "Priority"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "default": false
           }
         },
         "type": "object",
@@ -6029,6 +6039,13 @@
             },
             "type": "array",
             "title": "Favourites"
+          },
+          "favourites_by_period": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodFavouritesOut"
+            },
+            "type": "array",
+            "title": "Favourites By Period"
           }
         },
         "type": "object",
@@ -6037,7 +6054,8 @@
           "period_mode",
           "period",
           "all_time",
-          "favourites"
+          "favourites",
+          "favourites_by_period"
         ],
         "title": "HallOfFameOut"
       },
@@ -6879,6 +6897,33 @@
         ],
         "title": "Medium"
       },
+      "PeriodFavouritesOut": {
+        "properties": {
+          "period_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Period Id"
+          },
+          "period_name": {
+            "type": "string",
+            "title": "Period Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_id",
+          "period_name",
+          "items"
+        ],
+        "title": "PeriodFavouritesOut"
+      },
       "PeriodInfoOut": {
         "properties": {
           "id": {
@@ -7351,6 +7396,11 @@
               }
             ],
             "title": "Priority"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "default": false
           },
           "done": {
             "anyOf": [

@@ -132,7 +132,8 @@ class EntryOut(BaseModel):
 
 class DuplicateOut(BaseModel):
     message: str
-    entry_id: uuid.UUID | None  # the entry that has the external ID
+    entry_id: uuid.UUID | None  # the entry that has the external ID or the same title
+    by_title: bool = False  # only the title (+ year) matched: resend with `force` to add anyway
 
 
 class DuplicateResponse(BaseModel):
@@ -266,6 +267,7 @@ class EntryCreate(BaseModel):
     external_ids: dict[str, str] = {}
     details: dict[str, Any] = {}
     priority: Priority | None = None
+    force: bool = False  # add even though an entry with the same title (+ year) exists
 
 
 class EntryPatch(BaseModel):
@@ -366,16 +368,17 @@ def new_work(body: EntryCreate) -> service.NewWork:
         external_ids=body.external_ids,
         details=body.details,
         priority=body.priority,
+        allow_same_title=body.force,
     )
 
 
 @contextmanager
 def duplicate_as_409() -> Iterator[None]:
-    """A taken external ID → 409 with the ENTRY that has it."""
+    """A taken external ID or the same title (+ year) → 409 with the ENTRY that has it."""
     try:
         yield
     except service.DuplicateWorkError as error:
-        detail = DuplicateOut(message=str(error), entry_id=error.entry_id)
+        detail = DuplicateOut(message=str(error), entry_id=error.entry_id, by_title=error.by_title)
         raise HTTPException(409, detail.model_dump(mode="json")) from error
 
 

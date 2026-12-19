@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { fakeApi } from '../../shared/api/__fixtures__/fakeApi.ts';
+import { type FakeCall, fakeApi } from '../../shared/api/__fixtures__/fakeApi.ts';
 import { makeJob } from '../../shared/api/__fixtures__/jobs.ts';
 import { makeEntry } from '../entry/__fixtures__/entry.ts';
 import { makeHit, searchOut } from './__fixtures__/search.ts';
@@ -118,6 +118,7 @@ describe('QuickAddPage', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       medium: 'game',
       details: {},
+      force: false,
       title: 'P.T.',
       polish_title: null,
       release_date: '2014-01-01',
@@ -145,5 +146,58 @@ describe('QuickAddPage', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('steam:1145360 is already in the library');
     expect(within(alert).getByRole('link')).toHaveAttribute('href', '/entries/e-old');
+  });
+
+  it('offers "Add anyway" when only the title matches, and resends with force', async () => {
+    const { calls } = stubApi({
+      'POST /api/quick-add': (call: FakeCall) =>
+        (call.body as { force?: boolean }).force
+          ? Response.json(
+              { entry: makeEntry({ id: 'e-new', status: 'backlog' }), job_id: 'j-1' },
+              { status: 201 },
+            )
+          : Response.json(
+              {
+                detail: {
+                  message: 'Hades is already in the library',
+                  entry_id: 'e-old',
+                  by_title: true,
+                },
+              },
+              { status: 409 },
+            ),
+    });
+    renderPage();
+
+    search('Hades');
+    const results = await screen.findByRole('list', { name: 'Search results' });
+    fireEvent.click(within(results).getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByRole('link')).toHaveAttribute('href', '/entries/e-old');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Add anyway' }));
+    await waitFor(() => {
+      expect(calls.filter((c) => c.path === '/api/quick-add')).toHaveLength(2);
+    });
+    const [first, second] = calls.filter((c) => c.path === '/api/quick-add');
+    expect(first?.body).toMatchObject({ force: false });
+    expect(second?.body).toMatchObject({ force: true });
+  });
+
+  it('has no "Add anyway" for an external ID match', async () => {
+    stubApi({
+      'POST /api/quick-add': () =>
+        Response.json({ detail: { message: 'taken', entry_id: 'e-old' } }, { status: 409 }),
+    });
+    renderPage();
+
+    search('Hades');
+    const results = await screen.findByRole('list', { name: 'Search results' });
+    fireEvent.click(within(results).getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).queryByRole('button', { name: 'Add anyway' })).toBeNull();
   });
 });

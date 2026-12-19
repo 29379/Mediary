@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from mediary.api.deps import Db
 from mediary.hall_of_fame import service
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
-from mediary.hall_of_fame.rules import ListFullError, OverCapError, is_over_cap
+from mediary.hall_of_fame.rules import ListFullError, NotPlayedError, OverCapError, is_over_cap
 from mediary.library import service as library
 from mediary.library.enums import Medium
 from mediary.library.models import Period
@@ -204,7 +204,7 @@ def add_favourite(body: FavouriteIn, db: Db) -> HofOut:
         service.add_favourite(db, session, period, cap, replace=body.replace_session_id)
     except (ListFullError, OverCapError) as error:
         raise _conflict(db, error, service.period_items(db, medium, period.id)) from error
-    except service.NotInListError as error:
+    except (service.NotInListError, NotPlayedError) as error:
         raise HTTPException(422, str(error)) from error
     return hof_out(db, medium)
 

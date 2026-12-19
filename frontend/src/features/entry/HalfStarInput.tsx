@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 
 import { MAX_STARS, STAR_STEP, pickStars, starFill, stepStars } from './stars.ts';
+import './stars.css';
 
 function starsText(value: number | null): string {
   return value === null ? 'Not rated' : `${String(value)} of ${String(MAX_STARS)} stars`;

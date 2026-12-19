@@ -179,7 +179,7 @@ def test_complete_entry_searches_a_manual_entry(sessions: sessionmaker[Session])
     complete_entry(sessions, [steam], None, FakePipeline(), *dated)  # type: ignore[arg-type]
     assert {i.source for i in _work(sessions, dated[0]).external_ids} == {"steam"}
 
-    undated = _quick_add(sessions)
+    undated = _quick_add(sessions, allow_same_title=True)  # a second Hades, confirmed
     result = complete_entry(sessions, [steam], None, FakePipeline(), *undated)  # type: ignore[arg-type]
 
     assert steam.searches == ["Hades", "Hades"]

@@ -16,10 +16,10 @@ def _config(label: str = "All") -> SortPolicyConfig:
     )
 
 
-def test_seed_adds_spreadsheet_order_as_every_default_once(db: Session) -> None:
-    assert service.seed_policies(db) == ["Spreadsheet order"]
+def test_seed_adds_library_order_as_every_default_once(db: Session) -> None:
+    assert service.seed_policies(db) == ["Library order", "Spreadsheet order"]
     assert service.seed_policies(db) == []
-    [policy] = service.list_policies(db)
+    policy = next(p for p in service.list_policies(db) if p.name == "Library order")
     defaults = service.policy_defaults(db)
     assert set(defaults) == {"all", *Medium}
     assert set(defaults.values()) == {policy.id}
@@ -53,12 +53,12 @@ def test_duplicate_policy_name_is_refused(db: Session) -> None:
 
 def test_default_policy_cannot_be_deleted(db: Session) -> None:
     service.seed_policies(db)
-    [seeded] = service.list_policies(db)
+    seeded = next(p for p in service.list_policies(db) if p.name == "Library order")
     with pytest.raises(service.PolicyInUseError):
         service.delete_policy(db, seeded)
     spare = service.create_policy(db, "Spare", _config())
     service.delete_policy(db, spare)
-    assert [p.name for p in service.list_policies(db)] == ["Spreadsheet order"]
+    assert [p.name for p in service.list_policies(db)] == ["Library order", "Spreadsheet order"]
 
 
 def test_resolve_policy_order(db: Session) -> None:

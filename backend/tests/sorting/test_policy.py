@@ -40,8 +40,12 @@ def _item(title: str, **changes: object) -> SortItem:
     return replace(item, **changes)  # type: ignore[arg-type]
 
 
+def _seeded(name: str) -> SortPolicyConfig:
+    return next(p for p in load_sort_defaults().policy if p.name == name).config()
+
+
 def _spreadsheet_order() -> SortPolicyConfig:
-    return load_sort_defaults().policy[0].config()
+    return _seeded("Spreadsheet order")
 
 
 def _sort(items: list[SortItem], policy: SortPolicyConfig | None = None) -> list[Group]:
@@ -84,6 +88,28 @@ def test_spreadsheet_order_groups() -> None:
     ]
     assert _titles(groups)["all_time"] == ["Best game"]  # first matching rule wins
     assert _titles(groups)["unreleased"] == ["Future game"]
+
+
+def test_library_order_groups() -> None:
+    """S9.1: In progress first; 🏆 / ❤️ entries stay in their status group."""
+    items = [
+        _item("Backlog game"),
+        _item("Future game", release_date=date(2027, 1, 1)),
+        _item("Paused game", status=Status.PAUSED),
+        _item("Playing game", status=Status.IN_PROGRESS),
+        _item("Dropped game", status=Status.DROPPED),
+        _item("Best game", status=Status.FINISHED, all_time=True, period_favourite=True),
+    ]
+    groups = sort_items(items, _seeded("Library order"), today=TODAY, unknown_priority=10)
+    assert [group.key for group in groups] == [
+        "in_progress",
+        "paused",
+        "backlog",
+        "unreleased",
+        "finished",
+        "dropped",
+    ]
+    assert _titles(groups)["finished"] == ["Best game"]
 
 
 def test_backlog_sorts_by_score_ascending() -> None:
@@ -250,7 +276,9 @@ def test_group_keys_must_be_unique() -> None:
 def test_default_policies_load() -> None:
     defaults = load_sort_defaults()
     assert defaults.score.unknown_priority == 10
-    [policy] = defaults.policy
-    assert policy.name == "Spreadsheet order"
-    assert set(policy.default_for) == {"all", *Medium}
+    library, spreadsheet = defaults.policy
+    assert (library.name, spreadsheet.name) == ("Library order", "Spreadsheet order")
+    assert set(library.default_for) == {"all", *Medium}
+    assert spreadsheet.default_for == ()
+    policy = spreadsheet
     assert policy.weights == ScoreWeights(length=0.05, priority=1.5, owned=0)

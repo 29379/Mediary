@@ -368,7 +368,8 @@ function Preview({ draft, item }: { draft: PolicyDraft; item: LibraryItem | null
       <section className="editor-section" aria-label="Preview">
         <h3>Preview</h3>
         <p className="muted hint">
-          Click a row in the table to preview its score with these settings.
+          Tick a row in the table to preview its score with these settings (backlog rows first, then
+          the most recently ticked).
         </p>
       </section>
     );

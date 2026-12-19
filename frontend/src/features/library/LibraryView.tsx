@@ -21,6 +21,7 @@ export function LibraryView({
   actions,
   selection,
   checks,
+  forceOpen,
 }: {
   library: LibraryOut;
   medium: Medium;
@@ -29,9 +30,11 @@ export function LibraryView({
   actions?: RowActions | undefined;
   selection?: RowSelection | undefined;
   checks?: RowChecks | undefined;
+  /** Group keys shown open whatever the user's toggles say (while searching). */
+  forceOpen?: ReadonlySet<string> | undefined;
 }) {
   const isPhone = useIsPhone();
-  const collapse = useCollapsedGroups();
+  const collapse = useCollapsedGroups(medium, forceOpen);
   if (library.groups.length === 0) {
     return <p className="muted">Nothing here yet.</p>;
   }

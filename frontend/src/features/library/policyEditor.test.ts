@@ -9,6 +9,7 @@ import {
   isDirty,
   newRuleKey,
   previewBreakdown,
+  previewItem,
   type DraftAction,
   type PolicyDraft,
 } from './policyEditor.ts';
@@ -125,5 +126,35 @@ describe('policy editor state', () => {
     const pinnedRule = [{ key: 'p', label: 'Pinned', pinned: true }];
     expect(groupLabelFor(makeItem({ pin_position: 0 }), pinnedRule)).toBe('Pinned');
     expect(groupLabelFor(makeItem(), pinnedRule)).toBe('Other');
+  });
+});
+
+describe('previewItem (S12.6)', () => {
+  const won = makeItem({ title: 'Outer Wilds', status: 'finished' });
+  const dropped = makeItem({ title: 'Dropped one', status: 'dropped' });
+  const backlogA = makeItem({ title: 'Backlog A', status: 'backlog' });
+  const backlogB = makeItem({ title: 'Backlog B', status: 'backlog' });
+  const groups = [{ items: [won] }, { items: [dropped] }, { items: [backlogA, backlogB] }];
+
+  it('shows nothing until a row is ticked, and nothing again once it is unticked', () => {
+    expect(previewItem(groups, [])).toBeNull();
+    expect(previewItem(groups, [won.entry_id])?.title).toBe('Outer Wilds');
+    expect(previewItem(groups, [])).toBeNull();
+  });
+
+  it('switches between groups: the most recently ticked row wins', () => {
+    expect(previewItem(groups, [won.entry_id, dropped.entry_id])?.title).toBe('Dropped one');
+  });
+
+  it('prefers backlog rows, then the most recently ticked among them', () => {
+    expect(previewItem(groups, [backlogA.entry_id, won.entry_id])?.title).toBe('Backlog A');
+    expect(
+      previewItem(groups, [backlogA.entry_id, backlogB.entry_id, dropped.entry_id])?.title,
+    ).toBe('Backlog B');
+  });
+
+  it('ignores ticks of rows no longer in the library', () => {
+    expect(previewItem(groups, ['gone', won.entry_id])?.title).toBe('Outer Wilds');
+    expect(previewItem(groups, ['gone'])).toBeNull();
   });
 });

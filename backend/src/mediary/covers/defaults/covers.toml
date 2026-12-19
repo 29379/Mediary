@@ -34,8 +34,16 @@ check_above_ratio_change = 0.4
 # The background hue comes from a hash of the title; saturation and lightness are fixed (0-1).
 saturation = 0.45
 lightness = 0.32
-# A TrueType font file; empty = Pillow's built-in font.
+# A TrueType font file; empty = the first of font_fallbacks that exists.
 font_path = ""
+# Fonts tried in order when font_path is empty or missing; Pillow's built-in font (no Polish
+# letters such as ż / ł / ę) is the last resort. Windows, then Linux, then macOS.
+font_fallbacks = [
+    "C:/Windows/Fonts/segoeui.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+]
 # Title text height as a fraction of the tile width; the year is drawn at 70 % of it.
 title_size = 0.09
 # Inner margin as a fraction of the tile width.

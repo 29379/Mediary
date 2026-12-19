@@ -70,6 +70,14 @@ describe('DashboardPage', () => {
       `/entries/${'00000000-0000-0000-0000-000000000001'}`,
     );
     expect(within(hof).getByText('Sekiro')).toBeTruthy();
+    // S9.1: favourites grouped by period, oldest first; the 🏆 entry counts in its year.
+    const periods = within(hof).getAllByRole('region', { name: /^Favourites / });
+    expect(periods.map((p) => p.getAttribute('aria-label'))).toEqual([
+      'Favourites 2024',
+      'Favourites 2025',
+    ]);
+    expect(within(periods[1] as HTMLElement).getByText('Outer Wilds')).toBeTruthy();
+    expect(within(periods[1] as HTMLElement).getByText('Noita <beta>')).toBeTruthy();
 
     const top = await widget('Top per release year');
     const headings = await within(top).findAllByRole('heading', { level: 3 });

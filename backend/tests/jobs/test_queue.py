@@ -102,3 +102,29 @@ def test_list_jobs_active_only(sessions: sessionmaker[Session]) -> None:
     with sessions() as db:
         assert [job.id for job in store.list_jobs(db, active_only=True)] == [active]
         assert {job.id for job in store.list_jobs(db, active_only=False)} == {active, finished}
+
+
+def test_stop_cancels_the_running_job_at_its_next_report(sessions: sessionmaker[Session]) -> None:
+    """S15 note: stopping the server during a long enrichment job used to wait for all of it."""
+    import threading
+    import time
+
+    jobs = JobQueue(sessions)
+    jobs.start()
+    started = threading.Event()
+
+    def endless(context: JobContext) -> None:
+        started.set()
+        while True:  # a long job: one progress report per item
+            context.report(0.1, "working")
+            time.sleep(0.01)
+
+    job_id = jobs.submit("enrichment", endless)
+    assert started.wait(5)
+    began = time.monotonic()
+    jobs.stop(timeout=5)
+    assert time.monotonic() - began < 5
+
+    job = _job(sessions, job_id)
+    assert job.status is JobStatus.FAILED
+    assert "shutdown" in (job.message or "")

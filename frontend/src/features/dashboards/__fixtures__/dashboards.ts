@@ -122,6 +122,21 @@ export function hallOfFameOut(mode: PeriodMode, period: string | null = null): H
     kind: 'hall-of-fame',
     all_time: [OUTER_WILDS],
     favourites: [SEKIRO],
+    favourites_by_period: [
+      {
+        period_id: 'p-2024',
+        period_name: '2024',
+        items: [{ ...SEKIRO, period_name: '2024' }],
+      },
+      {
+        period_id: 'p-2025',
+        period_name: '2025',
+        items: [
+          { ...OUTER_WILDS, period_name: '2025' },
+          { ...NOITA, tier: 'period', period_name: '2025' },
+        ],
+      },
+    ],
   };
 }
 

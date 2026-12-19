@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, useParams, useSearchParams } from 'react-router';
 
 import {
@@ -18,6 +18,8 @@ import { useApiTask, usePolicies, useRowActions, useViews, viewsKey } from './li
 import { LibraryView } from './LibraryView.tsx';
 import { ITEM_NOUN, MEDIUM_CHIPS, enabledMedium } from './media.ts';
 import { PolicyEditor } from './PolicyEditor.tsx';
+import { filterGroups } from './librarySearch.ts';
+import { previewItem } from './policyEditor.ts';
 import { useLibrary } from './useLibrary.ts';
 import { ViewSwitcher } from './ViewSwitcher.tsx';
 import { useWorkingView, viewBody } from './workingView.ts';
@@ -112,8 +114,18 @@ function MediumLibrary({ medium }: { medium: Medium }) {
   const rows = useRowActions();
   const viewTask = useApiTask([viewsKey(medium)]);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  // Ticked rows in tick order: the bulk actions use them, and the policy preview picks one.
+  const [tickOrder, setTickOrder] = useState<readonly string[]>([]);
+  const checked = useMemo(() => new Set(tickOrder), [tickOrder]);
+  const [query, setQuery] = useState('');
+  const shown = useMemo(
+    () => library.data && { ...library.data, groups: filterGroups(library.data.groups, query) },
+    [library.data, query],
+  );
+  const searchOpen = useMemo(
+    () => (query.trim() && shown ? new Set(shown.groups.map((g) => g.key)) : undefined),
+    [query, shown],
+  );
   const refetch = useBulkRefetch();
 
   const selectView = (id: string | null) => {
@@ -150,16 +162,12 @@ function MediumLibrary({ medium }: { medium: Medium }) {
   };
 
   const editing = !isPhone && working.layout === 'table';
-  const selectedItem = library.data ? findItem(library.data.groups, selectedId) : null;
+  const selectedItem = library.data ? previewItem(library.data.groups, tickOrder) : null;
   const allIds = library.data?.groups.flatMap((g) => g.items.map((i) => i.entry_id)) ?? [];
   const toggleChecked = (entryId: string) => {
-    setChecked((before) => {
-      const next = new Set(before);
-      if (!next.delete(entryId)) {
-        next.add(entryId);
-      }
-      return next;
-    });
+    setTickOrder((before) =>
+      before.includes(entryId) ? before.filter((id) => id !== entryId) : [...before, entryId],
+    );
   };
   const titleOf = (entryId: string) =>
     (library.data && findItem(library.data.groups, entryId)?.title) ?? entryId;
@@ -170,6 +178,16 @@ function MediumLibrary({ medium }: { medium: Medium }) {
       <div className="library-main">
         <div className="library-toolbar">
           <MediumChips />
+          <input
+            type="search"
+            className="library-search"
+            aria-label="Search the library"
+            placeholder="Search titles"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+            }}
+          />
           <ViewSwitcher
             views={views.data ?? []}
             selected={view}
@@ -238,31 +256,31 @@ function MediumLibrary({ medium }: { medium: Medium }) {
                 total={allIds.length}
                 busy={refetch.running}
                 onRefetch={() => {
-                  refetch.start([...checked]);
-                  setChecked(new Set());
+                  refetch.start([...tickOrder]);
+                  setTickOrder([]);
                 }}
                 onSelectAll={() => {
-                  setChecked(new Set(allIds));
+                  setTickOrder(allIds);
                 }}
                 onClear={() => {
-                  setChecked(new Set());
+                  setTickOrder([]);
                 }}
               />
             )}
-            <LibraryView
-              library={library.data}
-              medium={medium}
-              layout={working.layout}
-              columns={working.columns}
-              actions={editing ? rows.actions : undefined}
-              selection={{
-                selectedId,
-                onSelect: (item) => {
-                  setSelectedId(item.entry_id);
-                },
-              }}
-              checks={editing ? { checked, toggle: toggleChecked } : undefined}
-            />
+            {query.trim() && shown?.groups.length === 0 ? (
+              <p className="muted">No titles match “{query.trim()}”.</p>
+            ) : (
+              <LibraryView
+                library={shown ?? library.data}
+                forceOpen={searchOpen}
+                medium={medium}
+                layout={working.layout}
+                columns={working.columns}
+                actions={editing ? rows.actions : undefined}
+                selection={{ selectedId: selectedItem?.entry_id ?? null }}
+                checks={editing ? { checked, toggle: toggleChecked } : undefined}
+              />
+            )}
           </>
         )}
       </div>

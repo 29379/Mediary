@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { fakeApi } from '../../shared/api/__fixtures__/fakeApi.ts';
 import type { LibraryOut } from '../../shared/api/client.ts';
 import { LIBRARY, makeItem } from './__fixtures__/library.ts';
-import { useRowActions } from './libraryApi.ts';
+import { makeEntry, makeSession } from '../entry/__fixtures__/entry.ts';
+import { ratedSessionId, useRowActions } from './libraryApi.ts';
 import { libraryQueryKey } from './useLibrary.ts';
 
 describe('useRowActions', () => {
@@ -41,5 +42,55 @@ describe('useRowActions', () => {
         }),
       );
     });
+  });
+
+  it('rates inline: writes the session the row shows, the latest rated one (S13.3)', async () => {
+    const rated = makeSession({ id: 's-rated', sequence: 0, quality: 4, enjoyment: 3 });
+    const replay = makeSession({
+      id: 's-replay',
+      sequence: 1,
+      status: 'backlog',
+      quality: null,
+      enjoyment: null,
+    });
+    const entry = makeEntry({ id: 'e-1', sessions: [replay, rated] });
+    const { calls } = fakeApi({
+      'GET /api/entries/*': entry,
+      'PATCH /api/sessions/*': entry,
+      'GET /api/library': LIBRARY,
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useRowActions(), { wrapper });
+
+    act(() => {
+      result.current.actions.setRating(makeItem({ entry_id: 'e-1' }), 'enjoyment', 4.5);
+    });
+    await waitFor(() => {
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          method: 'PATCH',
+          path: '/api/sessions/s-rated',
+          body: { enjoyment: 4.5, confirm_split: false },
+        }),
+      );
+    });
+  });
+});
+
+describe('ratedSessionId', () => {
+  const session = (id: string, sequence: number, quality: number | null = null) => ({
+    id,
+    sequence,
+    quality,
+    enjoyment: null,
+  });
+
+  it('picks the latest rated session, else the latest one', () => {
+    expect(ratedSessionId([session('a', 0, 3), session('b', 1, 4), session('c', 2)])).toBe('b');
+    expect(ratedSessionId([session('a', 0), session('b', 1)])).toBe('b');
+    expect(ratedSessionId([])).toBeUndefined();
   });
 });

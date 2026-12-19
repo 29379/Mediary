@@ -1816,6 +1816,11 @@ export interface components {
       message: string;
       /** Entry Id */
       entry_id: string | null;
+      /**
+       * By Title
+       * @default false
+       */
+      by_title: boolean;
     };
     /** DuplicateResponse */
     DuplicateResponse: {
@@ -1857,6 +1862,11 @@ export interface components {
       };
       /** Priority */
       priority?: number | null;
+      /**
+       * Force
+       * @default false
+       */
+      force: boolean;
     };
     /** EntryOut */
     EntryOut: {
@@ -1973,6 +1983,8 @@ export interface components {
       all_time: components['schemas']['ItemOut'][];
       /** Favourites */
       favourites: components['schemas']['ItemOut'][];
+      /** Favourites By Period */
+      favourites_by_period: components['schemas']['PeriodFavouritesOut'][];
     };
     /** Health */
     Health: {
@@ -2250,6 +2262,18 @@ export interface components {
      * @enum {string}
      */
     Medium: 'game' | 'book' | 'film' | 'tv' | 'album';
+    /** PeriodFavouritesOut */
+    PeriodFavouritesOut: {
+      /**
+       * Period Id
+       * Format: uuid
+       */
+      period_id: string;
+      /** Period Name */
+      period_name: string;
+      /** Items */
+      items: components['schemas']['ItemOut'][];
+    };
     /** PeriodInfoOut */
     PeriodInfoOut: {
       /**
@@ -2426,6 +2450,11 @@ export interface components {
       };
       /** Priority */
       priority?: number | null;
+      /**
+       * Force
+       * @default false
+       */
+      force: boolean;
       done?: components['schemas']['DoneIn'] | null;
     };
     /** QuickAddOut */

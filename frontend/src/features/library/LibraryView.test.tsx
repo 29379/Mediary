@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { stubViewport } from '../../shared/ui/__fixtures__/matchMedia.ts';
-import { LIBRARY } from './__fixtures__/library.ts';
+import { LIBRARY, makeItem, openAllGroups } from './__fixtures__/library.ts';
 import { LibraryView } from './LibraryView.tsx';
 
 function renderView(layout: 'table' | 'grid' = 'table') {
@@ -19,6 +19,10 @@ function groupToggle(name: RegExp) {
 }
 
 describe('LibraryView', () => {
+  beforeEach(() => {
+    openAllGroups();
+  });
+
   it('renders the groups in order with their counts and rows', () => {
     stubViewport(1280);
     renderView();
@@ -113,5 +117,39 @@ describe('LibraryView', () => {
     expect(within(unreleased).getByText('Future Game')).toBeInTheDocument();
     expect(within(unreleased).getByText('– · Backlog')).toBeInTheDocument();
     expect(document.querySelector('img.cover-tile')?.getAttribute('src')).toContain('kind=tile');
+  });
+
+  it('starts collapsed except In progress, and remembers toggles per medium (S9.1)', () => {
+    stubViewport(1280);
+    window.localStorage.clear();
+    const playing = makeItem({ title: 'Playing Now', status: 'in_progress' });
+    const library = {
+      ...LIBRARY,
+      groups: [
+        { key: 'in_progress', label: 'In progress', count: 1, items: [playing] },
+        ...LIBRARY.groups,
+      ],
+    };
+    const view = (medium: 'game' | 'film') => (
+      <MemoryRouter>
+        <LibraryView library={{ ...library, medium }} medium={medium} layout="table" />
+      </MemoryRouter>
+    );
+    const { rerender, unmount } = render(view('game'));
+
+    expect(groupToggle(/In progress/)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Playing Now')).toBeInTheDocument();
+    expect(groupToggle(/Backlog/)).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Silent Hill')).not.toBeInTheDocument();
+
+    fireEvent.click(groupToggle(/Backlog/));
+    expect(screen.getByText('Silent Hill')).toBeInTheDocument();
+
+    rerender(view('film'));
+    expect(groupToggle(/Backlog/)).toHaveAttribute('aria-expanded', 'false');
+
+    unmount();
+    render(view('game'));
+    expect(groupToggle(/Backlog/)).toHaveAttribute('aria-expanded', 'true');
   });
 });

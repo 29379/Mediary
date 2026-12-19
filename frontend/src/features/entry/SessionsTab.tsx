@@ -218,6 +218,7 @@ function SessionCard({
   const range = dateRange(session);
   const periodId = session.period_id;
   const isFavourite = periodId !== null && session.favourite_in.includes(periodId);
+  const notPlayed = session.status === 'backlog';
   return (
     <li className="session-card" aria-label={`Session ${String(number)}`}>
       <div className="session-head">
@@ -278,8 +279,14 @@ function SessionCard({
             <button
               type="button"
               aria-pressed={isFavourite}
-              disabled={periodId === null || actions.pending}
-              title={periodId === null ? 'Set a period first' : undefined}
+              disabled={periodId === null || actions.pending || (notPlayed && !isFavourite)}
+              title={
+                periodId === null
+                  ? 'Set a period first'
+                  : notPlayed && !isFavourite
+                    ? 'Only a played session (not Backlog) can be a period favourite'
+                    : undefined
+              }
               onClick={() => {
                 if (periodId !== null) {
                   actions.toggleFavourite(

@@ -16,9 +16,26 @@
 # The PRIORITY assumed for an entry without one (1 = most wanted), flagged in the breakdown.
 unknown_priority = 10
 
+# The default (manual testing S9.1, 19/12/2026): what is being played first, and no 🏆 / ❤️
+# groups; those are on the dashboards. Migration 0009 adds it to existing databases with the
+# same groups (a test keeps the two equal).
+[[policy]]
+name = "Library order"
+default_for = ["all", "game", "book", "film", "tv", "album"]
+weights = { length = 0.05, priority = 1.5, owned = 0.0 }
+sort = [{ key = "score" }]
+groups = [
+    { key = "in_progress", label = "In progress", status = ["in_progress"] },
+    { key = "paused", label = "Paused", status = ["paused"] },
+    { key = "backlog", label = "Backlog", status = ["backlog"], unreleased = false },
+    { key = "unreleased", label = "Unreleased", status = ["backlog"], unreleased = true },
+    { key = "finished", label = "Finished", status = ["finished"] },
+    { key = "dropped", label = "Dropped", status = ["dropped"] },
+]
+
+# The spreadsheet's order (README §5 before 19/12/2026), still selectable.
 [[policy]]
 name = "Spreadsheet order"
-default_for = ["all", "game", "book", "film", "tv", "album"]
 weights = { length = 0.05, priority = 1.5, owned = 0.0 }
 sort = [{ key = "score" }]
 groups = [

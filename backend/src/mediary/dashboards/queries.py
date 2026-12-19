@@ -98,9 +98,19 @@ class Scatter:
 
 
 @dataclass(frozen=True)
+class PeriodFavourites:
+    """One PERIOD's favourites: its 🏆 entries played in it (🏆 order), then its ❤️ list."""
+
+    period_id: uuid.UUID
+    period_name: str
+    items: tuple[Item, ...]
+
+
+@dataclass(frozen=True)
 class HofTables:
     all_time: tuple[Item, ...]  # the whole 🏆 list, in its order
     favourites: tuple[Item, ...]  # the scope's 🏆 entries, then its ❤️ ones
+    by_period: tuple[PeriodFavourites, ...] = ()  # chronological; empty periods left out
 
 
 @dataclass(frozen=True)
@@ -291,7 +301,48 @@ def hof_tables(facts: Facts, scope: Scope) -> HofTables:
             )
         )
         seen.add(favourite.entry_id)
-    return HofTables(all_time, tuple(favourites))
+    return HofTables(all_time, tuple(favourites), favourites_by_period(facts, scope))
+
+
+def favourites_by_period(facts: Facts, scope: Scope) -> tuple[PeriodFavourites, ...]:
+    """The favourites grouped by the PERIOD they were favourites in, oldest first (S9.1, as the
+    spreadsheet's yearly sheets): a 🏆 entry counts in every PERIOD it has a played (not Backlog)
+    SESSION in, before that PERIOD's ❤️ list. Played + a PERIOD: only that one. Release + a year:
+    only entries released that year."""
+    entries = {entry.id: entry for entry in facts.entries}
+    sessions = {s.id: s for entry in facts.entries for s in entry.sessions}
+    on_list = sorted(facts.all_time, key=lambda entry_id: facts.all_time[entry_id])
+    only = scope.period_id if scope.mode is PeriodMode.PLAYED else None
+    groups: list[PeriodFavourites] = []
+    for period in facts.periods:
+        if only is not None and period.id != only:
+            continue
+        items: list[Item] = []
+        seen: set[uuid.UUID] = set()
+        for entry_id in on_list:
+            entry = entries.get(entry_id)
+            if entry is None or not _in_scope(entry, Scope(scope.mode, year=scope.year)):
+                continue
+            played = [
+                s
+                for s in entry.sessions
+                if s.period_id == period.id and s.status is not Status.BACKLOG
+            ]
+            if played:
+                items.append(make_item(facts, entry, played[-1], period_name=period.name))
+                seen.add(entry_id)
+        for favourite in facts.favourites:
+            entry = entries.get(favourite.entry_id)
+            if favourite.period_id != period.id or entry is None or entry.id in seen:
+                continue
+            if scope.mode is PeriodMode.RELEASE and not _in_scope(entry, scope):
+                continue
+            session = sessions[favourite.session_id]
+            items.append(make_item(facts, entry, session, period_name=period.name))
+            seen.add(entry.id)
+        if items:
+            groups.append(PeriodFavourites(period.id, period.name, tuple(items)))
+    return tuple(groups)
 
 
 def _played_session(entry: EntryFact, period_id: uuid.UUID | None) -> SessionFact | None:

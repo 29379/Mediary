@@ -22,8 +22,16 @@ gap = 4
 header_height = 64
 background = "#1a1d23"
 header_colour = "#e8eaed"
-# A TrueType font file; empty = Pillow's built-in font.
+# A TrueType font file; empty = the first of font_fallbacks that exists.
 font_path = ""
+# Fonts tried in order when font_path is empty or missing; Pillow's built-in font (no Polish
+# letters such as ż / ł / ę) is the last resort. Windows, then Linux, then macOS.
+font_fallbacks = [
+    "C:/Windows/Fonts/segoeui.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+]
 # Text sizes in pixels: the list name, tier labels, and rank numbers on RANKING tiles.
 header_size = 32
 label_size = 40

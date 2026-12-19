@@ -7,6 +7,7 @@ from mediary.library.enums import DatePrecision, Medium, PeriodKind, Status
 from mediary.library.models import Entry, EntrySession, Period, Work
 from mediary.library.rules import (
     assign_period,
+    dates_in_order,
     ensure_yearly_period,
     entry_status,
     latest_session,
@@ -154,3 +155,28 @@ def test_new_yearly_period_is_saved_with_the_session(db: Session) -> None:
     assert stored.name == "2026"
     assert db.get(EntrySession, session.id) is not None
     assert session.period_id == stored.id
+
+
+D, M, Y, U = DatePrecision.DAY, DatePrecision.MONTH, DatePrecision.YEAR, DatePrecision.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("start", "start_precision", "finish", "finish_precision", "expected"),
+    [
+        (date(2026, 12, 1), M, date(1900, 1, 1), Y, False),  # S13.2: Dec 2026 → 1900
+        (date(2025, 3, 2), D, date(2025, 3, 1), D, False),
+        (date(2025, 3, 20), D, date(2025, 3, 1), M, True),  # same month at the coarser precision
+        (date(2026, 12, 1), M, date(2026, 1, 1), Y, True),  # same year
+        (date(2025, 1, 1), D, date(2025, 1, 1), D, True),
+        (date(2026, 1, 1), D, None, U, True),
+        (date(2026, 1, 1), U, date(1990, 1, 1), D, True),
+    ],
+)
+def test_dates_in_order(
+    start: date | None,
+    start_precision: DatePrecision,
+    finish: date | None,
+    finish_precision: DatePrecision,
+    expected: bool,
+) -> None:
+    assert dates_in_order(start, start_precision, finish, finish_precision) is expected

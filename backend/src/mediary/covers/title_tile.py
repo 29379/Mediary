@@ -2,6 +2,8 @@
 
 import colorsys
 import hashlib
+from collections.abc import Sequence
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -45,8 +47,8 @@ def render_title_tile(
     margin = round(width * settings.margin)
     title_px = max(8, round(width * settings.title_size))
     year_px = max(6, round(title_px * 0.7))
-    title_font = _font(settings.font_path, title_px)
-    year_font = _font(settings.font_path, year_px)
+    title_font = load_font(settings.font_path, settings.font_fallbacks, title_px)
+    year_font = load_font(settings.font_path, settings.font_fallbacks, year_px)
     line_height = round(title_px * 1.2)
     year_text = str(year) if year is not None else ""
     year_height = round(year_px * 1.6) if year_text else 0
@@ -102,7 +104,16 @@ def wrap(
     return kept
 
 
-def _font(path: str, size: int) -> Font:
+def font_file(path: str, fallbacks: Sequence[str]) -> str | None:
+    """The TrueType file to draw with: `path` when set, else the first fallback that exists.
+    None means Pillow's built-in font, which lacks Polish letters (S8.4)."""
     if path:
-        return ImageFont.truetype(path, size)
+        return path
+    return next((candidate for candidate in fallbacks if Path(candidate).is_file()), None)
+
+
+def load_font(path: str, fallbacks: Sequence[str], size: int) -> Font:
+    found = font_file(path, fallbacks)
+    if found is not None:
+        return ImageFont.truetype(found, size)
     return ImageFont.load_default(size)

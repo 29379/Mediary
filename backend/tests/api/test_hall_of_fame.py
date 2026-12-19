@@ -51,7 +51,8 @@ def test_all_time_full_gives_409_then_replace(app_client: TestClient) -> None:
         ("B", 0),
         ("C", 1),
     ]
-    assert library_titles(app_client)["all_time"] == ["B", "C"]
+    # S9.1 / S12.4: no 🏆 group in the default library order; the entries keep their status group.
+    assert library_titles(app_client)["backlog"] == ["A", "B", "C"]
     assert app_client.get(f"/api/entries/{c['id']}").json()["hof"]["all_time_position"] == 1
 
     removed = app_client.delete(f"/api/hall-of-fame/all-time/{b['id']}").json()
@@ -98,7 +99,7 @@ def test_period_favourites(app_client: TestClient) -> None:
     assert added.status_code == 200
     [period] = added.json()["periods"]
     assert period["period_name"] == "2024"
-    assert library_titles(app_client)["period_favourites"] == ["First"]
+    assert library_titles(app_client)["finished"] == ["First", "Second"]  # no ❤️ group (S9.1)
 
     full = app_client.post("/api/hall-of-fame/period-favourites", json={"session_id": s2["id"]})
     assert full.status_code == 409
@@ -131,3 +132,19 @@ def test_deleting_an_entry_renumbers_the_list(app_client: TestClient) -> None:
     app_client.delete(f"/api/entries/{a['id']}")
     state = app_client.get("/api/hall-of-fame").json()
     assert [(i["title"], i["position"]) for i in state["all_time"]["items"]] == [("B", 0)]
+
+
+def test_a_backlog_session_cannot_be_a_period_favourite(app_client: TestClient) -> None:
+    """Stage 13 note: Toy Story 2's Backlog session could be added to the period favourites."""
+    entry = add_game(app_client, "Toy Story 2")
+    session_id = entry["sessions"][0]["id"]
+    app_client.patch(
+        f"/api/sessions/{session_id}", json={"start_date": "2024-05-01"}
+    ).raise_for_status()
+    body = {"session_id": session_id}
+    refused = app_client.post("/api/hall-of-fame/period-favourites", json=body)
+    assert refused.status_code == 422
+    assert "period favourite" in refused.json()["detail"]
+
+    app_client.patch(f"/api/sessions/{session_id}", json={"status": "in_progress"})
+    assert app_client.post("/api/hall-of-fame/period-favourites", json=body).status_code == 200

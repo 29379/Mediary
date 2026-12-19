@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from mediary.hall_of_fame.models import PeriodFavourite
 from mediary.hall_of_fame.service import renumber_all_time, renumber_period
+from mediary.imports.matching import normalise_title
 from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status, Want
 from mediary.library.models import (
     Copy,
@@ -29,7 +30,13 @@ from mediary.library.models import (
     Work,
     WorkExternalId,
 )
-from mediary.library.rules import assign_period, new_entry, queue_replay, stars_to_rating
+from mediary.library.rules import (
+    assign_period,
+    dates_in_order,
+    new_entry,
+    queue_replay,
+    stars_to_rating,
+)
 
 # --- Errors ----------------------------------------------------------------------------------
 
@@ -41,8 +48,20 @@ class NotFoundError(LookupError):
 class DuplicateWorkError(ValueError):
     """An external ID of the new WORK already belongs to another one."""
 
+    by_title = False  # True: only the title (+ year) matched, so the user may add it anyway
+
     def __init__(self, source: str, value: str, entry_id: uuid.UUID | None) -> None:
         super().__init__(f"{source}:{value} already belongs to another entry")
+        self.entry_id = entry_id
+
+
+class SameTitleError(DuplicateWorkError):
+    """A WORK of the same MEDIUM with the same title (and year, when both are known) exists."""
+
+    by_title = True
+
+    def __init__(self, title: str, entry_id: uuid.UUID | None) -> None:
+        ValueError.__init__(self, f"{title} is already in the library")
         self.entry_id = entry_id
 
 
@@ -125,6 +144,7 @@ class NewWork:
     external_ids: Mapping[str, str] | None = None
     details: Mapping[str, Any] | None = None
     priority: int | None = None
+    allow_same_title: bool = False  # the user confirmed it is not the same WORK
 
 
 def normalise_date(
@@ -154,6 +174,10 @@ def create_entry(db: Session, new: NewWork) -> Entry:
         if taken is not None:
             raise DuplicateWorkError(source, value, taken[1])
     release_date, precision = normalise_date(new.release_date, new.release_precision)
+    if not new.allow_same_title:
+        same = same_title_entry(db, new.medium, new.title, release_date)
+        if same is not None:
+            raise SameTitleError(new.title, same)
     work = Work(
         medium=new.medium,
         original_title=new.title,
@@ -168,6 +192,25 @@ def create_entry(db: Session, new: NewWork) -> Entry:
     db.add(entry)
     db.flush()
     return entry
+
+
+def same_title_entry(
+    db: Session, medium: Medium, title: str, release: date | None
+) -> uuid.UUID | None:
+    """The ENTRY of a WORK with the README fingerprint of the new one: same MEDIUM and
+    normalised title (original or Polish), and the same release year when both are known."""
+    key = normalise_title(title)
+    rows = db.execute(
+        select(Work.original_title, Work.polish_title, Work.release_date, Entry.id)
+        .join(Entry, Entry.work_id == Work.id)
+        .where(Work.medium == medium)
+    )
+    for original, polish, released, entry_id in rows:
+        if key not in {normalise_title(original), normalise_title(polish or "")}:
+            continue
+        if release is None or released is None or release.year == released.year:
+            return entry_id
+    return None
 
 
 def entries_by_external_id(
@@ -265,9 +308,7 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
     unknown = set(changes) - SESSION_FIELDS
     if unknown:
         raise ValueError(f"unknown session fields: {sorted(unknown)}")
-    if "status" in changes:
-        session.status = Status(changes["status"])
-    dates_changed = False
+    new_dates: dict[str, tuple[date | None, DatePrecision]] = {}
     for which in ("start", "finish"):
         if f"{which}_date" in changes or f"{which}_precision" in changes:
             day = changes.get(f"{which}_date", getattr(session, f"{which}_date"))
@@ -276,10 +317,17 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
                 if f"{which}_date" in changes
                 else getattr(session, f"{which}_precision")
             )
-            value, precision = normalise_date(day, DatePrecision(precision))
-            setattr(session, f"{which}_date", value)
-            setattr(session, f"{which}_precision", precision)
-            dates_changed = True
+            new_dates[which] = normalise_date(day, DatePrecision(precision))
+    start = new_dates.get("start", (session.start_date, session.start_precision))
+    finish = new_dates.get("finish", (session.finish_date, session.finish_precision))
+    if new_dates and not dates_in_order(*start, *finish):
+        raise ValueError("the finish date is before the start date")
+    if "status" in changes:
+        session.status = Status(changes["status"])
+    for which, (value, precision) in new_dates.items():
+        setattr(session, f"{which}_date", value)
+        setattr(session, f"{which}_precision", precision)
+    dates_changed = bool(new_dates)
     for rating in ("quality", "enjoyment"):
         if rating in changes:
             setattr(session, rating, _rating(changes[rating]))

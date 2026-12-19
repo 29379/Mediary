@@ -52,13 +52,15 @@ function MediumPicker({ medium, onChange }: { medium: Medium; onChange: (m: Medi
   );
 }
 
-/** The 409 answer: the external ID already belongs to an entry. */
-function duplicateEntry(error: Error | null): string | null {
+/** The 409 answer: an external ID, or only the title (+ year), matches an entry you have. */
+function duplicateEntry(error: Error | null): { entryId: string; byTitle: boolean } | null {
   if (!(error instanceof ApiError) || error.status !== 409) {
     return null;
   }
-  const entryId = (error.detail as { entry_id?: unknown } | undefined)?.entry_id;
-  return typeof entryId === 'string' ? entryId : null;
+  const detail = error.detail as { entry_id?: unknown; by_title?: unknown } | undefined;
+  return typeof detail?.entry_id === 'string'
+    ? { entryId: detail.entry_id, byTitle: detail.by_title === true }
+    : null;
 }
 
 function TargetSummary({
@@ -256,7 +258,23 @@ function QuickAddForm({
       {add.error && (
         <p role="alert" className="error">
           {add.error.message}{' '}
-          {owner && <Link to={`/entries/${owner}`}>Open the entry you already have</Link>}
+          {owner && <Link to={`/entries/${owner.entryId}`}>Open the entry you already have</Link>}
+          {owner?.byTitle && (
+            <button
+              type="button"
+              disabled={add.isPending}
+              onClick={() => {
+                add.mutate(
+                  { ...quickAddBody(medium, target, form), force: true },
+                  {
+                    onSuccess: onAdded,
+                  },
+                );
+              }}
+            >
+              Add anyway
+            </button>
+          )}
         </p>
       )}
       <div className="form-actions">

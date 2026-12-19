@@ -83,7 +83,7 @@ export function quickAddBody(
   target: QuickAddTarget,
   state: QuickAddState,
 ): QuickAddIn {
-  const base = { medium, details: {}, ...work(target, state) };
+  const base = { medium, details: {}, force: false, ...work(target, state) };
   if (state.mode === 'backlog') {
     return { ...base, priority: state.priority };
   }

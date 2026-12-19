@@ -27,7 +27,7 @@ import type { GroupCollapse } from './useCollapsedGroups.ts';
 
 export interface RowSelection {
   readonly selectedId: string | null;
-  readonly onSelect: (item: LibraryItem) => void;
+  readonly onSelect?: (item: LibraryItem) => void;
 }
 
 /** Multi-select for bulk actions (a checkbox per row). */
@@ -83,7 +83,7 @@ function PlainRow({ item, columns, actions, selection, checks }: RowProps) {
     <tr
       className={rowClass(item, selection)}
       onClick={() => {
-        selection?.onSelect(item);
+        selection?.onSelect?.(item);
       }}
     >
       {actions && <td className="col-drag" />}
@@ -109,7 +109,7 @@ function PinnedRow({ item, columns, actions, selection, checks }: RowProps) {
       className={`${rowClass(item, selection)}${isDragging ? ' dragging' : ''}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onClick={() => {
-        selection?.onSelect(item);
+        selection?.onSelect?.(item);
       }}
     >
       <td className="col-drag">
