@@ -253,3 +253,25 @@ def test_stats_and_explorer(app_client: TestClient) -> None:
     unknown = "00000000-0000-0000-0000-000000000000"
     assert app_client.get(f"{base}/explorer", params={"subject": unknown}).status_code == 404
     assert app_client.get(f"/api/side-datasets/{unknown}/stats").status_code == 404
+
+
+def test_saving_small_sample_n_recomputes_the_stars(app_client: TestClient) -> None:
+    """S20.3 (round 2): a new n moves the * mark at once."""
+    created = _dataset(app_client)
+    base = f"/api/side-datasets/{created['id']}"
+    app_client.put(
+        f"{base}/dictionary", json=[{"category": "Main", "group": "Main", "source": "Base"}]
+    )
+    sid = app_client.post(f"{base}/subjects", json={"label": "Elden Ring"}).json()["id"]
+    for name in ("Margit", "Godrick", "Rennala"):
+        _item(app_client, base, sid, name, 4)
+
+    def starred() -> bool:
+        rows = app_client.get(f"{base}/stats").json()["perspectives"][-1]["rows"]
+        flag: bool = rows[0]["stats"]["small_sample"]
+        return flag
+
+    assert starred()  # n = 3 < 10
+    params = {**created["parameters"], "small_sample_n": 3}
+    app_client.put(f"{base}/parameters", json=params).raise_for_status()
+    assert not starred()

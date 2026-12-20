@@ -22,6 +22,7 @@ from mediary.library import service
 from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status, Want
 from mediary.library.listing import build_item, cover_urls
 from mediary.library.media import load_media_settings
+from mediary.library.merge import MergeError, merge_entries
 from mediary.library.models import Copy, Entry, EntrySession
 from mediary.library.rules import latest_session, rating_to_stars, representative_ratings
 from mediary.preferences.service import display_title, load_preferences
@@ -405,6 +406,28 @@ def update_entry(entry_id: uuid.UUID, body: EntryPatch, db: Db) -> EntryOut:
 def delete_entry(entry_id: uuid.UUID, db: Db) -> Response:
     service.delete_entry(db, _entry(db, entry_id))
     return Response(status_code=204)
+
+
+class MergeIn(BaseModel):
+    target_entry_id: uuid.UUID  # the entry that is kept
+
+
+class MergeOut(BaseModel):
+    entry: EntryOut  # the kept entry, after the merge
+    moved: dict[str, int]  # what moved, e.g. {"sessions": 2, "copies": 1}
+    kept: list[str]  # the kept entry's own values that won, e.g. "steam ID 292030"
+
+
+@router.post("/{entry_id}/merge", responses={422: {"description": "not mergeable"}})
+def merge_entry(entry_id: uuid.UUID, body: MergeIn, db: Db) -> MergeOut:
+    """Merge this ENTRY (a duplicate) into `target_entry_id` and delete it with its WORK (K.10).
+    Sessions, copies, IDs, covers, 🏆, tier-list tiles and side-dataset links move over."""
+    source, target = _entry(db, entry_id), _entry(db, body.target_entry_id)
+    try:
+        report = merge_entries(db, source, target)
+    except MergeError as error:
+        raise HTTPException(422, str(error)) from error
+    return MergeOut(entry=entry_out(db, target.id), moved=report.moved, kept=report.kept)
 
 
 # --- Sessions --------------------------------------------------------------------------------

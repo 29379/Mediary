@@ -44,6 +44,37 @@ describe('useRowActions', () => {
     });
   });
 
+  it('a status edit marks the cached entry page and dashboards stale (S13.11)', async () => {
+    const entry = makeEntry({ id: 'e-1', sessions: [makeSession({ id: 's-1', sequence: 0 })] });
+    fakeApi({
+      'GET /api/entries/*': entry,
+      'PATCH /api/sessions/*': entry,
+      'GET /api/library': LIBRARY,
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const cachedKeys = [
+      ['entry', 'e-1'],
+      ['hall-of-fame', 'game'],
+      ['dashboards', 'widget'],
+    ];
+    for (const key of cachedKeys) {
+      client.setQueryData(key, {});
+    }
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useRowActions(), { wrapper });
+
+    act(() => {
+      result.current.actions.setStatus(makeItem({ entry_id: 'e-1' }), 'finished');
+    });
+    await waitFor(() => {
+      for (const key of cachedKeys) {
+        expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+      }
+    });
+  });
+
   it('rates inline: writes the session the row shows, the latest rated one (S13.3)', async () => {
     const rated = makeSession({ id: 's-rated', sequence: 0, quality: 4, enjoyment: 3 });
     const replay = makeSession({

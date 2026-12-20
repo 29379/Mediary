@@ -99,8 +99,11 @@ def table_csv(rows: list[Row], columns: list[str]) -> str:
     return buffer.getvalue()
 
 
-def write_full_export(engine: Engine, data_dir: Path, now: datetime | None = None) -> StoredFile:
-    """Write `data/exports/mediary-export-<time>.zip` and describe it."""
+def write_full_export(
+    engine: Engine, data_dir: Path, keep: int, now: datetime | None = None
+) -> StoredFile:
+    """Write `data/exports/mediary-export-<time>.zip`, keep the newest `keep` (K.12) and
+    describe the new one."""
     now = now or utcnow()
     document = collect_export(engine, now)
     folder = exports_dir(data_dir)
@@ -117,6 +120,7 @@ def write_full_export(engine: Engine, data_dir: Path, now: datetime | None = Non
             # utf-8-sig: Excel reads the BOM and shows Polish letters correctly.
             archive.writestr(f"csv/{name}.csv", table_csv(rows, columns[name]).encode("utf-8-sig"))
     partial.replace(target)
+    EXPORT_FILES.prune(folder, keep)
     return describe(target)
 
 

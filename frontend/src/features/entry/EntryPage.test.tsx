@@ -12,6 +12,7 @@ import {
   makeHof,
   makeSession,
 } from './__fixtures__/entry.ts';
+import { makeItem } from '../library/__fixtures__/library.ts';
 import { EntryPage } from './EntryPage.tsx';
 
 function renderPage() {
@@ -167,6 +168,50 @@ describe('EntryPage', () => {
     expect(writes(calls)).toEqual([
       expect.objectContaining({ method: 'DELETE', path: '/api/entries/e-1' }),
     ]);
+  });
+
+  it('merges a duplicate into the picked entry and opens it (K.10)', async () => {
+    const kept = makeEntry({ id: 'e-2', work: { ...makeEntry().work, title: 'The Witcher 3' } });
+    const library = {
+      groups: [
+        {
+          key: 'finished',
+          label: 'Finished',
+          count: 2,
+          items: [
+            makeItem({ entry_id: 'e-1', title: 'The Witcher III' }),
+            makeItem({ entry_id: 'e-2', title: 'The Witcher 3' }),
+          ],
+        },
+      ],
+    };
+    const { calls } = stubApi({
+      'GET /api/library': library,
+      'POST /api/entries/e-1/merge': { entry: kept, moved: { sessions: 1 }, kept: [] },
+      'GET /api/entries/e-2': kept,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Merge into…' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Entry to keep/), {
+      target: { value: 'witcher' },
+    });
+    // Never itself: only the other Witcher is offered.
+    const offered = await within(dialog).findAllByRole('button', { name: /Witcher/ });
+    expect(offered.map((b) => b.textContent)).toEqual([expect.stringContaining('The Witcher 3')]);
+    fireEvent.click(offered[0] as HTMLElement);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Merge' }));
+
+    await waitFor(() => {
+      expect(writes(calls)).toEqual([
+        expect.objectContaining({
+          method: 'POST',
+          path: '/api/entries/e-1/merge',
+          body: { target_entry_id: 'e-2' },
+        }),
+      ]);
+    });
+    expect(await screen.findByRole('heading', { name: /The Witcher 3/, level: 1 })).toBeTruthy();
   });
 
   it('confirms an unsplit session and queues a replay', async () => {

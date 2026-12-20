@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { apiRequest, type JobStarted } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
 import { REVIEW_KEY } from '../import-review/index.ts';
-import { LIBRARY_KEY } from '../library/index.ts';
+import { LIBRARY_DATA_KEYS, refreshLibraryData } from '../../shared/api/queryKeys.ts';
 import type { SavedSite } from './importSetup.ts';
 
 export type ImportRequest =
@@ -40,13 +40,7 @@ export function startImport(request: ImportRequest): Promise<JobStarted> {
 
 export function useImportRun() {
   const client = useQueryClient();
-  const task = useJobTask(() =>
-    Promise.all(
-      [LIBRARY_KEY, REVIEW_KEY, ['entry']].map((queryKey) =>
-        client.invalidateQueries({ queryKey: [...queryKey] }),
-      ),
-    ),
-  );
+  const task = useJobTask(() => refreshLibraryData(client, [...LIBRARY_DATA_KEYS, REVIEW_KEY]));
   return {
     ...task,
     start: (request: ImportRequest) => {

@@ -9,9 +9,10 @@ import {
   type Medium,
   type Status,
 } from '../../shared/api/client.ts';
+import { LIBRARY_DATA_KEYS, LIBRARY_KEY } from '../../shared/api/queryKeys.ts';
 import { applyPinOrder } from './pins.ts';
 
-export const LIBRARY_KEY = ['library'] as const;
+export { LIBRARY_KEY };
 export const POLICIES_KEY = ['sort-policies'] as const;
 export const POLICY_DEFAULTS_KEY = ['sort-policy-defaults'] as const;
 
@@ -97,7 +98,8 @@ export interface RowActions {
 /** Inline edits from the table: PRIORITY, STATUS (latest session), PINS. */
 export function useRowActions() {
   const client = useQueryClient();
-  const task = useApiTask();
+  // A row edit also changes the entry page, the HALL OF FAME and the dashboards (S13.11).
+  const task = useApiTask(LIBRARY_DATA_KEYS);
   const { mutate } = task;
 
   const setPriority = useCallback(

@@ -305,10 +305,10 @@ def export_png(list_id: uuid.UUID, request: Request, db: Db, jobs: Jobs) -> JobS
     `size` and the download `url`."""
     _list_or_404(db, list_id)
     sessions: sessionmaker[Session] = request.app.state.sessions
-    data_dir = _settings(request).data_dir
+    settings = _settings(request)
 
     def run(_: JobContext) -> dict[str, Any]:
-        stored = export.write_png(sessions, data_dir, list_id)
+        stored = export.write_png(sessions, settings.data_dir, list_id, settings.exports.keep)
         return {
             "name": stored.name,
             "size": stored.size,

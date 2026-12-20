@@ -169,6 +169,26 @@ def test_session_finish_before_start_is_refused(app_client: TestClient) -> None:
     assert same_year.status_code == 200
 
 
+def test_a_yearly_period_left_empty_is_removed(app_client: TestClient) -> None:
+    """S17.8 (round 2): a date typed as 1900 and then fixed leaves no "1900" period behind."""
+    entry = add_game(app_client, "Typo")
+    session_id = entry["sessions"][0]["id"]
+    app_client.patch(
+        f"/api/sessions/{session_id}",
+        json={"finish_date": "1900-01-01", "finish_precision": "year"},
+    ).raise_for_status()
+    assert [p["name"] for p in app_client.get("/api/periods").json()] == ["1900"]
+
+    app_client.patch(
+        f"/api/sessions/{session_id}",
+        json={"finish_date": "2025-01-01", "finish_precision": "year"},
+    ).raise_for_status()
+    assert [p["name"] for p in app_client.get("/api/periods").json()] == ["2025"]
+
+    app_client.delete(f"/api/entries/{entry['id']}").raise_for_status()
+    assert app_client.get("/api/periods").json() == []
+
+
 def _unsplit_entry(app_client: TestClient, sessions: sessionmaker[Session]) -> str:
     entry = add_game(app_client, "Imported")
     with sessions.begin() as db:

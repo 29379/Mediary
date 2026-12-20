@@ -87,6 +87,13 @@ def queue_review(
     return item
 
 
+def reopen(item: ImportReviewItem) -> None:
+    """Back to OPEN: the facts the decision was made on changed (e.g. a site's score)."""
+    item.state = ReviewState.OPEN
+    item.choice = None
+    item.resolved_at = None
+
+
 def list_review_items(
     db: Session, state: ReviewState | None = ReviewState.OPEN
 ) -> list[ImportReviewItem]:

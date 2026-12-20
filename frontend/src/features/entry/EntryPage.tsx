@@ -16,6 +16,7 @@ import {
 import { CoverTab } from '../covers/index.ts';
 import { SideDatasetCards, useLinkedSubjects } from '../side-datasets/index.ts';
 import { DeleteEntryDialog } from './DeleteEntryDialog.tsx';
+import { MergeEntryDialog } from './MergeEntryDialog.tsx';
 import { DetailsTab, type DetailsActions } from './DetailsTab.tsx';
 import {
   entryKey,
@@ -63,6 +64,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   const hof = useHofActions(entry);
   const deletion = useDeleteEntry(entry);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [merging, setMerging] = useState(false);
   const pending = write.isPending || hof.pending || deletion.isPending;
   const entryParams = { entry_id: entry.id };
   const linked = useLinkedSubjects(entry.id);
@@ -88,6 +90,9 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
     },
     askDelete: () => {
       setConfirmDelete(true);
+    },
+    askMerge: () => {
+      setMerging(true);
     },
     pending,
   };
@@ -218,6 +223,14 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
           }}
           onCancel={() => {
             setConfirmDelete(false);
+          }}
+        />
+      )}
+      {merging && (
+        <MergeEntryDialog
+          entry={entry}
+          onClose={() => {
+            setMerging(false);
           }}
         />
       )}

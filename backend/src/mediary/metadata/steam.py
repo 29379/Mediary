@@ -70,15 +70,18 @@ def parse_app(app_id: str, app: dict[str, Any], settings: SteamSettings) -> Work
 def _covers(
     app_id: str, app: dict[str, Any], settings: SteamSettings
 ) -> tuple[CoverCandidate, ...]:
-    covers: list[CoverCandidate] = []
-    if app.get("header_image"):
-        covers.append(CoverCandidate(app["header_image"], SOURCE, "header", *HEADER_SIZE))
-    covers.extend(
+    header = (
+        [CoverCandidate(app["header_image"], SOURCE, "header", *HEADER_SIZE)]
+        if app.get("header_image")
+        else []
+    )
+    built = [
         CoverCandidate(
             image.url.format(appid=app_id), SOURCE, image.kind, image.width, image.height
         )
         for image in settings.images
-    )
+    ]
+    covers = header + built if settings.header_position == "first" else built + header
     screenshots = app.get("screenshots", [])[: settings.max_screenshots]
     covers.extend(CoverCandidate(shot["path_full"], SOURCE, "screenshot") for shot in screenshots)
     return tuple(covers)

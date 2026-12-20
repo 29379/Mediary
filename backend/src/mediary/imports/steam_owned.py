@@ -30,6 +30,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from mediary.config import Settings
+from mediary.covers.models import Cover
 from mediary.covers.pipeline import CoverPipeline, cover_sources
 from mediary.covers.storage import CoverStore
 from mediary.imports.library_match import (
@@ -111,7 +112,8 @@ def merge_target(
 
 
 def new_entry_candidate(game: OwnedGame, work_id: uuid.UUID) -> dict[str, Any]:
-    images = load_metadata_settings().steam.images
+    # The smallest built image is the review thumbnail (the hero is 3840 px wide).
+    images = sorted(load_metadata_settings().steam.images, key=lambda image: image.width or 0)
     return {
         "source": STEAM,
         "source_id": game.app_id,
@@ -183,6 +185,16 @@ class _Run:
             if STEAM not in {external.source for external in entry.work.external_ids}
         ]
         self.new_entries: list[NewSteamEntry] = []
+        self.with_cover = set(db.scalars(select(Cover.entry_id).where(Cover.current)))
+
+    def _unfinished(self, entry: Entry, decision: ImportReviewItem | None) -> bool:
+        """A WORK an earlier run created and never completed (it stopped halfway, K.8): still
+        only its Steam ID, and no metadata or no COVER yet."""
+        work = entry.work
+        created_by_steam = decision is not None and decision.payload.get("work_id") == str(work.id)
+        steam_only = {external.source for external in work.external_ids} == {STEAM}
+        no_metadata = not work.details and work.release_date is None
+        return created_by_steam and steam_only and (no_metadata or entry.id not in self.with_cover)
 
     def _platform(self, name: str) -> Platform:
         platform = self.db.scalar(select(Platform).where(Platform.name == name))
@@ -214,6 +226,9 @@ class _Run:
             report.skipped += 1
             report.warn(f"{game.name!r}: Steam app {game.app_id} belongs to a non-game work")
             return
+        if self._unfinished(entry, decision):
+            self.new_entries.append(NewSteamEntry(work_id, entry.id, game.name))
+            report.count("unfinished entries to complete")
         if self._apply(entry, game):
             report.updated += 1
         else:

@@ -174,10 +174,15 @@ export function HallOfFameWidget({ scope }: { scope: DashboardScope }) {
             )}
             {data.favourites_by_period.map((group) => (
               <section key={group.period_id} aria-label={`Favourites ${group.period_name}`}>
-                <h4>
-                  {group.period_name} · {group.items.length}
-                </h4>
-                <ItemTiles items={group.items} medium={scope.medium} empty="" />
+                {/* Open at first, foldable like the library's groups (S17.8, round 2). */}
+                <details className="dash-fold" open>
+                  <summary>
+                    <h4>
+                      {group.period_name} · {group.items.length}
+                    </h4>
+                  </summary>
+                  <ItemTiles items={group.items} medium={scope.medium} empty="" />
+                </details>
               </section>
             ))}
           </div>

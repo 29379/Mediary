@@ -128,3 +128,28 @@ def test_stop_cancels_the_running_job_at_its_next_report(sessions: sessionmaker[
     job = _job(sessions, job_id)
     assert job.status is JobStatus.FAILED
     assert "shutdown" in (job.message or "")
+
+
+def test_stop_marks_a_job_stuck_in_one_step_failed(sessions: sessionmaker[Session]) -> None:
+    """K.15: a job blocked in one slow request is failed at shutdown, not left "running"."""
+    import threading
+
+    jobs = JobQueue(sessions)
+    jobs.start()
+    started, release = threading.Event(), threading.Event()
+
+    def stuck(context: JobContext) -> None:
+        started.set()
+        release.wait(5)  # one slow request that never reports progress
+
+    job_id = jobs.submit("enrichment", stuck)
+    assert started.wait(5)
+    worker = jobs._thread
+    jobs.stop(timeout=0.1)
+
+    job = _job(sessions, job_id)
+    assert job.status is JobStatus.FAILED
+    assert "stuck" in (job.message or "")
+    release.set()  # let the thread end before the test database goes away
+    assert worker is not None
+    worker.join(5)

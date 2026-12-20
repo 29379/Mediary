@@ -131,34 +131,72 @@ const PARAMETER_FIELDS: readonly {
   { key: 'moving_average_half_window', label: 'Moving average (± items)', step: 1, min: 0 },
 ];
 
+/** What the parameters form says next to its button (S20.3, round 2: a save that changed no
+ * mark looked like nothing happened, and an error showed only at the top of the tab). */
+type SaveStatus =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'saved' }
+  | { readonly kind: 'failed'; readonly message: string };
+
 export function ParametersEditor({ dataset, edit }: { dataset: SideDataset; edit: Edit }) {
-  return <ParametersForm key={JSON.stringify(dataset.parameters)} dataset={dataset} edit={edit} />;
+  // Kept here: the form below remounts with the saved values.
+  const [status, setStatus] = useState<SaveStatus>({ kind: 'idle' });
+  return (
+    <ParametersForm
+      key={JSON.stringify(dataset.parameters)}
+      dataset={dataset}
+      edit={edit}
+      status={status}
+      setStatus={setStatus}
+    />
+  );
 }
 
-function ParametersForm({ dataset, edit }: { dataset: SideDataset; edit: Edit }) {
-  const [values, setValues] = useState<Record<keyof DatasetParameters, string>>(() => {
-    const p = dataset.parameters;
-    return {
-      min_valid_rating: String(p.min_valid_rating),
-      small_sample_n: String(p.small_sample_n),
-      window_half_width: String(p.window_half_width),
-      min_items_per_window: String(p.min_items_per_window),
-      moving_average_half_window: String(p.moving_average_half_window),
-    };
-  });
+function asText(p: DatasetParameters): Record<keyof DatasetParameters, string> {
+  return {
+    min_valid_rating: String(p.min_valid_rating),
+    small_sample_n: String(p.small_sample_n),
+    window_half_width: String(p.window_half_width),
+    min_items_per_window: String(p.min_items_per_window),
+    moving_average_half_window: String(p.moving_average_half_window),
+  };
+}
+
+function ParametersForm({
+  dataset,
+  edit,
+  status,
+  setStatus,
+}: {
+  dataset: SideDataset;
+  edit: Edit;
+  status: SaveStatus;
+  setStatus: (status: SaveStatus) => void;
+}) {
+  const [values, setValues] = useState(() => asText(dataset.parameters));
+  const dirty = JSON.stringify(values) !== JSON.stringify(asText(dataset.parameters));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    edit.mutate(() =>
-      apiRequest('put', '/api/side-datasets/{dataset_id}/parameters', {
-        params: { dataset_id: dataset.id },
-        body: {
-          min_valid_rating: Number(values.min_valid_rating),
-          small_sample_n: Number(values.small_sample_n),
-          window_half_width: Number(values.window_half_width),
-          min_items_per_window: Number(values.min_items_per_window),
-          moving_average_half_window: Number(values.moving_average_half_window),
+    edit.mutate(
+      () =>
+        apiRequest('put', '/api/side-datasets/{dataset_id}/parameters', {
+          params: { dataset_id: dataset.id },
+          body: {
+            min_valid_rating: Number(values.min_valid_rating),
+            small_sample_n: Number(values.small_sample_n),
+            window_half_width: Number(values.window_half_width),
+            min_items_per_window: Number(values.min_items_per_window),
+            moving_average_half_window: Number(values.moving_average_half_window),
+          },
+        }),
+      {
+        onSuccess: () => {
+          setStatus({ kind: 'saved' });
         },
-      }),
+        onError: (error) => {
+          setStatus({ kind: 'failed', message: error.message });
+        },
+      },
     );
   };
   return (
@@ -176,6 +214,7 @@ function ParametersForm({ dataset, edit }: { dataset: SideDataset; edit: Edit })
               value={values[field.key]}
               onChange={(e) => {
                 setValues((current) => ({ ...current, [field.key]: e.target.value }));
+                setStatus({ kind: 'idle' });
               }}
             />
           </label>
@@ -183,6 +222,18 @@ function ParametersForm({ dataset, edit }: { dataset: SideDataset; edit: Edit })
         <button type="submit" disabled={edit.isPending}>
           Save parameters
         </button>
+        <span role="status" className="muted">
+          {dirty
+            ? 'Unsaved changes'
+            : status.kind === 'saved'
+              ? `Saved. The panel now uses n = ${String(dataset.parameters.small_sample_n)}.`
+              : ''}
+        </span>
+        {status.kind === 'failed' && (
+          <span role="alert" className="error">
+            Not saved: {status.message}
+          </span>
+        )}
       </form>
     </section>
   );

@@ -9,15 +9,22 @@ import {
   type HofConflict,
   type Medium,
 } from '../../shared/api/client.ts';
-import { LIBRARY_KEY } from '../library/index.ts';
+import {
+  DASHBOARDS_KEY,
+  ENTRY_KEY,
+  HALL_OF_FAME_KEY,
+  LIBRARY_DATA_KEYS,
+  LIBRARY_KEY,
+  refreshLibraryData,
+} from '../../shared/api/queryKeys.ts';
 import { hofConflict, type HofTarget } from './hof.ts';
 
 export function entryKey(entryId: string): readonly unknown[] {
-  return ['entry', entryId];
+  return [ENTRY_KEY, entryId];
 }
 
 export function hallOfFameKey(medium: Medium): readonly unknown[] {
-  return ['hall-of-fame', medium];
+  return [HALL_OF_FAME_KEY, medium];
 }
 
 export function useEntry(entryId: string) {
@@ -54,7 +61,8 @@ export function useHallOfFame(medium: Medium, enabled: boolean) {
 
 /**
  * Entry writes (sessions, copies, WANT, PRIORITY): each returns the whole entry, which replaces
- * the cached one; the library refetches so it re-sorts.
+ * the cached one; the library refetches so it re-sorts, and the HALL OF FAME and dashboards
+ * follow (a status or date change moves a session between their lists).
  */
 export function useEntryWrite(entryId: string) {
   const client = useQueryClient();
@@ -63,7 +71,8 @@ export function useEntryWrite(entryId: string) {
     onSuccess: (entry) => {
       client.setQueryData(entryKey(entryId), entry);
     },
-    onSettled: () => client.invalidateQueries({ queryKey: [...LIBRARY_KEY] }),
+    onSettled: () =>
+      refreshLibraryData(client, [LIBRARY_KEY, [HALL_OF_FAME_KEY], [DASHBOARDS_KEY]]),
   });
 }
 
@@ -78,11 +87,37 @@ export function useDeleteEntry(entry: EntryOut) {
     onSuccess: async () => {
       client.removeQueries({ queryKey: [...entryKey(entry.id)] });
       await navigate(`/library/${medium}`);
-      await Promise.all(
-        [LIBRARY_KEY, hallOfFameKey(medium), ['tier-lists']].map((queryKey) =>
-          client.invalidateQueries({ queryKey: [...queryKey] }),
-        ),
-      );
+      await refreshLibraryData(client, [
+        LIBRARY_KEY,
+        hallOfFameKey(medium),
+        [DASHBOARDS_KEY],
+        ['tier-lists'],
+      ]);
+    },
+  });
+}
+
+/** Merges this ENTRY (a duplicate) into another, then opens the kept one (K.10). */
+export function useMergeEntry(entry: EntryOut) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: (targetId: string) =>
+      apiRequest('post', '/api/entries/{entry_id}/merge', {
+        params: { entry_id: entry.id },
+        body: { target_entry_id: targetId },
+      }),
+    onSuccess: async (result) => {
+      client.removeQueries({ queryKey: [...entryKey(entry.id)] });
+      client.setQueryData(entryKey(result.entry.id), result.entry);
+      await navigate(`/entries/${result.entry.id}`);
+      await refreshLibraryData(client, [
+        LIBRARY_KEY,
+        [HALL_OF_FAME_KEY],
+        [DASHBOARDS_KEY],
+        ['tier-lists'],
+        ['side-datasets'],
+      ]);
     },
   });
 }
@@ -98,12 +133,8 @@ export function useHofActions(entry: EntryOut) {
   const medium = entry.work.medium;
   const [prompt, setPrompt] = useState<HofPrompt | null>(null);
 
-  const refresh = () =>
-    Promise.all(
-      [entryKey(entry.id), LIBRARY_KEY, hallOfFameKey(medium)].map((queryKey) =>
-        client.invalidateQueries({ queryKey: [...queryKey] }),
-      ),
-    );
+  // The dashboards' 🏆 / ❤️ widgets follow at once (round-2 note on stages 11–12).
+  const refresh = () => refreshLibraryData(client, LIBRARY_DATA_KEYS);
 
   const add = (target: HofTarget, replaceId: string | null = null) =>
     target.kind === 'all_time'

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiGet, apiRequest, type Resolution } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
-import { LIBRARY_KEY } from '../library/index.ts';
+import { LIBRARY_DATA_KEYS, refreshLibraryData } from '../../shared/api/queryKeys.ts';
 
 export const REVIEW_KEY = ['import-review'] as const;
 
@@ -30,12 +30,7 @@ export function useResolve() {
 /** Run the game enrichment now, which applies the decisions made here (a job). */
 export function useEnrichmentRun() {
   const client = useQueryClient();
-  const task = useJobTask(() =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: [...REVIEW_KEY] }),
-      client.invalidateQueries({ queryKey: [...LIBRARY_KEY] }),
-    ]),
-  );
+  const task = useJobTask(() => refreshLibraryData(client, [...LIBRARY_DATA_KEYS, REVIEW_KEY]));
   return {
     ...task,
     start: () => {

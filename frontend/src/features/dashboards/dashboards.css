@@ -90,6 +90,14 @@
   gap: var(--gap);
 }
 
+.dash-fold > summary {
+  cursor: pointer;
+}
+
+.dash-fold > summary > h4 {
+  display: inline;
+}
+
 .dash-years {
   display: grid;
   gap: 8px;

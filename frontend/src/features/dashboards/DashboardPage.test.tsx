@@ -78,6 +78,11 @@ describe('DashboardPage', () => {
     ]);
     expect(within(periods[1] as HTMLElement).getByText('Outer Wilds')).toBeTruthy();
     expect(within(periods[1] as HTMLElement).getByText('Noita <beta>')).toBeTruthy();
+    // S17.8 (round 2): each period starts open and folds on its heading.
+    const fold = (periods[0] as HTMLElement).querySelector('details');
+    expect(fold).toHaveAttribute('open');
+    fireEvent.click(within(periods[0] as HTMLElement).getByText(/2024 ·/));
+    expect(fold).not.toHaveAttribute('open');
 
     const top = await widget('Top per release year');
     const headings = await within(top).findAllByRole('heading', { level: 3 });

@@ -1,8 +1,13 @@
 """Timestamped files in one folder (backups, exports): naming, listing, safe lookup."""
 
+import builtins
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+
+# What `FileKind.new_path` puts between the prefix and the suffix.
+_STAMP = re.compile(r"\d{8}-\d{6}(-\d+)?")
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,19 @@ class FileKind:
     def list(self, folder: Path) -> list[StoredFile]:
         """Matching files, newest first."""
         return [describe(path) for path in reversed(self.paths(folder))]
+
+    def prune(self, folder: Path, keep: int) -> builtins.list[str]:
+        """Delete all but the newest `keep` files; returns the deleted names. Only names made by
+        `new_path` count, so the prefix `tierlist-a-` never touches `tierlist-a-b-…` files."""
+        stamped = [
+            path
+            for path in self.paths(folder)
+            if _STAMP.fullmatch(path.name.removeprefix(self.prefix).removesuffix(self.suffix))
+        ]
+        old = stamped[:-keep] if keep > 0 else stamped
+        for path in old:
+            path.unlink()
+        return [path.name for path in old]
 
     def find(self, folder: Path, name: str) -> Path | None:
         """The file called `name`, only if it is one of this kind's files (no path tricks)."""

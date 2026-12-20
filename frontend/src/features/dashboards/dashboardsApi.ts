@@ -12,6 +12,7 @@ import {
   type TopByYearOut,
   type WidgetKind,
 } from '../../shared/api/client.ts';
+import { DASHBOARDS_KEY } from '../../shared/api/queryKeys.ts';
 
 /** What every preset widget is filtered by: played vs release, and one PERIOD / year or all. */
 export interface DashboardScope {
@@ -29,7 +30,7 @@ export interface WidgetData {
   readonly 'top-by-year': TopByYearOut;
 }
 
-export const DASHBOARDS_KEY = 'dashboards';
+export { DASHBOARDS_KEY };
 
 export function widgetKey(kind: WidgetKind, scope: DashboardScope): readonly unknown[] {
   return [DASHBOARDS_KEY, 'widget', kind, scope.medium, scope.mode, scope.period];

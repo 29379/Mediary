@@ -12,19 +12,25 @@ country = "US"
 types = ["game", "dlc"]
 max_screenshots = 3
 
-# Extra images built from the app id (the store payload only links the header).
-# {appid} is replaced; width/height are the published sizes.
-[[steam.images]]
-kind = "capsule"
-url = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/capsule_616x353.jpg"
-width = 616
-height = 353
+# Where the store's 460x215 header goes among the COVER CANDIDATES: "first" or "last" (after the
+# images below). "last" (K.2, 20/12/2026): the header is upscaled to 960x720 and looks soft, so
+# the larger art is tried first; a game without it (404) falls through to the next one.
+header_position = "last"
 
+# Extra images built from the app id (the store payload only links the header), in the order
+# they are tried. {appid} is replaced; width/height are the published sizes. A hero crop to 4:3
+# drops over 40 % of the image, so it lands in COVERS TO CHECK for a look.
 [[steam.images]]
 kind = "hero"
 url = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/library_hero.jpg"
 width = 3840
 height = 1240
+
+[[steam.images]]
+kind = "capsule"
+url = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/capsule_616x353.jpg"
+width = 616
+height = 353
 
 [rawg]
 base_url = "https://api.rawg.io/api"

@@ -5,8 +5,8 @@ Wikidata). For each one the sources are searched in order and the hits matched
 (`mediary.imports.matching`). An accepted hit stores its external IDs, and its Polish
 title, release date, details and (through HLTB) LENGTH fill the gaps. A hit carrying an ID
 another hit was accepted with (e.g. Wikidata's Steam ID) is accepted by that ID. Nothing is
-accepted → an IMPORT REVIEW item with the top candidates; its decision is applied on the
-next run.
+accepted → an IMPORT REVIEW item with the top candidates (an empty list when nothing was
+found, for a manual search); its decision is applied on the next run.
 
 Network calls happen outside transactions; each WORK is written in its own short one, so
 job progress can be reported and an interrupted run loses at most one WORK. Re-runnable:
@@ -76,6 +76,9 @@ class Outcome:
     duplicates: list[str] = field(default_factory=list)
     length: WorkCandidate | None = None
     reasons: list[Reason] = field(default_factory=list)  # why each of `accepted` was
+
+
+NO_CANDIDATE = "no candidate from any source; search for it in Import review"
 
 
 def candidate_payload(item: Scored) -> dict[str, Any]:
@@ -441,7 +444,9 @@ def _enrich_one(
                 # Further sources accepted through an ID an earlier hit carried.
                 if Reason.EXTERNAL_ID in linked:
                     report.count("linked by id", linked.count(Reason.EXTERNAL_ID))
-        elif outcome.review:
+        else:
+            # With no candidate at all it still goes to review, with an empty list, so a
+            # manual search there can resolve it (a typo, another title; S6.2 round 2).
             queue_review(
                 db,
                 importer=IMPORTER,
@@ -452,8 +457,8 @@ def _enrich_one(
                 candidates=[candidate_payload(item) for item in outcome.review],
             )
             report.count("sent to review")
-        else:
-            report.add_unmatched(str(work.id), title, "no candidate from any source")
+            if not outcome.review:
+                report.add_unmatched(str(work.id), title, NO_CANDIDATE)
         if outcome.length is not None and work.length is None:
             report.count("lengths filled")
     if changed:

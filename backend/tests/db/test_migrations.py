@@ -132,3 +132,53 @@ def test_0009_adds_library_order_and_moves_spreadsheet_defaults(
     assert scopes == {"all": "a" * 32, "game": "a" * 32, "film": "b" * 32}
     assert names == {"Spreadsheet order", "Mine"}
     engine.dispose()
+
+
+def test_0010_prunes_only_empty_yearly_periods(alembic_config: Config, engine: Engine) -> None:
+    """S17.8 (round 2): an empty "1900" goes; used yearly and custom periods stay."""
+    from sqlalchemy import text
+
+    command.upgrade(alembic_config, "0009")
+    with engine.begin() as connection:
+        for period_id, name, kind in [
+            ("a" * 32, "1900", "yearly"),
+            ("b" * 32, "2025", "yearly"),
+            ("c" * 32, "Childhood", "custom"),
+        ]:
+            connection.execute(
+                text(
+                    "INSERT INTO periods (id, name, kind, created_at, updated_at)"
+                    " VALUES (:id, :name, :kind, '2026-01-01', '2026-01-01')"
+                ),
+                {"id": period_id, "name": name, "kind": kind},
+            )
+        connection.execute(
+            text(
+                "INSERT INTO works (id, medium, original_title, release_precision, details,"
+                " created_at, updated_at) VALUES"
+                " (:id, 'game', 'Game', 'unknown', '{}', '2026-01-01', '2026-01-01')"
+            ),
+            {"id": "d" * 32},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO entries (id, work_id, want, custom_fields, created_at, updated_at)"
+                " VALUES (:id, :work, 'no', '{}', '2026-01-01', '2026-01-01')"
+            ),
+            {"id": "e" * 32, "work": "d" * 32},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO sessions (id, entry_id, sequence, status, start_precision,"
+                " finish_precision, period_id, unsplit, created_at, updated_at) VALUES"
+                " (:id, :entry, 0, 'finished', 'unknown', 'unknown', :period, 0,"
+                " '2026-01-01', '2026-01-01')"
+            ),
+            {"id": "f" * 32, "entry": "e" * 32, "period": "b" * 32},
+        )
+
+    command.upgrade(alembic_config, "head")
+    with engine.connect() as connection:
+        names = set(connection.execute(text("SELECT name FROM periods")).scalars())
+    assert names == {"2025", "Childhood"}
+    engine.dispose()

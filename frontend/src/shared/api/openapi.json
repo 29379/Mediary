@@ -1918,6 +1918,53 @@
         }
       }
     },
+    "/api/entries/{entry_id}/merge": {
+      "post": {
+        "tags": [
+          "entries"
+        ],
+        "summary": "Merge Entry",
+        "description": "Merge this ENTRY (a duplicate) into `target_entry_id` and delete it with its WORK (K.10).\nSessions, copies, IDs, covers, 🏆, tier-list tiles and side-dataset links move over.",
+        "operationId": "merge_entry_api_entries__entry_id__merge_post",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "not mergeable"
+          }
+        }
+      }
+    },
     "/api/entries/{entry_id}/sessions": {
       "post": {
         "tags": [
@@ -7107,6 +7154,48 @@
           "album"
         ],
         "title": "Medium"
+      },
+      "MergeIn": {
+        "properties": {
+          "target_entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Entry Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_entry_id"
+        ],
+        "title": "MergeIn"
+      },
+      "MergeOut": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/EntryOut"
+          },
+          "moved": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Moved"
+          },
+          "kept": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry",
+          "moved",
+          "kept"
+        ],
+        "title": "MergeOut"
       },
       "PeriodFavouritesOut": {
         "properties": {

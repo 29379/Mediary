@@ -74,3 +74,20 @@ def test_other_files_are_left_alone(tmp_path: Path) -> None:
 def test_no_database_no_backup(tmp_path: Path) -> None:
     assert backup_database(tmp_path, keep=3) is None
     assert list_backups(tmp_path) == []
+
+
+def test_prune_counts_only_its_own_timestamped_names(tmp_path: Path) -> None:
+    """K.12: one tier list's PNGs never prune another's whose name starts the same."""
+    from mediary.export.files import FileKind
+
+    for name in (
+        "tierlist-a-20261201-000000.png",
+        "tierlist-a-20261202-000000.png",
+        "tierlist-a-b-20261203-000000.png",
+    ):
+        (tmp_path / name).write_bytes(b"x")
+
+    deleted = FileKind("tierlist-a-", ".png").prune(tmp_path, keep=1)
+
+    assert deleted == ["tierlist-a-20261201-000000.png"]
+    assert (tmp_path / "tierlist-a-b-20261203-000000.png").exists()

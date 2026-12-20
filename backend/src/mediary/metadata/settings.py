@@ -3,6 +3,7 @@
 import tomllib
 from functools import cache
 from importlib import resources
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, NonNegativeInt, PositiveInt
 
@@ -26,6 +27,7 @@ class SteamSettings(_Frozen):
     country: str
     types: tuple[str, ...]
     max_screenshots: NonNegativeInt
+    header_position: Literal["first", "last"] = "first"
     images: tuple[ImageTemplate, ...] = ()
 
 

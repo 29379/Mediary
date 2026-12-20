@@ -9,6 +9,7 @@ import uvicorn
 
 from mediary.app import create_app
 from mediary.config import load_settings
+from mediary.covers.service import prune_cover_files
 from mediary.covers.storage import CoverStore
 from mediary.db import (
     NotMigratedError,
@@ -167,6 +168,27 @@ def _enrich(args: argparse.Namespace) -> None:
         print(f"  unmatched: {row.title} ({row.reason})")
 
 
+def _covers_prune(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+    store = CoverStore.for_data_dir(settings.data_dir)
+    try:
+        require_migrated(engine)
+        with session_factory(engine).begin() as db:
+            unused = prune_cover_files(db, store, dry_run=args.dry_run)
+    except NotMigratedError as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    size = sum(path.stat().st_size for path in unused if path.exists()) if args.dry_run else None
+    verb = "would delete" if args.dry_run else "deleted"
+    print(f"cover files no cover uses: {verb} {len(unused)}", end="")
+    print(f" ({size / 1_000_000:.1f} MB)" if size is not None else "")
+    if args.verbose:
+        for path in unused:
+            print(f"  {path.relative_to(store.root)}")
+
+
 def _describe(candidate: WorkCandidate) -> str:
     year = candidate.year or "?"
     ids = ", ".join(f"{name}={value}" for name, value in candidate.external_ids.items())
@@ -243,6 +265,17 @@ def build_parser() -> argparse.ArgumentParser:
     enrich.add_argument("--limit", type=int, help="at most this many works")
     enrich.add_argument("--verbose", action="store_true", help="print each work as it goes")
     enrich.set_defaults(handler=_enrich)
+    covers = commands.add_parser("covers", help="cover file upkeep").add_subparsers(
+        dest="action", required=True
+    )
+    prune = covers.add_parser(
+        "prune",
+        help="delete cover files no cover uses (old crops, deleted entries); an older backup "
+        "restored afterwards may miss some covers",
+    )
+    prune.add_argument("--dry-run", action="store_true", help="only count them")
+    prune.add_argument("--verbose", action="store_true", help="list the files")
+    prune.set_defaults(handler=_covers_prune)
     meta = commands.add_parser("meta", help="query metadata sources").add_subparsers(
         dest="action", required=True
     )

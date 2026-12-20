@@ -101,6 +101,24 @@ describe('SideDatasetPage panel', () => {
     expect(explorerCall?.search).toBe(`?subject=${ALPHA}&perspective=all`);
   });
 
+  it('#explorer scrolls to the explorer once it has drawn (S21.2)', async () => {
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      renderAt(`/side-datasets/${DATASET_ID}?subject=${ALPHA}#explorer`);
+      const explorer = await screen.findByRole('region', { name: '14. Explorer' });
+      await within(explorer).findByRole('img', { name: /Alpha Souls in play order/ });
+      await waitFor(() => {
+        expect(scrolled).toEqual([explorer]);
+      });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('switches the explorer perspective through the URL', async () => {
     const api = renderAt(`/side-datasets/${DATASET_ID}`);
     const explorer = await screen.findByRole('region', { name: '14. Explorer' });
@@ -243,6 +261,29 @@ describe('SideDatasetPage data editor', () => {
       { category: 'Optional', group: 'Side', source: 'Podstawka' },
     ]);
     expect(params?.body).toMatchObject({ small_sample_n: 8, window_half_width: 0.15 });
+  });
+
+  it('says whether the parameters are saved, next to the button (S20.3)', async () => {
+    let saved = dataset();
+    renderAt(`/side-datasets/${DATASET_ID}?tab=data`, {
+      [`GET ${BASE}`]: () => saved,
+      [`PUT ${BASE}/parameters`]: () => {
+        saved = { ...saved, parameters: { ...saved.parameters, small_sample_n: 8 } };
+        return saved;
+      },
+    });
+    const parameters = await screen.findByRole('region', { name: 'Parameters' });
+    fireEvent.change(within(parameters).getByLabelText('Small sample below n'), {
+      target: { value: '8' },
+    });
+    expect(within(parameters).getByRole('status')).toHaveTextContent('Unsaved changes');
+
+    fireEvent.click(within(parameters).getByRole('button', { name: 'Save parameters' }));
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('region', { name: 'Parameters' })).getByRole('status'),
+      ).toHaveTextContent('Saved. The panel now uses n = 8.');
+    });
   });
 
   it('re-imports and applies only the confirmed changes', async () => {

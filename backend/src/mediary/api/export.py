@@ -48,7 +48,8 @@ def get_exports(request: Request) -> list[StoredFile]:
 def export_now(request: Request) -> StoredFile:
     """Write a FULL EXPORT: every table incl. Private fields, as JSON + a CSV per table."""
     engine: Engine = request.app.state.engine
-    return write_full_export(engine, _settings(request).data_dir)
+    settings = _settings(request)
+    return write_full_export(engine, settings.data_dir, settings.exports.keep)
 
 
 @router.get("/exports/{name}", response_class=FileResponse)

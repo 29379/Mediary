@@ -56,3 +56,10 @@
   background: transparent;
   cursor: pointer;
 }
+
+/* A fixed width, so the stars stay in place while the value changes ("–" → "4.5★"; S13.3). */
+.stars-value {
+  display: inline-block;
+  min-width: 3em;
+  font-variant-numeric: tabular-nums;
+}

@@ -186,6 +186,34 @@ def test_rerun_keeps_ratings_split_in_the_app(
         assert (session.quality, session.enjoyment, session.unsplit) == (9, 6, False)
 
 
+def test_rerun_keeps_unsplit_ratings_a_saved_page_pick_set(
+    sessions: sessionmaker[Session], make_xlsx: Any, row: Any
+) -> None:
+    """K.9: a conflict pick (still UNSPLIT, site value) survives a sheet re-run; a changed
+    sheet score still updates ratings that came from the sheet."""
+    path = make_xlsx({"2026": [row("Celeste", finished=True, rating=4.0)]})
+    run_import(sessions, path, dry_run=False)
+    with sessions.begin() as db:
+        session = db.scalars(select(EntrySession)).one()
+        session.quality = session.enjoyment = 6  # the Metacritic score, picked in review
+
+    run_import(sessions, path, dry_run=False)
+    with sessions() as db:
+        session = db.scalars(select(EntrySession)).one()
+        assert (session.quality, session.enjoyment, session.unsplit) == (6, 6, True)
+
+    other = make_xlsx({"2026": [row("Tunic", finished=True, rating=2.0)]})
+    run_import(sessions, other, dry_run=False)
+    run_import(
+        sessions, make_xlsx({"2026": [row("Tunic", finished=True, rating=5.0)]}), dry_run=False
+    )
+    with sessions() as db:
+        tunic = db.scalars(
+            select(EntrySession).join(Entry).join(Work).where(Work.original_title == "Tunic")
+        ).one()
+        assert (tunic.quality, tunic.enjoyment) == (10, 10)
+
+
 def test_period_favourites_over_cap(
     sessions: sessionmaker[Session], make_xlsx: Any, row: Any
 ) -> None:

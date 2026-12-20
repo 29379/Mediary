@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 
 import { DataEditor } from './DataEditor.tsx';
 import { PanelView } from './PanelView.tsx';
@@ -16,7 +15,6 @@ const TABS: readonly { key: Tab; label: string }[] = [
 export function SideDatasetPage() {
   const { datasetId = '' } = useParams();
   const [search, setSearch] = useSearchParams();
-  const location = useLocation();
   const tab: Tab = search.get('tab') === 'data' ? 'data' : 'panel';
   const subjectId = search.get('subject');
   const perspective = search.get('perspective') ?? 'all';
@@ -34,13 +32,6 @@ export function SideDatasetPage() {
     }
     setSearch(next, { replace: true });
   };
-
-  const statsReady = stats.data !== undefined;
-  useEffect(() => {
-    if (statsReady && location.hash === '#explorer') {
-      document.getElementById('explorer')?.scrollIntoView?.();
-    }
-  }, [statsReady, location.hash]);
 
   return (
     <div className="page side-page">

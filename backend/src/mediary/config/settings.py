@@ -26,6 +26,10 @@ class BackupSettings(_Frozen):
     keep: int = Field(ge=1)
 
 
+class ExportSettings(_Frozen):
+    keep: int = Field(ge=1)
+
+
 class ApiKeys(_Frozen):
     rawg: str
     tmdb: str
@@ -42,6 +46,7 @@ class Accounts(_Frozen):
 class Settings(_Frozen):
     server: ServerSettings
     backups: BackupSettings
+    exports: ExportSettings
     keys: ApiKeys
     accounts: Accounts
     data_dir: Path

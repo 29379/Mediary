@@ -5,6 +5,7 @@ defaults/fs_bosses.toml. Item rows keep the file's order: per subject it becomes
 """
 
 import csv
+import io
 import tomllib
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -305,14 +306,19 @@ def parse_csv(path: Path, spec: SideDatasetSpec | None = None) -> ParsedDataset:
         text = path.read_text("utf-8-sig")
     except (OSError, UnicodeDecodeError) as error:
         raise SpreadsheetError(f"{path.name} is not a readable UTF-8 CSV file: {error}") from error
-    lines = text.splitlines()
-    header = lines[0] if lines else ""
+    header = text.split("\n", 1)[0]
     delimiter = ";" if header.count(";") > header.count(",") else ","
-    reader = csv.reader(lines, delimiter=delimiter)
-    rows = (
-        (f"{path.name}:{number}", {str(i): value for i, value in enumerate(row)})
-        for number, row in enumerate(reader, start=1)
-    )
+    # A stream (not split lines) lets a quoted field span line breaks (K.13); the location is
+    # the line the row starts on.
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+
+    def numbered() -> Iterator[tuple[str, dict[str, str]]]:
+        start = 1
+        for row in reader:
+            yield f"{path.name}:{start}", {str(i): value for i, value in enumerate(row)}
+            start = reader.line_num + 1
+
+    rows = numbered()
     _add_items(_item_rows(rows, spec.headers, path.name), spec, parsed)
     return _finish(parsed)
 

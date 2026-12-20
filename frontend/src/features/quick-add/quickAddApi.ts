@@ -9,7 +9,12 @@ import {
   type QuickAddIn,
 } from '../../shared/api/client.ts';
 import { JobFailedError, waitForJob } from '../../shared/api/jobs.ts';
-import { LIBRARY_KEY } from '../library/index.ts';
+import {
+  DASHBOARDS_KEY,
+  ENTRY_KEY,
+  LIBRARY_KEY,
+  refreshLibraryData,
+} from '../../shared/api/queryKeys.ts';
 
 export const MIN_QUERY = 2;
 export const SEARCH_DEBOUNCE_MS = 350;
@@ -35,7 +40,7 @@ export function useQuickAdd() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: QuickAddIn) => apiRequest('post', '/api/quick-add', { body }),
-    onSuccess: () => client.invalidateQueries({ queryKey: [...LIBRARY_KEY] }),
+    onSuccess: () => refreshLibraryData(client),
   });
 }
 
@@ -55,10 +60,7 @@ export function useFollowUp(jobId: string, entryId: string): FollowUp {
   useEffect(() => {
     const controller = new AbortController();
     const refresh = () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: [...LIBRARY_KEY] }),
-        client.invalidateQueries({ queryKey: ['entry', entryId] }),
-      ]);
+      refreshLibraryData(client, [LIBRARY_KEY, [ENTRY_KEY, entryId], [DASHBOARDS_KEY]]);
     waitForJob(jobId, {
       signal: controller.signal,
       onUpdate: (job) => {

@@ -38,10 +38,7 @@ def backup_database(data_dir: Path, keep: int, now: datetime | None = None) -> S
 
 def prune_backups(folder: Path, keep: int) -> list[str]:
     """Delete the oldest snapshots beyond `keep`; returns the deleted names."""
-    old = BACKUP_FILES.paths(folder)[:-keep] if keep > 0 else BACKUP_FILES.paths(folder)
-    for path in old:
-        path.unlink()
-    return [path.name for path in old]
+    return BACKUP_FILES.prune(folder, keep)
 
 
 def list_backups(data_dir: Path) -> list[StoredFile]:

@@ -60,7 +60,7 @@ def _load(engine: Engine, document: dict[str, Any]) -> None:
 def test_export_round_trip(tmp_path: Path) -> None:
     source = _seeded_engine(tmp_path / "data")
     try:
-        stored = write_full_export(source, tmp_path / "data", now=datetime(2026, 12, 18, 12, 0))
+        stored = write_full_export(source, tmp_path / "data", 10, now=datetime(2026, 12, 18, 12, 0))
         expected = _counts(source)
     finally:
         source.dispose()
@@ -96,8 +96,23 @@ def test_export_round_trip(tmp_path: Path) -> None:
 def test_exports_are_listed_newest_first(tmp_path: Path) -> None:
     engine = _seeded_engine(tmp_path)
     try:
-        write_full_export(engine, tmp_path, now=datetime(2026, 12, 17))
-        write_full_export(engine, tmp_path, now=datetime(2026, 12, 18))
+        write_full_export(engine, tmp_path, 10, now=datetime(2026, 12, 17))
+        write_full_export(engine, tmp_path, 10, now=datetime(2026, 12, 18))
+    finally:
+        engine.dispose()
+
+    assert [e.name for e in list_exports(tmp_path)] == [
+        "mediary-export-20261218-000000.zip",
+        "mediary-export-20261217-000000.zip",
+    ]
+
+
+def test_only_the_newest_exports_are_kept(tmp_path: Path) -> None:
+    """K.12: exports no longer pile up."""
+    engine = _seeded_engine(tmp_path)
+    try:
+        for day in (16, 17, 18):
+            write_full_export(engine, tmp_path, 2, now=datetime(2026, 12, day))
     finally:
         engine.dispose()
 

@@ -110,3 +110,16 @@ def test_csv_items(tmp_path: Path) -> None:
     assert parsed.dictionary == []
     assert parsed.parameters is None
     assert parsed.warnings == []
+
+
+def test_csv_quoted_field_with_a_line_break(tmp_path: Path) -> None:
+    """K.13: a quoted field may span lines; locations stay on the row's first line."""
+    path = tmp_path / "bosses.csv"
+    path.write_text(
+        'Game,Image,Boss,Category,Rating\nGame A,,"Two-line\nboss",Main,4\nGame A,,Next,Main,5\n',
+        "utf-8",
+    )
+    parsed = parse_csv(path)
+
+    assert [(i.name, i.rating) for i in parsed.items] == [("Two-line boss", 4), ("Next", 5)]
+    assert [i.location for i in parsed.items] == ["bosses.csv:2", "bosses.csv:4"]

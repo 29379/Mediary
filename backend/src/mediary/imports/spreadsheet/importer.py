@@ -210,9 +210,11 @@ class _Import:
         return changed
 
     def ratings(self, session: EntrySession, row: GameRow) -> bool:
-        """IMPORTED SCORE kept as is; both ratings copied (UNSPLIT) unless the user split them."""
+        """IMPORTED SCORE kept as is; both ratings copied (UNSPLIT) unless the user split them
+        or they came from elsewhere (e.g. a saved-page conflict pick, K.9)."""
         low, high = self.spec.rating_scale
         score = next((s for s in session.imported_scores if s.source == IMPORTER), None)
+        previous = None if score is None else stars_to_rating(score.value)
         changed = False
         if row.rating is None and score is not None:
             session.imported_scores.remove(score)
@@ -224,10 +226,12 @@ class _Import:
             changed = True
         elif row.rating is not None and score is not None:
             changed = _set(score, "value", float(row.rating))
-        rated_in_app = not session.unsplit and (
-            session.quality is not None or session.enjoyment is not None
+        rated = session.quality is not None or session.enjoyment is not None
+        from_the_sheet = session.unsplit and (session.quality, session.enjoyment) == (
+            previous,
+            previous,
         )
-        if rated_in_app:
+        if rated and not from_the_sheet:
             return changed
         rating = None if row.rating is None else stars_to_rating(row.rating)
         return any(

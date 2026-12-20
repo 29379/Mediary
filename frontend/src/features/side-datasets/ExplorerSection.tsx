@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useLocation } from 'react-router';
 
 import type { SideStats } from '../../shared/api/client.ts';
 import { DataTable, EChart, useChartTokens } from '../../shared/charts/index.ts';
@@ -28,8 +29,20 @@ export function ExplorerSection({
     [query.data, stats, tokens],
   );
   const title = '14. Explorer';
+  const section = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
+  const scrolled = useRef(false);
+  const ready = query.data !== undefined;
+  // `#explorer` (the entry card's link) scrolls here once the explorer has drawn, when the
+  // charts above it have their final height (S21.2, round 2).
+  useEffect(() => {
+    if (ready && hash === '#explorer' && !scrolled.current) {
+      scrolled.current = true;
+      section.current?.scrollIntoView?.();
+    }
+  }, [ready, hash]);
   return (
-    <section className="side-section" id="explorer" aria-label={title}>
+    <section ref={section} className="side-section" id="explorer" aria-label={title}>
       <div className="side-section-head">
         <h2>{title}</h2>
         <div className="side-filters">

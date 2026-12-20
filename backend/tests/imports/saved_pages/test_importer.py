@@ -13,7 +13,13 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from mediary.cli import main
 from mediary.config import Settings
 from mediary.imports.links import ImportLink
-from mediary.imports.review import ImportReviewItem, ReviewAction, ReviewKind, resolve
+from mediary.imports.review import (
+    ImportReviewItem,
+    ReviewAction,
+    ReviewKind,
+    ReviewState,
+    resolve,
+)
 from mediary.imports.saved_pages import SavedRating, run_import, run_saved_pages_import
 from mediary.library.enums import DatePrecision, Medium, Status
 from mediary.library.models import Entry, EntrySession, ImportedScore, Work, WorkExternalId
@@ -187,6 +193,22 @@ def test_keeping_the_current_rating_stops_the_conflict(sessions: sessionmaker[Se
     with sessions() as db:
         (session,) = sessions_of(db, hades)
         assert (session.quality, session.enjoyment) == (8, 8)
+
+
+def test_a_changed_site_score_reopens_a_decided_conflict(sessions: sessionmaker[Session]) -> None:
+    """K.9: a decision holds for the score it was made on; a new score asks again."""
+    add_game(sessions, "Hades", rating=8, imported_from="spreadsheet")
+    run_import(sessions, "metacritic", [saved("hades", "Hades", 6)])
+    with sessions.begin() as db:
+        resolve(review(db, "metacritic", "hades", ReviewKind.CONFLICT), ReviewAction.CONFIRM)
+
+    again = run_import(sessions, "metacritic", [saved("hades", "Hades", 4)])
+
+    assert again.counts["changed site ratings reopened"] == 1
+    with sessions() as db:
+        item = review(db, "metacritic", "hades", ReviewKind.CONFLICT)
+        assert (item.state, item.choice) == (ReviewState.OPEN, None)
+        assert item.candidates[1]["value"] == "2 ★ (4 of 10)"
 
 
 def test_unsure_matches_go_to_review_and_a_pick_links_them(

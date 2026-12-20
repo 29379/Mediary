@@ -676,6 +676,27 @@ export interface paths {
     patch: operations['update_entry_api_entries__entry_id__patch'];
     trace?: never;
   };
+  '/api/entries/{entry_id}/merge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Merge Entry
+     * @description Merge this ENTRY (a duplicate) into `target_entry_id` and delete it with its WORK (K.10).
+     *     Sessions, copies, IDs, covers, 🏆, tier-list tiles and side-dataset links move over.
+     */
+    post: operations['merge_entry_api_entries__entry_id__merge_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/sessions': {
     parameters: {
       query?: never;
@@ -2327,6 +2348,24 @@ export interface components {
      * @enum {string}
      */
     Medium: 'game' | 'book' | 'film' | 'tv' | 'album';
+    /** MergeIn */
+    MergeIn: {
+      /**
+       * Target Entry Id
+       * Format: uuid
+       */
+      target_entry_id: string;
+    };
+    /** MergeOut */
+    MergeOut: {
+      entry: components['schemas']['EntryOut'];
+      /** Moved */
+      moved: {
+        [key: string]: number;
+      };
+      /** Kept */
+      kept: string[];
+    };
     /** PeriodFavouritesOut */
     PeriodFavouritesOut: {
       /**
@@ -4959,6 +4998,39 @@ export interface operations {
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
         };
+      };
+    };
+  };
+  merge_entry_api_entries__entry_id__merge_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MergeIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MergeOut'];
+        };
+      };
+      /** @description not mergeable */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

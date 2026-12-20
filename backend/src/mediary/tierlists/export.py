@@ -93,9 +93,14 @@ def slug(name: str) -> str:
 
 
 def write_png(
-    sessions: sessionmaker[Session], data_dir: Path, list_id: uuid.UUID, now: datetime | None = None
+    sessions: sessionmaker[Session],
+    data_dir: Path,
+    list_id: uuid.UUID,
+    keep: int,
+    now: datetime | None = None,
 ) -> StoredFile:
-    """Render the list and write `data/exports/tierlist-<slug>-<time>.png`."""
+    """Render the list, write `data/exports/tierlist-<slug>-<time>.png` and keep that list's
+    newest `keep` PNGs (K.12)."""
     with sessions() as db:
         snap = snapshot(db, list_id)
     image = render(
@@ -103,10 +108,12 @@ def write_png(
     )
     folder = exports_dir(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    target = FileKind(f"{PREFIX}{slug(snap.name)}-", ".png").new_path(folder, now or utcnow())
+    files = FileKind(f"{PREFIX}{slug(snap.name)}-", ".png")
+    target = files.new_path(folder, now or utcnow())
     partial = target.with_name(target.name + ".part")
     partial.write_bytes(encode_png(image))
     partial.replace(target)
+    files.prune(folder, keep)
     return describe(target)
 
 

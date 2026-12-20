@@ -9,7 +9,7 @@ Crop boxes are in the pixels of the original after its EXIF orientation is appli
 
 import hashlib
 import io
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Self
@@ -100,6 +100,18 @@ class CoverStore:
     def derivative_path(self, kind: DerivativeKind, key: str) -> Path:
         return self.root / kind / f"{key}.webp"
 
+    def unused_files(self, originals: Set[str], derivative_keys: Set[str]) -> list[Path]:
+        """Files no COVER uses (an old crop, a deleted entry's cover; K.4): originals not in
+        `originals` (file names) and derivatives whose key is not in `derivative_keys`."""
+        unused = [path for path in _files(self.root / ORIGINALS_DIR) if path.name not in originals]
+        for kind in DERIVATIVE_KINDS:
+            unused += [
+                path
+                for path in _files(self.root / kind)
+                if path.suffix == ".webp" and path.stem not in derivative_keys
+            ]
+        return unused
+
     def save_original(self, data: bytes) -> StoredOriginal:
         """Store the bytes unchanged under their hash; storing the same bytes again is a no-op."""
         image = decode_image(data, self.settings.alpha_background)
@@ -126,6 +138,10 @@ class CoverStore:
         for kind, data in encoded.items():
             write_once(self.derivative_path(kind, key), data)
         return key
+
+
+def _files(folder: Path) -> list[Path]:
+    return sorted(path for path in folder.iterdir() if path.is_file()) if folder.is_dir() else []
 
 
 def write_once(path: Path, data: bytes) -> None:

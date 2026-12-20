@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 
 # How long a shutdown waits for the running job to reach its next progress report.
 STOP_TIMEOUT_SECONDS = 10.0
+CANCELLED_MESSAGE = "cancelled by a server shutdown"
+STUCK_MESSAGE = f"{CANCELLED_MESSAGE} (it was stuck in one step)"
 
 
 class JobCancelledError(Exception):
@@ -33,7 +35,7 @@ class JobContext:
     def report(self, progress: float, message: str | None = None) -> None:
         """Record progress; raises JobCancelledError when the server is stopping."""
         if self.stopping.is_set():
-            raise JobCancelledError("cancelled by a server shutdown")
+            raise JobCancelledError(CANCELLED_MESSAGE)
         with self.sessions.begin() as db:
             store.set_progress(db, self.job_id, progress, message)
 
@@ -49,6 +51,7 @@ class JobQueue:
         self._queue: queue.Queue[tuple[uuid.UUID, JobHandler] | None] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._stopping = threading.Event()
+        self._current: uuid.UUID | None = None  # the running job, if any
 
     def start(self) -> None:
         """Fail the jobs a previous process left behind, then start the worker."""
@@ -62,15 +65,19 @@ class JobQueue:
 
     def stop(self, timeout: float = STOP_TIMEOUT_SECONDS) -> None:
         """Cancel the running job at its next progress report (it is marked failed), then end
-        the worker. Waits at most `timeout` seconds; a job stuck in one long step is left to
-        the daemon thread, and the next start marks it interrupted. Queued jobs stay queued."""
+        the worker. Waits at most `timeout` seconds; a job stuck in one long step (a slow
+        request) is marked failed at once and left to the daemon thread, which records its real
+        outcome if it still finishes before the process ends (K.15). Queued jobs stay queued."""
         if self._thread is None:
             return
         self._stopping.set()
         self._queue.put(None)
         self._thread.join(timeout)
-        if self._thread.is_alive():
-            logger.warning("the running job did not stop within %.0f s", timeout)
+        stuck = self._current
+        if self._thread.is_alive() and stuck is not None:
+            logger.warning("job %s did not stop within %.0f s; marked failed", stuck, timeout)
+            with self._sessions.begin() as db:
+                store.set_failed(db, stuck, STUCK_MESSAGE)
         self._thread = None
 
     def submit(self, kind: str, handler: JobHandler) -> uuid.UUID:
@@ -94,6 +101,13 @@ class JobQueue:
                 self._queue.task_done()
 
     def _run(self, job_id: uuid.UUID, handler: JobHandler) -> None:
+        self._current = job_id
+        try:
+            self._run_job(job_id, handler)
+        finally:
+            self._current = None
+
+    def _run_job(self, job_id: uuid.UUID, handler: JobHandler) -> None:
         with self._sessions.begin() as db:
             store.set_running(db, job_id)
         try:

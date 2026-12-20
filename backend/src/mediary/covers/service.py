@@ -6,6 +6,7 @@ through `CoverStore`. Nothing here reaches the network; `pipeline.py` does the f
 
 import uuid
 from collections.abc import Sequence
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
@@ -272,3 +273,17 @@ def _check_size(data: bytes, settings: CoverSettings) -> None:
         raise CoverStoreError("the image is empty")
     if len(data) > settings.pipeline.max_image_bytes:
         raise CoverStoreError(f"the image is larger than {settings.pipeline.max_image_bytes} bytes")
+
+
+def prune_cover_files(db: Session, store: CoverStore, *, dry_run: bool) -> list[Path]:
+    """Delete the cover files no COVER row uses any more (K.4); returns them. Every row counts,
+    rejected ones too (their originals stay re-croppable). Run by hand (`mediary covers prune`):
+    an older backup restored later may still point at files deleted here."""
+    rows = db.execute(select(Cover.original_file, Cover.derivative_key)).all()
+    originals = {original for original, _ in rows}
+    keys = {key for _, key in rows if key is not None}
+    unused = store.unused_files(originals, keys)
+    if not dry_run:
+        for path in unused:
+            path.unlink(missing_ok=True)
+    return unused

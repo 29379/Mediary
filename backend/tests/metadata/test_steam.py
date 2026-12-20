@@ -55,15 +55,16 @@ def test_details_parse_the_common_shape(steam_site: Any, http: HttpClient) -> No
     assert game.length_hours is None
     assert game.details["developers"] == ["Mobius Digital"]
     assert game.details["platforms"] == ["windows"]
+    # K.2: the larger art first, the small header after it.
     assert [c.kind for c in game.covers] == [
-        "header",
-        "capsule",
         "hero",
+        "capsule",
+        "header",
         "screenshot",
         "screenshot",
         "screenshot",
     ]
-    header, capsule, hero = game.covers[:3]
+    hero, capsule, header = game.covers[:3]
     assert "/753640/" in header.url and (header.width, header.height) == (460, 215)
     assert capsule.url.endswith("/apps/753640/capsule_616x353.jpg")
     assert hero.url.endswith("/apps/753640/library_hero.jpg")

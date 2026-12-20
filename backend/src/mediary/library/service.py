@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, selectinload
 from mediary.hall_of_fame.models import PeriodFavourite
 from mediary.hall_of_fame.service import renumber_all_time, renumber_period
 from mediary.imports.matching import normalise_title
-from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status, Want
+from mediary.library.enums import CopyFormat, DatePrecision, Medium, PeriodKind, Status, Want
 from mediary.library.models import (
     Copy,
     Entry,
@@ -94,6 +94,24 @@ def period_order(period: Period) -> tuple[bool, date, str]:
 
 def list_periods(db: Session) -> list[Period]:
     return sorted(db.scalars(select(Period)), key=period_order)
+
+
+def prune_empty_yearly_periods(db: Session) -> int:
+    """Delete automatic yearly PERIODS that no SESSION and no favourite uses any more (a date
+    typed by mistake must not leave e.g. a "1900" period behind). Returns how many went."""
+    used_by_session = select(EntrySession.period_id).where(EntrySession.period_id.is_not(None))
+    used_by_favourite = select(PeriodFavourite.period_id)
+    empty = db.scalars(
+        select(Period).where(
+            Period.kind == PeriodKind.YEARLY,
+            Period.id.not_in(used_by_session),
+            Period.id.not_in(used_by_favourite),
+        )
+    ).all()
+    for period in empty:
+        db.delete(period)
+    db.flush()
+    return len(empty)
 
 
 def list_platforms(db: Session) -> list[Platform]:
@@ -268,7 +286,7 @@ def delete_entry(db: Session, entry: Entry) -> None:
     renumber_all_time(db, medium)
     for period_id in periods:
         renumber_period(db, period_id, medium)
-    db.flush()
+    prune_empty_yearly_periods(db)
 
 
 # --- Sessions --------------------------------------------------------------------------------
@@ -349,6 +367,8 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
     elif dates_changed:
         assign_period(session, list(db.scalars(select(Period))))
     db.flush()
+    if dates_changed or "period_id" in changes:
+        prune_empty_yearly_periods(db)
     return session
 
 
@@ -374,7 +394,7 @@ def delete_session(db: Session, session: EntrySession) -> None:
     db.expire_all()
     for period_id in periods:
         renumber_period(db, period_id, medium)
-    db.flush()
+    prune_empty_yearly_periods(db)
 
 
 # --- Copies ----------------------------------------------------------------------------------

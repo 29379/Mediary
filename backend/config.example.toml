@@ -8,6 +8,9 @@ port = 8765
 [backups]
 keep = 10
 
+[exports]
+keep = 10
+
 [keys]
 rawg = ""
 tmdb = ""

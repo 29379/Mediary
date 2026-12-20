@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from mediary.cli import main
 from mediary.config import Settings
+from mediary.covers.enums import CropMethod
+from mediary.covers.models import Cover
 from mediary.imports.matching import load_match_settings
 from mediary.imports.report import ImportReport
 from mediary.imports.review import ImportReviewItem, ReviewAction, resolve
@@ -192,7 +194,7 @@ def test_unknown_games_become_backlog_entries_flagged_for_review(
         assert item.payload["entry_id"] == str(hades.id)
         proposal, similar = item.candidates
         assert (proposal["kind"], proposal["work_id"]) == ("new entry", str(hades_id))
-        assert "1145360" in proposal["cover_url"]
+        assert proposal["cover_url"].endswith("/1145360/capsule_616x353.jpg")  # not the hero
         assert (similar["source"], similar["work_id"], similar["year"]) == (
             "library",
             str(library["hades"]),
@@ -216,7 +218,39 @@ def test_a_rerun_changes_nothing(
         assert [count(db, model) for model in (Work, Entry, Copy, ImportReviewItem)] == before
     report = again.report
     assert (report.read, report.created, report.updated, report.skipped) == (4, 0, 0, 4)
-    assert again.new_entries == []
+    # The first run's new entries were never completed (no metadata, no cover; K.8).
+    assert {new.title for new in again.new_entries} == {"Hades", "Portal 2"}
+
+
+def test_completed_new_entries_are_left_alone_on_a_rerun(
+    sessions: sessionmaker[Session], library: dict[str, uuid.UUID]
+) -> None:
+    """K.8: only entries an interrupted run left without metadata or a COVER come back."""
+    first = run_import(sessions, owned_games())
+    hades, portal = sorted(first.new_entries, key=lambda new: new.title)
+    with sessions.begin() as db:
+        work = db.get_one(Work, hades.work_id)
+        work.details = {"developers": ["Supergiant Games"]}
+        db.add(
+            Cover(
+                entry_id=hades.entry_id,
+                source="steam",
+                original_hash="h",
+                original_file="h.jpg",
+                width=460,
+                height=215,
+                method=CropMethod.MANUAL,
+                current=True,
+            )
+        )
+        db.get_one(Work, portal.work_id).details = {"developers": ["Valve"]}  # cover missing
+
+    again = run_import(sessions, owned_games())
+
+    assert [new.title for new in again.new_entries] == ["Portal 2"]
+    assert again.report.counts["unfinished entries to complete"] == 1
+    # Library games matched by their Steam ID are never "unfinished".
+    assert library["outer"] not in {new.work_id for new in again.new_entries}
 
 
 def test_more_playtime_on_a_rerun_raises_progress(

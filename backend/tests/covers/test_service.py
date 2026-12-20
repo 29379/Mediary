@@ -134,3 +134,35 @@ def test_reject_falls_back_to_the_newest_kept_cover_and_accept_clears_the_flag(
 
     with sessions() as db, pytest.raises(service.NotFoundError):
         service.find_cover(service.entry_covers(db, entry_id), uuid.uuid4())
+
+
+def test_prune_deletes_only_files_no_cover_uses(
+    sessions: sessionmaker[Session], store: CoverStore, entry_id: uuid.UUID
+) -> None:
+    """K.4: an old crop's derivatives go; the current crop and every original stay."""
+    halves = Image.new("RGB", (1600, 600), "red")
+    halves.paste("blue", (800, 0, 1600, 600))
+    buffer = io.BytesIO()
+    halves.save(buffer, format="PNG")
+    cover_id = service.upload(sessions, store, entry_id, buffer.getvalue())
+    service.recrop_cover(sessions, store, entry_id, None, (0, 0, 800, 600))
+    with sessions() as db:
+        old_key = service.find_cover(service.entry_covers(db, entry_id), cover_id).derivative_key
+    assert old_key is not None
+    service.recrop_cover(sessions, store, entry_id, None, (800, 0, 1600, 600))
+    with sessions() as db:
+        cover = service.find_cover(service.entry_covers(db, entry_id), cover_id)
+        new_key, original = cover.derivative_key, cover.original_file
+    assert new_key is not None
+
+    with sessions() as db:
+        counted = service.prune_cover_files(db, store, dry_run=True)
+    old_files = {store.derivative_path(kind, old_key) for kind in ("full", "tile", "thumb")}
+    assert set(counted) == old_files
+    assert all(path.is_file() for path in old_files)  # a dry run deletes nothing
+
+    with sessions() as db:
+        service.prune_cover_files(db, store, dry_run=False)
+    assert not any(path.exists() for path in old_files)
+    assert store.derivative_path("thumb", new_key).is_file()
+    assert store.original_path(original).is_file()

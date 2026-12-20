@@ -40,7 +40,13 @@ from mediary.imports.library_match import (
 from mediary.imports.links import ImportLink, load_links
 from mediary.imports.matching import MatchSettings, load_match_settings, normalise_title
 from mediary.imports.report import ImportReport
-from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState, queue_review
+from mediary.imports.review import (
+    ImportReviewItem,
+    ReviewKind,
+    ReviewState,
+    queue_review,
+    reopen,
+)
 from mediary.imports.saved_pages import glitchwave, hltb, metacritic
 from mediary.imports.saved_pages.page import SavedRating
 from mediary.imports.saved_pages.settings import SiteSpec, load_saved_pages_settings, site_spec
@@ -113,6 +119,15 @@ def to_rating(value: float, spec: SiteSpec) -> int | None:
 
 def stars_text(rating: int) -> str:
     return f"{rating / 2:g} ★"
+
+
+def decided_site_rating(decision: ImportReviewItem) -> int | None:
+    """The site's rating when the conflict was queued (candidate 1; candidate 0 is the
+    library's own)."""
+    if len(decision.candidates) < 2:
+        return None
+    rating = decision.candidates[1].get("rating")
+    return rating if isinstance(rating, int) else None
 
 
 def conflict_ratings(choice: Mapping[str, Any]) -> tuple[int, int, bool] | None:
@@ -312,7 +327,11 @@ class _Run:
             return False
         decision = self.decisions.get((ReviewKind.CONFLICT, row.key))
         if decision is not None and decision.state is not ReviewState.OPEN:
-            return self._apply_conflict(session, decision, row)
+            if decided_site_rating(decision) == rating:
+                return self._apply_conflict(session, decision, row)
+            # The site's score changed since the decision: ask again (K.9).
+            reopen(decision)
+            self.report.count("changed site ratings reopened")
         self._queue_conflict(session, row, rating)
         return False
 

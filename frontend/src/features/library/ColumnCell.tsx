@@ -11,6 +11,7 @@ import {
   formatYear,
 } from './format.ts';
 import type { RowActions } from './libraryApi.ts';
+import { NoteCell } from './NoteCell.tsx';
 import { ScoreBreakdown } from './ScoreBreakdown.tsx';
 
 /** One column's value for one item; with `actions`, priority, status and ratings are editable. */
@@ -60,12 +61,6 @@ export function ColumnCell({
     case 'hof':
       return <HofBadges item={item} />;
     case 'note':
-      return item.note_excerpt ? (
-        <span className="note" title={item.note_excerpt}>
-          {item.note_excerpt}
-        </span>
-      ) : (
-        NONE
-      );
+      return item.note_excerpt ? <NoteCell item={item} /> : NONE;
   }
 }

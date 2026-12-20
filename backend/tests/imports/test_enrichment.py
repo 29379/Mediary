@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from mediary.cli import main
 from mediary.config import Settings
 from mediary.imports import enrichment
-from mediary.imports.enrichment import run_enrichment
+from mediary.imports.enrichment import NO_CANDIDATE, run_enrichment
 from mediary.imports.review import (
     ImportReviewItem,
     ReviewAction,
@@ -237,15 +237,36 @@ def test_kept_unmatched_is_left_alone(sessions: sessionmaker[Session]) -> None:
     assert source.searches == ["Bread & Fred"]
 
 
-def test_nothing_found_is_reported_unmatched(sessions: sessionmaker[Session]) -> None:
-    add_work(sessions, "P.T.", 2014)
+def test_nothing_found_goes_to_review_for_a_manual_search(
+    sessions: sessionmaker[Session],
+) -> None:
+    """S6.2 (round 2): a typo'd title must be fixable from Import review."""
+    work_id = add_work(sessions, "Super Mario Oddyssey", 2017)
+    wikidata = FakeSource("wikidata")
 
-    report = run_enrichment(sessions, [FakeSource("steam"), FakeSource("wikidata")])
+    report = run_enrichment(sessions, [FakeSource("steam"), wikidata])
 
     assert [(row.title, row.reason) for row in report.unmatched] == [
-        ("P.T.", "no candidate from any source")
+        ("Super Mario Oddyssey", NO_CANDIDATE)
     ]
-    assert list_review(sessions) == []
+    assert report.counts["sent to review"] == 1
+    [item] = list_review(sessions)
+    assert (item.source_key, item.candidates) == (str(work_id), [])
+
+    # A pick from the manual search is applied on the next run.
+    wikidata.hits["Super Mario Odyssey"] = [
+        candidate("wikidata", "Q7", "Super Mario Odyssey", date(2017, 10, 27))
+    ]
+    with sessions.begin() as db:
+        resolve(
+            db.get_one(ImportReviewItem, item.id),
+            ReviewAction.PICK,
+            candidate={"source": "wikidata", "source_id": "Q7", "title": "Super Mario Odyssey"},
+        )
+    second = run_enrichment(sessions, [FakeSource("steam"), wikidata])
+
+    assert second.counts["matched from review"] == 1
+    assert load(sessions, work_id)[1] == {"wikidata": "Q7"}
 
 
 def test_a_failing_source_without_a_match_is_retried_later(
