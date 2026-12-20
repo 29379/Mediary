@@ -1,6 +1,11 @@
 """Data safety: database backups and the FULL EXPORT (README §9)."""
 
-from mediary.export.backups import backup_database, list_backups, prune_backups
+from mediary.export.backups import (
+    BackupCorruptError,
+    backup_database,
+    list_backups,
+    prune_backups,
+)
 from mediary.export.files import StoredFile
 from mediary.export.full_export import (
     collect_export,
@@ -10,6 +15,7 @@ from mediary.export.full_export import (
 )
 
 __all__ = [
+    "BackupCorruptError",
     "StoredFile",
     "backup_database",
     "collect_export",

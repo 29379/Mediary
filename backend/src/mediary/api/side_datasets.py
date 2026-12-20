@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
-from mediary.api.deps import Db
+from mediary.api.deps import Db, read_image_body
 from mediary.library.enums import Visibility
 from mediary.side_datasets import images, service, stats
 from mediary.side_datasets.models import SideDataset, SideItem, SideSubject
@@ -397,8 +397,8 @@ async def upload_item_image(
 ) -> SideItemOut:
     """Upload an item's image (the raw bytes as the body; PNG, JPEG, WebP or GIF). It replaces
     the current image; a boss re-import never proposes to change it."""
-    data = await request.body()
     store = _image_store(request)
+    data = await read_image_body(request, store.settings.max_bytes)
     with request.app.state.sessions.begin() as db:
         item = _item_or_404(db, dataset_id, item_id)
         unused = _run(lambda: service.set_item_image(db, store, item, data))

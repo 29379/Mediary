@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from mediary.covers import service
 from mediary.covers.models import Cover
 from mediary.covers.pipeline import CoverPipeline, FetchStatus
+from mediary.covers.settings import load_cover_settings
 from mediary.covers.storage import CoverStore, content_hash
 from mediary.library.enums import Medium
 from mediary.library.models import Work, WorkExternalId
@@ -99,10 +100,21 @@ def entry_id(sessions: sessionmaker[Session]) -> uuid.UUID:
         return entry.id
 
 
+# The fake SOURCES' images come from the fake CDN, allowlisted for them like a real CDN.
+_DEFAULTS = load_cover_settings()
+SETTINGS = _DEFAULTS.model_copy(
+    update={
+        "pipeline": _DEFAULTS.pipeline.model_copy(
+            update={"image_hosts": dict.fromkeys(("steam", "wikidata"), ("img.example.test",))}
+        )
+    }
+)
+
+
 def make_pipeline(
     sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, *sources: FakeSource
 ) -> CoverPipeline:
-    return CoverPipeline(sessions, store, http, {Medium.GAME: list(sources)})
+    return CoverPipeline(sessions, store, http, {Medium.GAME: list(sources)}, SETTINGS)
 
 
 def covers_of(sessions: sessionmaker[Session], entry_id: uuid.UUID) -> list[Cover]:
@@ -286,3 +298,108 @@ def test_bulk_refetch_reports_each_entry(
     assert progress == [pytest.approx(1 / 3), pytest.approx(2 / 3), 1.0]
     with sessions() as db:
         assert len(db.scalars(select(Cover)).all()) == 1
+
+
+class RedirectingSource(FakeSource):
+    """Candidates with full URLs (not under the fake CDN)."""
+
+    def details(self, source_id: str) -> WorkCandidate | None:
+        covers = tuple(CoverCandidate(url, self.name, "header") for url in self.urls)
+        return WorkCandidate(self.name, source_id, "Outer Wilds", covers=covers)
+
+
+def test_unsafe_candidates_and_redirects_are_skipped_for_the_next_one(
+    sessions: sessionmaker[Session], store: CoverStore, entry_id: uuid.UUID, tmp_path: Path
+) -> None:
+    good = png("green")
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        redirects = {
+            "/to-local": "http://127.0.0.1:8765/api/backups",
+            "/to-loopback-https": "https://127.0.0.1/x.png",
+            "/to-stranger": "https://evil.example/x.png",
+            "/to-http": "http://img.example.test/good.png",
+        }
+        if request.url.path in redirects:
+            return httpx.Response(302, headers={"Location": redirects[request.url.path]})
+        return httpx.Response(200, content=good)
+
+    candidates = [
+        "http://img.example.test/plain-http.png",
+        "https://evil.example/not-allowlisted.png",
+        f"{CDN}/to-local",
+        f"{CDN}/to-loopback-https",
+        f"{CDN}/to-stranger",
+        f"{CDN}/to-http",
+        f"{CDN}/good.png",
+    ]
+    with HttpClient(
+        load_sources_settings(),
+        tmp_path / "cache",
+        transport=httpx.MockTransport(answer),
+        sleep=lambda _: None,
+    ) as http:
+        source = RedirectingSource("steam", candidates)
+        result = make_pipeline(sessions, store, http, source).fetch(entry_id)
+
+    assert result.status is FetchStatus.FETCHED
+    (cover,) = covers_of(sessions, entry_id)
+    assert cover.url == f"{CDN}/good.png"
+    # Nothing outside the allowlisted https CDN was ever requested.
+    assert all(url.startswith(CDN) for url in asked)
+    assert len(result.warnings) == 6
+    assert all(warning.startswith("download refused") for warning in result.warnings)
+
+
+def test_an_oversized_image_stops_early_and_the_next_candidate_is_used(
+    sessions: sessionmaker[Session], store: CoverStore, entry_id: uuid.UUID, tmp_path: Path
+) -> None:
+    limit = SETTINGS.pipeline.max_image_bytes
+    good = png("green")
+    sent: list[int] = []
+
+    def endless() -> Iterator[bytes]:
+        chunk = b"\0" * 1_000_000
+        for _ in range(limit // len(chunk) + 50):
+            sent.append(len(chunk))
+            yield chunk
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/declared.png":
+            return httpx.Response(200, headers={"Content-Length": str(limit + 1)}, content=b"x")
+        if request.url.path == "/streamed.png":
+            return httpx.Response(200, content=endless())
+        return httpx.Response(200, content=good)
+
+    with HttpClient(
+        load_sources_settings(),
+        tmp_path / "cache",
+        transport=httpx.MockTransport(answer),
+        sleep=lambda _: None,
+    ) as http:
+        source = FakeSource("steam", ["declared.png", "streamed.png", "good.png"])
+        result = make_pipeline(sessions, store, http, source).fetch(entry_id)
+
+    assert result.status is FetchStatus.FETCHED
+    assert sum(sent) <= limit + 1_000_000  # stopped at the cap, not at the end
+    assert [w.split(":")[0] for w in result.warnings] == ["download refused"] * 2
+
+
+def test_a_decompression_bomb_is_skipped_without_failing_the_job(
+    sessions: sessionmaker[Session],
+    store: CoverStore,
+    entry_id: uuid.UUID,
+    tmp_path: Path,
+    cdn: FakeCdn,
+    http: HttpClient,
+) -> None:
+    cdn.files = {"bomb.png": png("white", (60_000, 1_000)), "good.png": png("green")}
+
+    source = FakeSource("steam", ["bomb.png", "good.png"])
+    result = make_pipeline(sessions, store, http, source).fetch(entry_id)
+
+    assert result.status is FetchStatus.FETCHED
+    assert "unusable image" in result.warnings[0]
+    assert "pixels" in result.warnings[0]

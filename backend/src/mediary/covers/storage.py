@@ -38,7 +38,7 @@ _EXTENSIONS: Mapping[str, str] = {
 
 
 class CoverStoreError(Exception):
-    """The bytes are not an image Pillow can read."""
+    """The bytes are not an image Mediary accepts (unreadable, another format, too large)."""
 
 
 @dataclass(frozen=True)
@@ -53,20 +53,37 @@ def content_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def decode_image(data: bytes, background: tuple[int, int, int] = (0, 0, 0)) -> Image.Image:
-    """Decode to RGB with the EXIF orientation applied and transparency flattened."""
+def open_image(data: bytes, settings: StorageSettings) -> Image.Image:
+    """Open (not decode) an image of an accepted format whose size is within the pixel cap.
+    Only the header is read here, so a decompression bomb is refused before `load()`."""
     try:
-        with Image.open(io.BytesIO(data)) as raw:
+        image = Image.open(io.BytesIO(data), formats=list(settings.formats))
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as error:
+        raise CoverStoreError(
+            f"not a readable image ({', '.join(settings.formats)}): {error}"
+        ) from None
+    if image.width * image.height > settings.max_pixels:
+        image.close()
+        raise CoverStoreError(f"the image has more than {settings.max_pixels} pixels")
+    return image
+
+
+def decode_image(data: bytes, settings: StorageSettings) -> tuple[Image.Image, str]:
+    """Decode to RGB with the EXIF orientation applied and transparency flattened onto
+    `alpha_background`; also returns the Pillow format name."""
+    try:
+        with open_image(data, settings) as raw:
+            image_format = raw.format or ""
             raw.load()
             image = ImageOps.exif_transpose(raw)
-    except (UnidentifiedImageError, OSError, ValueError) as error:
-        raise CoverStoreError(f"not a readable image: {error}") from error
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        raise CoverStoreError(f"not a readable image: {error}") from None
     if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
         rgba = image.convert("RGBA")
-        flat = Image.new("RGBA", rgba.size, (*background, 255))
+        flat = Image.new("RGBA", rgba.size, (*settings.alpha_background, 255))
         flat.alpha_composite(rgba)
-        return flat.convert("RGB")
-    return image.convert("RGB")
+        return flat.convert("RGB"), image_format
+    return image.convert("RGB"), image_format
 
 
 def render(image: Image.Image, box: Box, size: tuple[int, int]) -> Image.Image:
@@ -114,9 +131,7 @@ class CoverStore:
 
     def save_original(self, data: bytes) -> StoredOriginal:
         """Store the bytes unchanged under their hash; storing the same bytes again is a no-op."""
-        image = decode_image(data, self.settings.alpha_background)
-        with Image.open(io.BytesIO(data)) as raw:
-            image_format = raw.format or ""
+        image, image_format = decode_image(data, self.settings)
         digest = content_hash(data)
         extension = _EXTENSIONS.get(image_format, image_format.lower() or "bin")
         file_name = f"{digest}.{extension}"
@@ -124,9 +139,8 @@ class CoverStore:
         return StoredOriginal(digest, file_name, image.width, image.height)
 
     def open_original(self, file_name: str) -> Image.Image:
-        return decode_image(
-            self.original_path(file_name).read_bytes(), self.settings.alpha_background
-        )
+        image, _ = decode_image(self.original_path(file_name).read_bytes(), self.settings)
+        return image
 
     def write_derivatives(self, image: Image.Image, box: Box, sizes: CoverSizes) -> str:
         """Write full / tile / thumb WebPs of `box` and return their shared key."""

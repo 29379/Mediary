@@ -93,3 +93,6 @@ tmdb_movie = 180
 [hltb]
 minimum_similarity = 0.4
 host = "howlongtobeat.com"   # for the rate limit and the cache folder
+# howlongtobeatpy makes its own 2-3 requests per lookup (outside Mediary's HTTP client), so one
+# lookup takes this many tokens of the host's rate limit.
+tokens_per_search = 3

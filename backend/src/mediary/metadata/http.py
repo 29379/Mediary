@@ -1,15 +1,22 @@
 """The shared HTTP client: identifying User-Agent, per-host token buckets, retries on
 429/503 (honouring Retry-After) and an on-disk JSON response cache under data/cache/.
 
+Every body is read with a size cap and a total deadline. Errors never carry an API key: the
+URL in a message is redacted and SOURCE errors are raised without their cause. Images go
+through `download`, which follows redirects by hand and re-checks every hop (https only, an
+allowlisted host, no private / loopback address).
+
 Every SOURCE client gets its `HttpClient` from `create_http_client`.
 """
 
 import hashlib
+import ipaddress
 import json
+import socket
 import threading
 import time
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -38,6 +45,7 @@ CACHE_DIR_NAME = "cache"
 type Clock = Callable[[], float]
 type Sleep = Callable[[float], None]
 type Params = Mapping[str, str | int | float]
+type Resolve = Callable[[str], list[str]]
 
 
 class _Frozen(BaseModel):
@@ -51,6 +59,9 @@ class ClientSettings(_Frozen):
     backoff_seconds: NonNegativeFloat
     max_retry_after_seconds: NonNegativeFloat
     secret_params: tuple[str, ...]
+    max_response_bytes: PositiveInt  # a JSON (or other API) body larger than this is refused
+    max_download_seconds: PositiveFloat  # a whole response, not one read
+    max_redirects: NonNegativeInt  # hops `download` follows
 
 
 class HostSettings(_Frozen):
@@ -76,6 +87,46 @@ def load_sources_settings() -> SourcesSettings:
 
 def user_agent(contact_url: str) -> str:
     return f"Mediary/{__version__} (+{contact_url})"
+
+
+class ResponseTooLargeError(httpx.HTTPError):
+    """The body is over the cap, or took longer than the deadline, to arrive."""
+
+
+class UnsafeUrlError(httpx.HTTPError):
+    """A URL (or a redirect hop) `download` refuses to fetch."""
+
+
+def redact_url(url: httpx.URL | str, secret_params: Collection[str]) -> str:
+    """The URL with the values of secret query parameters replaced by `***`."""
+    url = httpx.URL(url)
+    if not url.params:
+        return str(url)
+    params: list[tuple[str, str | int | float | bool | None]] = [
+        (key, "***" if key in secret_params else value) for key, value in url.params.multi_items()
+    ]
+    return str(url.copy_with(params=httpx.QueryParams(params)))
+
+
+def resolve_addresses(host: str) -> list[str]:
+    """The IP addresses `host` resolves to (the system resolver)."""
+    return [str(info[4][0]) for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)]
+
+
+def host_allowed(host: str, allowed: Collection[str]) -> bool:
+    """`host` is one of `allowed`, or under an entry written as `.example.com`."""
+    host = host.casefold().rstrip(".")
+    return any(
+        host == entry or (entry.startswith(".") and host.endswith(entry))
+        for entry in (a.casefold() for a in allowed)
+    )
+
+
+def _is_public(address: str) -> bool:
+    try:
+        return ipaddress.ip_address(address.split("%", 1)[0]).is_global
+    except ValueError:
+        return False
 
 
 class TokenBucket:
@@ -162,17 +213,21 @@ class HttpClient:
         transport: httpx.BaseTransport | None = None,
         clock: Clock = time.monotonic,
         sleep: Sleep = time.sleep,
+        resolve: Resolve | None = None,
     ) -> None:
         self._settings = settings
         self._cache = JsonCache(cache_dir)
         self._clock = clock
         self._sleep = sleep
+        # Checks a host's addresses before an image download (None: not checked, e.g. with a
+        # mocked transport, where no real address exists).
+        self._resolve = resolve
         self._buckets: dict[str, TokenBucket] = {}
         self._buckets_lock = threading.Lock()
         self._http = httpx.Client(
             headers={"User-Agent": user_agent(settings.client.contact_url)},
             timeout=settings.client.timeout_seconds,
-            follow_redirects=True,
+            follow_redirects=True,  # API calls go to fixed hosts; `download` disables this
             transport=transport,
         )
 
@@ -186,13 +241,69 @@ class HttpClient:
         self._http.close()
 
     def get(self, url: str, params: Params | None = None) -> httpx.Response:
-        """A rate-limited GET with retries. Raises httpx.HTTPStatusError on a final error."""
+        """A rate-limited GET with retries; the body is read with the size cap and deadline.
+        Raises httpx.HTTPStatusError (its message redacted) on a final error status."""
         request_url = httpx.URL(url, params=params)
-        bucket = self._bucket(request_url.host)
+        response = self._send(request_url, follow_redirects=True)
+        if response.is_error:
+            raise httpx.HTTPStatusError(
+                f"HTTP {response.status_code} for {self.redact(request_url)}",
+                request=response.request,
+                response=response,
+            )
+        return response
+
+    def download(
+        self, url: str, allowed_hosts: Collection[str], max_bytes: int | None = None
+    ) -> bytes:
+        """An image (or other file) from a URL a SOURCE gave: https only, every hop on
+        `allowed_hosts` and on a public address, redirects followed by hand (each re-checked),
+        the body capped at `max_bytes`. Raises UnsafeUrlError, ResponseTooLargeError or
+        httpx.HTTPStatusError."""
+        current = httpx.URL(url)
+        for _ in range(self._settings.client.max_redirects + 1):
+            self._check_url(current, allowed_hosts)
+            response = self._send(current, follow_redirects=False, max_bytes=max_bytes)
+            if response.is_redirect:
+                location = response.headers.get("Location", "")
+                current = current.join(location)
+                continue
+            if response.is_error:
+                raise httpx.HTTPStatusError(
+                    f"HTTP {response.status_code} for {self.redact(current)}",
+                    request=response.request,
+                    response=response,
+                )
+            return response.content
+        raise UnsafeUrlError(f"too many redirects from {self.redact(url)}")
+
+    def redact(self, url: httpx.URL | str) -> str:
+        return redact_url(url, self._settings.client.secret_params)
+
+    def _check_url(self, url: httpx.URL, allowed_hosts: Collection[str]) -> None:
+        if url.scheme != "https":
+            raise UnsafeUrlError(f"not an https URL: {self.redact(url)}")
+        if not host_allowed(url.host, allowed_hosts):
+            raise UnsafeUrlError(f"{url.host} is not an allowed image host")
+        addresses = [url.host] if _is_ip(url.host) else []
+        if not addresses and self._resolve is not None:
+            try:
+                addresses = self._resolve(url.host)
+            except OSError as error:
+                raise httpx.ConnectError(f"{url.host} does not resolve") from error
+        if not all(_is_public(address) for address in addresses):
+            raise UnsafeUrlError(f"{url.host} points to a private or local address")
+
+    def _send(
+        self, url: httpx.URL, *, follow_redirects: bool, max_bytes: int | None = None
+    ) -> httpx.Response:
+        """One GET with the rate limit and retries, its body read under the caps."""
+        bucket = self._bucket(url.host)
         client = self._settings.client
         for attempt in range(client.max_retries + 1):
             bucket.acquire()
-            response = self._http.get(request_url)
+            request = self._http.build_request("GET", url)
+            response = self._http.send(request, stream=True, follow_redirects=follow_redirects)
             if response.status_code not in RETRY_STATUSES or attempt == client.max_retries:
                 break
             delay = retry_after_seconds(response, utcnow())
@@ -200,13 +311,37 @@ class HttpClient:
                 delay = client.backoff_seconds * 2**attempt
             response.close()
             self._sleep(min(delay, client.max_retry_after_seconds))
-        response.raise_for_status()
+        self._read_capped(response, max_bytes or client.max_response_bytes)
         return response
 
+    def _read_capped(self, response: httpx.Response, max_bytes: int) -> None:
+        """Read the streamed body into `response`, refusing more than `max_bytes` or a body
+        that is still arriving after `max_download_seconds`."""
+        deadline = time.monotonic() + self._settings.client.max_download_seconds
+        try:
+            declared = int(response.headers.get("Content-Length", "0") or 0)
+            if declared > max_bytes:
+                raise ResponseTooLargeError(f"the response is larger than {max_bytes} bytes")
+            chunks: list[bytes] = []
+            size = 0
+            for chunk in response.iter_bytes():
+                size += len(chunk)
+                if size > max_bytes:
+                    raise ResponseTooLargeError(f"the response is larger than {max_bytes} bytes")
+                if time.monotonic() > deadline:
+                    raise ResponseTooLargeError("the response took too long to arrive")
+                chunks.append(chunk)
+        finally:
+            response.close()
+        response._content = b"".join(chunks)  # what `.content` / `.json()` read
+
     def get_json(
-        self, url: str, params: Params | None = None, *, refresh: bool = False
+        self, url: str, params: Params | None = None, *, refresh: bool = False, store: bool = True
     ) -> CachedJson:
-        """A GET whose JSON body is cached on disk; fresh cache hits make no request."""
+        """A GET whose JSON body is cached on disk; fresh cache hits make no request.
+        `store=False`: never read or write the cache (personal data, e.g. owned games)."""
+        if not store:
+            return CachedJson(self.get(url, params).json(), utcnow(), False)
         request_url = httpx.URL(url, params=params)
         return self._cached(
             self._redacted(request_url), lambda: self.get(url, params).json(), refresh=refresh
@@ -262,11 +397,14 @@ def fetch_json(
     *,
     missing_ok: bool = False,
     refresh: bool = False,
+    store: bool = True,
 ) -> Any:
     """`get_json` for SOURCE clients: failures become `SourceError` (a 404 becomes None when
-    `missing_ok`; `refresh` skips the cache). Messages never contain the URL, which may carry
-    an API key."""
-    cached = fetch_cached(http, source, url, params, missing_ok=missing_ok, refresh=refresh)
+    `missing_ok`; `refresh` skips the cache; `store=False` never caches). Messages never
+    contain the URL, which may carry an API key, and the cause is not chained."""
+    cached = fetch_cached(
+        http, source, url, params, missing_ok=missing_ok, refresh=refresh, store=store
+    )
     return None if cached is None else cached.data
 
 
@@ -278,19 +416,30 @@ def fetch_cached(
     *,
     missing_ok: bool = False,
     refresh: bool = False,
+    store: bool = True,
 ) -> CachedJson | None:
     """`fetch_json` that also says when the response was fetched (for SOURCES whose terms cap
     how long their data may be kept)."""
+    # `from None` everywhere: an httpx error's message (and so a printed traceback) holds the
+    # full request URL, API key included.
     try:
-        return http.get_json(url, params, refresh=refresh)
+        return http.get_json(url, params, refresh=refresh, store=store)
     except httpx.HTTPStatusError as error:
         if missing_ok and error.response.status_code == 404:
             return None
-        raise SourceError(source, f"HTTP {error.response.status_code}") from error
+        raise SourceError(source, f"HTTP {error.response.status_code}") from None
     except httpx.HTTPError as error:
-        raise SourceError(source, type(error).__name__) from error
-    except ValueError as error:
-        raise SourceError(source, "response is not JSON") from error
+        raise SourceError(source, type(error).__name__) from None
+    except ValueError:
+        raise SourceError(source, "response is not JSON") from None
+
+
+def _is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def create_http_client(
@@ -300,10 +449,13 @@ def create_http_client(
     clock: Clock = time.monotonic,
     sleep: Sleep = time.sleep,
 ) -> HttpClient:
+    """The real client; image hosts' addresses are checked only on the real network (a
+    mocked `transport` has none)."""
     return HttpClient(
         load_sources_settings(),
         data_dir / CACHE_DIR_NAME,
         transport=transport,
         clock=clock,
         sleep=sleep,
+        resolve=resolve_addresses if transport is None else None,
     )

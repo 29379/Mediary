@@ -5,6 +5,10 @@
 webp_quality = 85
 # Transparent pixels of an original are flattened onto this colour (RGB).
 alpha_background = [0, 0, 0]
+# Only these Pillow formats are decoded (no EPS / PSD / TIFF / ... plugin ever runs).
+formats = ["JPEG", "PNG", "WEBP", "GIF", "AVIF"]
+# An image with more pixels than this is refused before it is decoded (decompression bombs).
+max_pixels = 50_000_000
 
 [autocrop]
 # A source within this relative difference of the target ratio is only resized.
@@ -53,7 +57,14 @@ margin = 0.08
 # COVER CANDIDATES per MEDIUM: SOURCE names in order. Only sources the WORK has an ID for are asked
 # (IDs come from enrichment); each source lists its own images in its own order.
 sources = { game = ["steam", "rawg", "wikidata"], film = ["tmdb_movie", "wikidata"] }
-# A downloaded or uploaded image larger than this is refused (bytes).
+# A downloaded or uploaded image larger than this is refused (bytes); a download stops there.
 max_image_bytes = 25_000_000
 # A manual crop box may differ from the MEDIUM's ratio by this fraction (pixel rounding).
 manual_ratio_tolerance = 0.02
+# Hosts each SOURCE's images may come from (https only; every redirect hop is checked too).
+# ".example.com" also allows its subdomains. A new SOURCE's image CDN must be added here.
+[pipeline.image_hosts]
+steam = [".steamstatic.com", "steamcdn-a.akamaihd.net"]
+rawg = ["media.rawg.io"]
+tmdb_movie = ["image.tmdb.org"]
+wikidata = ["commons.wikimedia.org", "upload.wikimedia.org"]

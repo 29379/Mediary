@@ -49,7 +49,7 @@ else {
 Write-Host '==> Starting Mediary on http://127.0.0.1:8765 (or the port in data/config.local.toml)' -ForegroundColor Cyan
 Push-Location $backend
 try {
-    uv run mediary serve
+    uv run --locked mediary serve
     if ($LASTEXITCODE -ne 0) { throw "the server stopped with exit code $LASTEXITCODE" }
 }
 finally {

@@ -18,7 +18,7 @@ from mediary.db import (
     require_migrated,
     session_factory,
 )
-from mediary.export import backup_database
+from mediary.export import BackupCorruptError, backup_database
 from mediary.export.backups import backups_dir
 from mediary.imports import (
     enrichment,
@@ -36,6 +36,7 @@ from mediary.metadata.games import game_sources
 from mediary.metadata.http import HttpClient, create_http_client
 from mediary.metadata.registry import SOURCE_MEDIA, all_sources
 from mediary.metadata.types import MetadataSource, SourceError, WorkCandidate
+from mediary.security.guard import ListenError, check_listen_host
 from mediary.views.service import seed_policies
 
 # The MEDIA with SOURCES (`mediary.metadata.registry`), in the enum's order.
@@ -44,7 +45,17 @@ MEDIA_WITH_SOURCES = [medium.value for medium in Medium if medium in SOURCE_MEDI
 
 def _serve(_: argparse.Namespace) -> None:
     settings = load_settings()
-    backup = backup_database(settings.data_dir, settings.backups.keep)
+    try:
+        warning = check_listen_host(settings)
+    except ListenError as error:
+        sys.exit(str(error))
+    if warning:
+        print(warning, file=sys.stderr, flush=True)
+    try:
+        backup = backup_database(settings.data_dir, settings.backups.keep)
+    except BackupCorruptError as error:
+        print(f"WARNING: {error}", file=sys.stderr, flush=True)
+        backup = None
     if backup:
         folder = backups_dir(settings.data_dir)
         print(

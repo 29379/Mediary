@@ -58,6 +58,7 @@ from mediary.library.rules import assign_period, queue_replay, representative_ra
 from mediary.metadata.http import create_http_client
 from mediary.metadata.registry import length_source, match_sources
 from mediary.metadata.types import MetadataSource, SourceError
+from mediary.security.ids import valid_ids
 
 log = logging.getLogger(__name__)
 
@@ -263,7 +264,8 @@ class LibraryRows:
         title = str(hit.get("title") or row.title) if hit else row.title
         polish = (hit.get("polish_title") if hit else None) or row.polish_title
         year = hit.get("year") if hit and isinstance(hit.get("year"), int) else row.year
-        ids = {str(s): str(v) for s, v in ((hit or {}).get("external_ids") or {}).items()}
+        raw_ids = {str(s): str(v) for s, v in ((hit or {}).get("external_ids") or {}).items()}
+        ids = valid_ids(raw_ids, self.report.warn)
         work = Work(
             medium=self.medium,
             original_title=title,

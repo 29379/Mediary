@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any, Protocol
 
 from mediary.library.enums import DatePrecision
+from mediary.security.ids import valid_ids
 
 
 class SourceError(Exception):
@@ -41,6 +42,11 @@ class WorkCandidate:
     covers: tuple[CoverCandidate, ...] = ()
     # Medium-specific metadata (developers, publishers, genres, platforms, kind, ...).
     details: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        # A SOURCE's response is untrusted: an ID not matching its SOURCE's pattern (data in
+        # security.toml) is dropped here, before it is stored or put in another request.
+        object.__setattr__(self, "external_ids", valid_ids(self.external_ids))
 
     @property
     def year(self) -> int | None:

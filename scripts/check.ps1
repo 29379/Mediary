@@ -21,10 +21,10 @@ function Invoke-Step {
 $backend = Join-Path $root 'backend'
 $frontend = Join-Path $root 'frontend'
 
-Invoke-Step 'backend: ruff check' $backend { uv run ruff check . }
-Invoke-Step 'backend: ruff format --check' $backend { uv run ruff format --check . }
-Invoke-Step 'backend: mypy' $backend { uv run mypy src }
-Invoke-Step 'backend: pytest' $backend { uv run pytest }
+Invoke-Step 'backend: ruff check' $backend { uv run --locked ruff check . }
+Invoke-Step 'backend: ruff format --check' $backend { uv run --locked ruff format --check . }
+Invoke-Step 'backend: mypy' $backend { uv run --locked mypy src }
+Invoke-Step 'backend: pytest' $backend { uv run --locked pytest }
 Invoke-Step 'frontend: lint' $frontend { npm run lint }
 Invoke-Step 'frontend: test' $frontend { npm run test }
 Invoke-Step 'frontend: build' $frontend { npm run build }

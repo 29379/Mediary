@@ -53,7 +53,7 @@ def test_sheet_paths_and_bad_names_have_no_file(tmp_path: Path) -> None:
         (b"", "at most"),
         (b"x" * 50_001, "at most"),
         (b"not an image", "can read"),
-        (image_bytes("GIF"), "GIF images are not accepted"),
+        (image_bytes("GIF"), "can read"),  # GIF is not in SETTINGS.formats: never parsed
     ],
 )
 def test_refuses_what_is_not_an_accepted_image(tmp_path: Path, data: bytes, message: str) -> None:

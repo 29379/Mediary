@@ -1,0 +1,35 @@
+# Security guards (README §12, local_files/architecture/modules/security.md).
+
+[request]
+# Host names that always reach the server (the PC itself). [server] allowed_hosts in
+# data/config.local.toml adds the tailnet name; requests through it need Tailscale-User-Login.
+loopback_hosts = ["127.0.0.1", "localhost", "::1"]
+# Methods that change something: refused when the request comes from another site.
+unsafe_methods = ["POST", "PUT", "PATCH", "DELETE"]
+
+[files]
+# Import files and folders (import roots: [imports] roots in the server config).
+max_file_bytes = 500_000_000      # any single file an importer reads (the real xlsx: ~200 MB)
+max_zip_members = 10_000          # entries in a ZIP (Letterboxd export, xlsx)
+max_zip_member_bytes = 500_000_000  # one entry, uncompressed
+max_zip_total_bytes = 2_000_000_000 # all entries read, uncompressed
+max_csv_field_bytes = 1_000_000   # one CSV cell (a long review fits)
+max_walk_depth = 4                # folders below the picked one that a folder import looks into
+max_walk_files = 5_000            # files a folder import looks at
+
+# One pattern per SOURCE for the external IDs stored on a WORK (full match). An ID that does
+# not match is dropped with a warning. SOURCES not listed use `default`.
+[external_ids]
+default = '^[A-Za-z0-9._:-]{1,128}$'
+steam = '^\d{1,10}$'
+rawg = '^(?:\d{1,10}|[a-z0-9]+(?:-[a-z0-9]+)*)$'
+wikidata = '^Q\d{1,12}$'
+tmdb_movie = '^\d{1,10}$'
+tmdb_tv = '^\d{1,10}$'
+hltb = '^\d{1,10}$'
+imdb = '^tt\d{1,10}$'
+igdb = '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+filmweb = '^(?:film|serial|game|games|videogame)/[^\s/?#\\]{1,200}$'
+musicbrainz_release_group = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+openlibrary = '^OL\d{1,12}[AMW]$'
+tvmaze = '^\d{1,10}$'

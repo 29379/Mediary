@@ -52,6 +52,7 @@ from mediary.metadata.types import (
     WorkCandidate,
     best_release,
 )
+from mediary.security.ids import is_valid_id
 from mediary.sorting.score import length_from_hours
 
 IMPORTER = "enrichment"
@@ -161,8 +162,12 @@ class Enricher:
         if source is None:
             outcome.errors.append(f"{choice.get('source')}: source not available")
             return outcome
+        source_id = str(choice.get("source_id"))
+        if not is_valid_id(source.name, source_id):
+            outcome.errors.append(f"{source.name}: {source_id[:80]!r} is not a valid ID")
+            return outcome
         try:
-            candidate = source.details(str(choice.get("source_id")))
+            candidate = source.details(source_id)
         except SourceError as error:
             outcome.errors.append(str(error))
             return outcome

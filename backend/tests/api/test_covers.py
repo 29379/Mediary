@@ -22,7 +22,8 @@ from mediary.library.rules import new_entry
 from mediary.metadata.http import HttpClient, load_sources_settings
 from mediary.metadata.types import CoverCandidate, WorkCandidate
 
-IMAGE_URL = "https://img.example.test/header.png"
+IMAGE_URL = "https://shared.akamai.steamstatic.com/header.png"  # an allowlisted Steam CDN
+PNG = {"Content-Type": "image/png"}
 
 
 def png(colour: str, size: tuple[int, int]) -> bytes:
@@ -130,7 +131,9 @@ def test_bulk_refetch_and_choose(app_client: TestClient, entry_id: uuid.UUID) ->
 
     upload = run_job(
         app_client,
-        app_client.post(f"/api/entries/{entry_id}/cover/upload", content=png("blue", (800, 600))),
+        app_client.post(
+            f"/api/entries/{entry_id}/cover/upload", content=png("blue", (800, 600)), headers=PNG
+        ),
     )
     chosen = run_job(
         app_client,
@@ -147,7 +150,9 @@ def test_upload_files_recrop_reject_and_to_check(
     app_client: TestClient, entry_id: uuid.UUID
 ) -> None:
     base = f"/api/entries/{entry_id}/cover"
-    job = run_job(app_client, app_client.post(f"{base}/upload", content=png("red", (1600, 600))))
+    job = run_job(
+        app_client, app_client.post(f"{base}/upload", content=png("red", (1600, 600)), headers=PNG)
+    )
     cover_id = job["result"]["cover_id"]
 
     (to_check,) = app_client.get("/api/covers/to-check").json()
@@ -174,9 +179,13 @@ def test_upload_files_recrop_reject_and_to_check(
 def test_unknown_entries_files_and_bodies(app_client: TestClient) -> None:
     missing = f"/api/entries/{uuid.uuid4()}/cover"
     assert app_client.post(f"{missing}/fetch").status_code == 404
-    assert app_client.post(f"{missing}/upload", content=b"x").status_code == 404
+    assert app_client.post(f"{missing}/upload", content=b"x", headers=PNG).status_code == 404
     assert app_client.post(f"{missing}/reject", json={}).status_code == 404
-    assert app_client.post(f"{missing}/upload", content=b"").status_code == 422
+    assert app_client.post(f"{missing}/upload", content=b"", headers=PNG).status_code == 422
+    # Not an image type (415), or declared larger than the cap before any byte is read (413).
+    assert app_client.post(f"{missing}/upload", content=b"x").status_code == 415
+    huge = {**PNG, "Content-Length": str(10**9)}
+    assert app_client.post(f"{missing}/upload", content=b"x", headers=huge).status_code == 413
     assert app_client.get(f"/api/covers/files/full/{'a' * 64}.webp").status_code == 404
     assert app_client.get("/api/covers/files/full/..%2Fsecret.webp").status_code == 404
     assert app_client.get("/api/covers/files/huge/x.webp").status_code == 422
@@ -185,7 +194,8 @@ def test_unknown_entries_files_and_bodies(app_client: TestClient) -> None:
 
 def test_failed_upload_job_reports_why(app_client: TestClient, entry_id: uuid.UUID) -> None:
     job = run_job(
-        app_client, app_client.post(f"/api/entries/{entry_id}/cover/upload", content=b"nope")
+        app_client,
+        app_client.post(f"/api/entries/{entry_id}/cover/upload", content=b"nope", headers=PNG),
     )
     assert job["status"] == "failed"
     assert job["message"].startswith("not a readable image")

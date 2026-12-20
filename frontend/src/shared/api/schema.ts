@@ -1098,6 +1098,7 @@ export interface paths {
     /**
      * Back Up Now
      * @description Snapshot the database now (the oldest snapshots beyond `backups.keep` are deleted).
+     *     500 when the snapshot fails its integrity check (it is kept as `*.corrupt.db`).
      */
     post: operations['back_up_now_api_backups_post'];
     delete?: never;

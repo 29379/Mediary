@@ -53,6 +53,8 @@ from mediary.imports.saved_pages.settings import SiteSpec, load_saved_pages_sett
 from mediary.library.enums import Medium
 from mediary.library.models import Entry, EntrySession, Work, WorkExternalId
 from mediary.library.rules import latest_session, representative_ratings
+from mediary.security.files import FileLimitError, read_capped
+from mediary.security.settings import load_security_settings
 
 MEDIUM = Medium.GAME
 
@@ -80,7 +82,9 @@ def page_files(path: Path) -> list[Path]:
     if not path.is_dir():
         raise SavedPagesError(f"no file or folder at {path}")
     patterns = load_saved_pages_settings().file_patterns
-    files = sorted({file for pattern in patterns for file in path.glob(pattern)})
+    # Only the folder itself (no sub-folders), at most `max_walk_files` pages.
+    cap = load_security_settings().files.max_walk_files
+    files = sorted({file for pattern in patterns for file in path.glob(pattern)})[:cap]
     if not files:
         raise SavedPagesError(f"no saved pages ({', '.join(patterns)}) in {path}")
     return files
@@ -93,7 +97,10 @@ def read_saved_pages(site: str, path: Path) -> list[SavedRating]:
         raise SavedPagesError(f"unknown site {site!r} (one of {', '.join(SITES)})")
     found: dict[str, SavedRating] = {}
     for file in page_files(path):
-        html = file.read_bytes().decode("utf-8", errors="replace")
+        try:
+            html = read_capped(file).decode("utf-8", errors="replace")
+        except FileLimitError as error:
+            raise SavedPagesError(str(error)) from None
         for row in parse(html):
             found.setdefault(row.key, row)
     if not found:

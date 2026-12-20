@@ -18,7 +18,7 @@ from mediary.metadata.steam_owned import (
 from mediary.metadata.types import SourceError
 
 KEY = "SECRETKEY123"
-STEAM_ID = "76561197960287930"
+STEAM_ID = "12345678901234567"  # obviously fake (17 digits)
 
 
 def is_owned_games(request: httpx.Request) -> bool:
@@ -40,7 +40,7 @@ def test_owned_games_are_parsed_with_playtime(site: Any, http: HttpClient) -> No
     assert site.requests[0].url.host == "api.steampowered.com"
 
 
-def test_every_run_asks_steam_again_and_the_key_never_reaches_disk(
+def test_every_run_asks_steam_again_and_nothing_reaches_disk(
     site: Any, http: HttpClient, tmp_path: Path
 ) -> None:
     site.json(is_owned_games, "steam/owned_games.json")
@@ -50,9 +50,8 @@ def test_every_run_asks_steam_again_and_the_key_never_reaches_disk(
     client.owned_games()
 
     assert len(site.requests) == 2
-    cached = [path.read_text("utf-8") for path in (tmp_path / "cache").rglob("*.json")]
-    assert cached
-    assert all(KEY not in text for text in cached)
+    # The owned-games list is personal and never read back: it is not cached at all.
+    assert not list((tmp_path / "cache").rglob("*.json"))
 
 
 def test_a_private_profile_says_what_to_change(site: Any, http: HttpClient) -> None:
@@ -70,6 +69,9 @@ def test_http_errors_never_show_the_key(site: Any, http: HttpClient) -> None:
 
     assert "HTTP 403" in str(error.value)
     assert KEY not in str(error.value)
+    # Raised without its cause: a printed traceback never shows httpx's URL (with the key).
+    assert error.value.__cause__ is None
+    assert error.value.__suppress_context__
 
 
 @pytest.mark.parametrize(

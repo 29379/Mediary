@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session, sessionmaker
 
-from mediary.api.deps import Db, Jobs
+from mediary.api.deps import Db, Jobs, read_image_body
 from mediary.api.imports import JobStarted
 from mediary.config import Settings
 from mediary.covers import service
@@ -229,9 +229,9 @@ def choose_cover(
 async def upload_cover(entry_id: uuid.UUID, request: Request, jobs: Jobs) -> JobStarted:
     """Upload or paste an image (the raw bytes as the request body). It is auto-cropped and
     becomes the current cover; re-crop it by hand afterwards if needed."""
-    data = await request.body()
     limit = load_cover_settings().pipeline.max_image_bytes
-    if not data or len(data) > limit:
+    data = await read_image_body(request, limit)
+    if not data:
         raise HTTPException(422, f"send the image bytes as the body (at most {limit} bytes)")
     sessions, store = _sessions(request), _store(request)
     with sessions() as db:

@@ -19,6 +19,7 @@ from mediary.imports import (
 from mediary.jobs import JobContext
 from mediary.library.enums import Medium
 from mediary.metadata.registry import SOURCE_MEDIA
+from mediary.security.paths import ImportPathError, checked_import_path, import_roots
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
 
@@ -33,12 +34,24 @@ class JobStarted(BaseModel):
     job_id: uuid.UUID
 
 
+def _import_path(raw: str, request: Request, *, folder_ok: bool = False) -> Path:
+    """The path an import may read: under one of `[imports] roots` (422 naming them; network
+    paths refused before any filesystem call), and an existing file (or folder)."""
+    try:
+        path = checked_import_path(raw, import_roots(request.app.state.settings))
+    except ImportPathError as error:
+        raise HTTPException(422, str(error)) from None
+    if folder_ok and not path.exists():
+        raise HTTPException(422, f"no file or folder at {raw}")
+    if not folder_ok and not path.is_file():
+        raise HTTPException(422, f"no file at {raw}")
+    return path
+
+
 @router.post("/spreadsheet", status_code=status.HTTP_202_ACCEPTED)
 def import_spreadsheet(body: SpreadsheetImport, request: Request, jobs: Jobs) -> JobStarted:
     """Start a spreadsheet import job. Its result is the ImportReport (poll /api/jobs/{id})."""
-    path = Path(body.path)
-    if not path.is_file():
-        raise HTTPException(422, f"no file at {body.path}")
+    path = _import_path(body.path, request)
     sessions = request.app.state.sessions
     store = CoverStore.for_data_dir(request.app.state.settings.data_dir) if body.covers else None
 
@@ -103,9 +116,7 @@ class SideDatasetFileImport(BaseModel):
 def import_side_dataset(body: SideDatasetFileImport, request: Request, jobs: Jobs) -> JobStarted:
     """Import the boss SIDE DATASET (a job). Its result is a `SideDatasetImport`: the report,
     plus, on a re-import, the changes to confirm via `/api/side-datasets/{id}/import-changes`."""
-    path = Path(body.path)
-    if not path.is_file():
-        raise HTTPException(422, f"no file at {body.path}")
+    path = _import_path(body.path, request)
     sessions = request.app.state.sessions
 
     def run(_: JobContext) -> dict[str, Any]:
@@ -125,9 +136,7 @@ class SavedPagesImport(BaseModel):
 def import_saved_pages(body: SavedPagesImport, request: Request, jobs: Jobs) -> JobStarted:
     """Import scores from saved Glitchwave / Metacritic / HLTB pages (a job; its result is the
     ImportReport). Unsure matches and rating conflicts go to IMPORT REVIEW."""
-    path = Path(body.path)
-    if not path.exists():
-        raise HTTPException(422, f"no file or folder at {body.path}")
+    path = _import_path(body.path, request, folder_ok=True)
     sessions = request.app.state.sessions
 
     def run(_: JobContext) -> dict[str, Any]:
@@ -147,9 +156,7 @@ def import_letterboxd(body: FilmImport, request: Request, jobs: Jobs) -> JobStar
     """Import the Letterboxd export ZIP (or its unpacked folder) into the films (a job; its
     result is the ImportReport). New films then get TMDB metadata and a poster; unsure
     matches and rating conflicts go to IMPORT REVIEW."""
-    path = Path(body.path)
-    if not path.exists():
-        raise HTTPException(422, f"no file or folder at {body.path}")
+    path = _import_path(body.path, request, folder_ok=True)
     sessions = request.app.state.sessions
     settings = request.app.state.settings
 
@@ -167,9 +174,7 @@ def import_filmweb(body: FilmImport, request: Request, jobs: Jobs) -> JobStarted
     """Import the CSV made with `filmweb-export` into the films (a job; its result is the
     ImportReport). New films then get TMDB metadata and a poster; unsure matches and rating
     conflicts go to IMPORT REVIEW."""
-    path = Path(body.path)
-    if not path.is_file():
-        raise HTTPException(422, f"no file at {body.path}")
+    path = _import_path(body.path, request)
     sessions = request.app.state.sessions
     settings = request.app.state.settings
 

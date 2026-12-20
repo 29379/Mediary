@@ -20,6 +20,18 @@ class _Frozen(BaseModel):
 class ServerSettings(_Frozen):
     host: str
     port: int
+    # Extra Host names the server answers (the `<pc>.<tailnet>.ts.net` name); requests through
+    # them must carry `Tailscale-User-Login` equal to `tailscale_login` (ADR-0007).
+    allowed_hosts: tuple[str, ...] = ()
+    tailscale_login: str = ""
+    # A non-loopback `host` is refused unless this is true (plain HTTP, no authentication).
+    allow_lan: bool = False
+
+
+class ImportSettings(_Frozen):
+    # Folders an import path sent to the API must sit under: `~` = home, `{data_dir}` = the
+    # data folder, relative = under the repository. The CLI takes any path.
+    roots: tuple[str, ...]
 
 
 class BackupSettings(_Frozen):
@@ -47,6 +59,7 @@ class Settings(_Frozen):
     server: ServerSettings
     backups: BackupSettings
     exports: ExportSettings
+    imports: ImportSettings
     keys: ApiKeys
     accounts: Accounts
     data_dir: Path

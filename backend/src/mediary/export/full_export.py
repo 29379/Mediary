@@ -27,7 +27,9 @@ ABOUT = """Mediary FULL EXPORT
 
 mediary.json  every table: {"tables": {"<table>": [{"<column>": value, ...}, ...]}}
 csv/*.csv     the same rows, one file per table (UTF-8; JSON columns as JSON text;
-              an empty cell can mean an empty text or no value, mediary.json tells them apart)
+              an empty cell can mean an empty text or no value, mediary.json tells them apart;
+              a text starting with = + - @, tab or CR gets a leading ' so Excel shows it as
+              text, not a formula; mediary.json has the exact text)
 
 Values are as stored: ids are UUIDs as 32 hex digits, times are naive UTC,
 ratings are 1-10 (half stars x 2). Private fields (e.g. the thoughts notes) are included.
@@ -84,9 +86,20 @@ def collect_export(engine: Engine, now: datetime) -> dict[str, Any]:
     }
 
 
+# A text cell starting with one of these is a formula to Excel; the CSVs prefix it with `'`
+# (the JSON stays exact).
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(text: str) -> str:
+    return "'" + text if text.startswith(FORMULA_STARTS) else text
+
+
 def _csv_cell(value: Any) -> Any:
     if isinstance(value, dict | list):
-        return json.dumps(value, ensure_ascii=False)
+        return csv_safe(json.dumps(value, ensure_ascii=False))
+    if isinstance(value, str):
+        return csv_safe(value)
     return value
 
 

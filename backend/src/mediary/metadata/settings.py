@@ -5,7 +5,7 @@ from functools import cache
 from importlib import resources
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, NonNegativeInt, PositiveInt
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt
 
 
 class _Frozen(BaseModel):
@@ -58,6 +58,7 @@ class TmdbSettings(_Frozen):
 class HltbSettings(_Frozen):
     minimum_similarity: float
     host: str
+    tokens_per_search: int = Field(default=3, ge=1)  # rate-limit tokens one lookup takes
 
 
 class MetadataSettings(_Frozen):

@@ -6,6 +6,7 @@ from sqlalchemy import Engine
 
 from mediary.config import Settings
 from mediary.export import (
+    BackupCorruptError,
     StoredFile,
     backup_database,
     find_export,
@@ -30,9 +31,13 @@ def get_backups(request: Request) -> list[StoredFile]:
 
 @router.post("/backups")
 def back_up_now(request: Request) -> StoredFile:
-    """Snapshot the database now (the oldest snapshots beyond `backups.keep` are deleted)."""
+    """Snapshot the database now (the oldest snapshots beyond `backups.keep` are deleted).
+    500 when the snapshot fails its integrity check (it is kept as `*.corrupt.db`)."""
     settings = _settings(request)
-    stored = backup_database(settings.data_dir, settings.backups.keep)
+    try:
+        stored = backup_database(settings.data_dir, settings.backups.keep)
+    except BackupCorruptError as error:
+        raise HTTPException(500, str(error)) from None
     if stored is None:
         raise HTTPException(404, "there is no database to back up")
     return stored

@@ -2,7 +2,8 @@
 
 Needs the Steam key (`[keys] steam`) and the user's SteamID64 (`[accounts] steam_id`) from
 data/config.local.toml, and a profile whose game details are public. The list is fetched
-fresh on every run (it changes); the key is never part of the cache key or an error message.
+fresh on every run and never cached (it changes, and it is personal); the key is never part of
+an error message.
 """
 
 import re
@@ -73,5 +74,5 @@ class SteamOwnedClient:
             "include_appinfo": 1,
             "format": "json",
         }
-        data = fetch_json(self._http, SOURCE, self._settings.owned_games_url, params, refresh=True)
+        data = fetch_json(self._http, SOURCE, self._settings.owned_games_url, params, store=False)
         return parse_owned_games(data)

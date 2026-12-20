@@ -3,6 +3,14 @@
 [server]
 host = "127.0.0.1"
 port = 8765
+# Host names besides 127.0.0.1 / localhost that the server answers: put the tailnet name
+# ("<pc>.<tailnet>.ts.net") here for the phone. Requests through it must come from
+# tailscale_login (your Tailscale login, e.g. "you@github"); unset = tailnet requests refused.
+allowed_hosts = []
+tailscale_login = ""
+# A host other than 127.0.0.1 / localhost (e.g. "0.0.0.0") is refused unless this is true.
+# Don't: everything, Private notes included, would travel the LAN unencrypted, without login.
+allow_lan = false
 
 [backups]
 # Database snapshots kept in data/backups/ (one per `mediary serve` plus "Back up now").
@@ -12,6 +20,12 @@ keep = 10
 # FULL EXPORTS kept in data/exports/, and PNGs kept per tier list; older ones are deleted
 # when a new one is written.
 keep = 10
+
+[imports]
+# Folders an import path from the Import page / API must sit under. `~` = your home folder,
+# `{data_dir}` = the data folder, a relative path = under the repository. Network (\\host)
+# paths are always refused. The `mediary import` CLI takes any path.
+roots = ["local_files/exports", "local_files", "{data_dir}/imports", "~/Downloads"]
 
 # API keys stay empty here; put real ones in data/config.local.toml (git-ignored).
 [keys]

@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from mediary.covers.settings import load_cover_settings
 from mediary.covers.storage import (
     DERIVATIVE_KINDS,
     CoverStore,
@@ -16,6 +17,7 @@ from mediary.library.enums import Medium
 from mediary.library.media import load_media_settings
 
 GAME_SIZES = load_media_settings()[Medium.GAME].cover_sizes
+STORAGE = load_cover_settings().storage
 
 
 def png_bytes(size: tuple[int, int] = (300, 200), colour: str = "red", mode: str = "RGB") -> bytes:
@@ -95,9 +97,12 @@ def test_same_crop_gives_the_same_key_and_a_new_crop_a_new_one(tmp_path: Path) -
 
 
 def test_transparency_is_flattened_onto_the_background() -> None:
-    image = decode_image(png_bytes((10, 10), colour="#ff000000", mode="RGBA"), (0, 0, 255))
+    settings = STORAGE.model_copy(update={"alpha_background": (0, 0, 255)})
+    image, image_format = decode_image(
+        png_bytes((10, 10), colour="#ff000000", mode="RGBA"), settings
+    )
 
-    assert image.mode == "RGB"
+    assert (image.mode, image_format) == ("RGB", "PNG")
     assert image.getpixel((5, 5)) == (0, 0, 255)
 
 
@@ -107,7 +112,26 @@ def test_exif_orientation_is_applied() -> None:
     exif[0x0112] = 6  # rotate 90° clockwise on display
     Image.new("RGB", (40, 20), "white").save(buffer, format="JPEG", exif=exif)
 
-    assert decode_image(buffer.getvalue()).size == (20, 40)
+    assert decode_image(buffer.getvalue(), STORAGE)[0].size == (20, 40)
+
+
+def test_a_decompression_bomb_is_refused_before_decoding() -> None:
+    # A tiny PNG whose header claims 60 000 x 1 000 pixels (60 MP, over the 50 MP cap).
+    bomb = png_bytes((60_000, 1_000), colour="white", mode="1")
+
+    with pytest.raises(CoverStoreError, match="more than 50000000 pixels"):
+        decode_image(bomb, STORAGE)
+    assert len(bomb) < 100_000
+
+
+def test_a_format_outside_the_list_is_never_parsed() -> None:
+    eps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\nshowpage\n"
+    bmp = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(bmp, format="BMP")
+
+    for data in (eps, bmp.getvalue()):
+        with pytest.raises(CoverStoreError, match="not a readable image"):
+            decode_image(data, STORAGE)
 
 
 def test_render_crops_then_resizes() -> None:

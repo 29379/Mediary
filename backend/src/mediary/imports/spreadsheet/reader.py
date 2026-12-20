@@ -9,11 +9,13 @@ import posixpath
 import re
 import zipfile
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 from xml.etree import ElementTree as ET
+
+from mediary.security.files import CappedZip, FileLimitError, open_zip
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -95,7 +97,7 @@ def _resolve(base_part: str, target: str) -> str:
 class Workbook:
     """An open workbook. Create it with `open_workbook`."""
 
-    def __init__(self, archive: zipfile.ZipFile) -> None:
+    def __init__(self, archive: CappedZip) -> None:
         self._archive = archive
         self._sheets, shared_strings_part = self._read_workbook()
         self._strings = self._read_shared_strings(shared_strings_part)
@@ -213,7 +215,13 @@ class Workbook:
         if raw is None or kind == "e":
             return None
         if kind == "s":
-            return self._strings[int(raw)]
+            try:
+                return self._strings[int(raw)]
+            except (IndexError, ValueError):
+                raise SpreadsheetError(
+                    f"cell {cell.get('r', '?')} points to shared text {raw!r}, which the "
+                    "workbook does not have (a damaged .xlsx?)"
+                ) from None
         if kind == "b":
             return raw.strip() == "1"
         if kind in ("str", "d"):
@@ -226,9 +234,16 @@ class Workbook:
 
 @contextmanager
 def open_workbook(path: Path) -> Iterator[Workbook]:
-    try:
-        archive = zipfile.ZipFile(path)
-    except (zipfile.BadZipFile, OSError) as error:
-        raise SpreadsheetError(f"{path.name} is not a readable .xlsx file: {error}") from error
-    with archive:
-        yield Workbook(archive)
+    """The workbook, read through the capped ZIP reader (file size, entry count, unpacked
+    sizes); a cap hit while reading becomes a `SpreadsheetError`."""
+    with ExitStack() as stack:
+        try:
+            archive = stack.enter_context(open_zip(path))
+        except (zipfile.BadZipFile, OSError) as error:
+            raise SpreadsheetError(f"{path.name} is not a readable .xlsx file: {error}") from None
+        except FileLimitError as error:
+            raise SpreadsheetError(f"{path.name} is too large to import: {error}") from None
+        try:
+            yield Workbook(archive)
+        except FileLimitError as error:
+            raise SpreadsheetError(f"{path.name} is too large to import: {error}") from None

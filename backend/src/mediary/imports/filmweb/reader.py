@@ -13,6 +13,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
+from mediary.security.files import FileLimitError, read_capped, set_csv_field_limit
+
 
 class FilmwebError(Exception):
     """The CSV can't be read (no file, or a required column is missing)."""
@@ -140,7 +142,12 @@ def read_csv(path: Path) -> list[FilmwebRow]:
     """Every film in the CSV at `path`. Raises `FilmwebError` when it can't be read."""
     if not path.is_file():
         raise FilmwebError(f"no file at {path}")
-    rows = parse_csv(path.read_bytes().decode("utf-8-sig", errors="replace"))
+    set_csv_field_limit()
+    try:
+        data = read_capped(path)
+    except FileLimitError as error:
+        raise FilmwebError(str(error)) from None
+    rows = parse_csv(data.decode("utf-8-sig", errors="replace"))
     if not rows:
         raise FilmwebError(f"no films in {path}")
     return rows

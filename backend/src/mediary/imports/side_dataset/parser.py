@@ -16,6 +16,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from mediary.imports.spreadsheet.reader import CellValue, SpreadsheetError, open_workbook
+from mediary.security.files import FileLimitError, read_capped, set_csv_field_limit
 from mediary.side_datasets.parameters import DatasetParameters, load_defaults
 
 
@@ -302,10 +303,11 @@ def parse_csv(path: Path, spec: SideDatasetSpec | None = None) -> ParsedDataset:
     """Item rows only (UTF-8, with or without a BOM; comma or semicolon separated)."""
     spec = spec or load_spec()
     parsed = ParsedDataset()
+    set_csv_field_limit()
     try:
-        text = path.read_text("utf-8-sig")
-    except (OSError, UnicodeDecodeError) as error:
-        raise SpreadsheetError(f"{path.name} is not a readable UTF-8 CSV file: {error}") from error
+        text = read_capped(path).decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError, FileLimitError) as error:
+        raise SpreadsheetError(f"{path.name} is not a readable UTF-8 CSV file: {error}") from None
     header = text.split("\n", 1)[0]
     delimiter = ";" if header.count(";") > header.count(",") else ","
     # A stream (not split lines) lets a quoted field span line breaks (K.13); the location is

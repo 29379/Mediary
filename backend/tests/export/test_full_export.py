@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from mediary.db import create_db_engine, database_url, session_factory
 from mediary.db.registry import load_metadata
 from mediary.export import list_exports, write_full_export
-from mediary.export.full_export import exports_dir
+from mediary.export.full_export import csv_safe, exports_dir
 from mediary.library.models import EntrySession
 from tests.dashboards.library_seed import seed_library
 
@@ -120,3 +120,30 @@ def test_only_the_newest_exports_are_kept(tmp_path: Path) -> None:
         "mediary-export-20261218-000000.zip",
         "mediary-export-20261217-000000.zip",
     ]
+
+
+def test_csv_cells_that_excel_would_run_are_prefixed(tmp_path: Path) -> None:
+    engine = _seeded_engine(tmp_path)
+    formula = '=HYPERLINK("http://evil.example","x")'
+    with session_factory(engine).begin() as db:
+        session = db.scalars(select(EntrySession)).first()
+        assert session is not None
+        session.note = formula
+    stored = write_full_export(engine, tmp_path, keep=5, now=datetime(2026, 12, 20, 10, 0, 0))
+    engine.dispose()
+
+    with zipfile.ZipFile(exports_dir(tmp_path) / stored.name) as archive:
+        document = json.loads(archive.read("mediary.json"))
+        text = archive.read("csv/sessions.csv").decode("utf-8-sig")
+    notes = [row["note"] for row in csv.DictReader(io.StringIO(text))]
+
+    assert "'" + formula in notes
+    assert formula not in notes
+    assert formula in [row["note"] for row in document["tables"]["sessions"]]
+
+
+def test_csv_safe() -> None:
+    for text in ("=1+1", "+1", "-1", "@SUM(A1)", "\tx", "\rx"):
+        assert csv_safe(text) == "'" + text
+    for text in ("Outer Wilds", "1-2", "", "'quoted"):
+        assert csv_safe(text) == text

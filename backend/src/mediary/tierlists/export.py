@@ -70,7 +70,7 @@ def tile_image(tile: Tile, store: CoverStore, size: tuple[int, int]) -> Image.Im
     if tile.cover_key is not None:
         path = store.derivative_path("tile", tile.cover_key)
         if path.is_file():
-            with Image.open(path) as image:
+            with Image.open(path, formats=["WEBP"]) as image:  # our own derivative
                 return image.convert("RGB")
     return render_title_tile(tile.title, tile.year, size)
 

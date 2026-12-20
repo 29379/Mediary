@@ -53,6 +53,7 @@ from mediary.metadata.games import game_length_source, game_match_sources
 from mediary.metadata.http import create_http_client
 from mediary.metadata.settings import load_metadata_settings
 from mediary.metadata.steam_owned import OwnedGame, SteamOwnedClient
+from mediary.security.ids import valid_ids
 
 IMPORTER = "steam_owned"
 MEDIUM = Medium.GAME
@@ -249,10 +250,11 @@ class _Run:
         return changed
 
     def _create(self, game: OwnedGame) -> None:
+        ids = valid_ids({STEAM: game.app_id}, self.report.warn)
         work = Work(
             medium=MEDIUM,
             original_title=game.name,
-            external_ids=[WorkExternalId(source=STEAM, value=game.app_id)],
+            external_ids=[WorkExternalId(source=s, value=v) for s, v in ids.items()],
         )
         entry = new_entry(work)
         self.db.add(entry)

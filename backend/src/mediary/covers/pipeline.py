@@ -24,7 +24,12 @@ from mediary.covers.models import Cover, set_current
 from mediary.covers.settings import CoverSettings, load_cover_settings
 from mediary.covers.storage import CoverStore, CoverStoreError, content_hash
 from mediary.library.enums import Medium
-from mediary.metadata.http import HttpClient, create_http_client
+from mediary.metadata.http import (
+    HttpClient,
+    ResponseTooLargeError,
+    UnsafeUrlError,
+    create_http_client,
+)
 from mediary.metadata.registry import match_sources
 from mediary.metadata.types import CoverCandidate, MetadataSource, SourceError
 
@@ -155,7 +160,7 @@ class CoverPipeline:
         for candidate in found:
             if candidate.url in entry.tried_urls:
                 continue
-            data = self._download(candidate.url, warnings)
+            data = self._download(candidate, warnings)
             if data is None:
                 continue
             if url is None and content_hash(data) in entry.tried_hashes:
@@ -186,16 +191,21 @@ class CoverPipeline:
     def _source_names(self, medium: Medium) -> list[str]:
         return [source.name for source in self.sources.get(medium, ())]
 
-    def _download(self, url: str, warnings: list[str]) -> bytes | None:
+    def _download(self, candidate: CoverCandidate, warnings: list[str]) -> bytes | None:
+        """The image bytes through the safe download (https, the SOURCE's allowlisted hosts on
+        every redirect hop, public addresses only, capped at `max_image_bytes`); None, with a
+        warning, when it is refused or fails, so the next candidate is tried."""
+        url = self.http.redact(candidate.url)
+        hosts = self.settings.pipeline.image_hosts.get(candidate.source, ())
         try:
-            response = self.http.get(url)
+            return self.http.download(candidate.url, hosts, self.settings.pipeline.max_image_bytes)
         except httpx.HTTPStatusError as error:
             warnings.append(f"download failed: HTTP {error.response.status_code} ({url})")
-            return None
+        except (UnsafeUrlError, ResponseTooLargeError) as error:
+            warnings.append(f"download refused: {error} ({url})")
         except httpx.HTTPError as error:
             warnings.append(f"download failed: {type(error).__name__} ({url})")
-            return None
-        return response.content
+        return None
 
     def _store(
         self, entry_id: uuid.UUID, candidate: CoverCandidate, data: bytes, warnings: list[str]

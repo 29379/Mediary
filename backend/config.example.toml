@@ -4,12 +4,19 @@
 [server]
 host = "127.0.0.1"
 port = 8765
+allowed_hosts = []      # e.g. ["mypc.tail1234.ts.net"] for the phone over Tailscale
+tailscale_login = ""    # your Tailscale login; required for phone access
+allow_lan = false       # a non-loopback host is refused unless true (not recommended)
 
 [backups]
 keep = 10
 
 [exports]
 keep = 10
+
+[imports]
+# Folders import paths (Import page / API) must sit under; the CLI takes any path.
+roots = ["local_files/exports", "local_files", "{data_dir}/imports", "~/Downloads"]
 
 [keys]
 rawg = ""

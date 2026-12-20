@@ -37,6 +37,7 @@ from mediary.library.rules import (
     queue_replay,
     stars_to_rating,
 )
+from mediary.security.ids import valid_ids
 
 # --- Errors ----------------------------------------------------------------------------------
 
@@ -181,8 +182,9 @@ def normalise_date(
 
 
 def create_entry(db: Session, new: NewWork) -> Entry:
-    """A new WORK + ENTRY with one Backlog SESSION. Refuses an external ID already in use."""
-    ids = dict(new.external_ids or {})
+    """A new WORK + ENTRY with one Backlog SESSION. Refuses an external ID already in use;
+    a malformed one (not its SOURCE's pattern) is dropped with a logged warning."""
+    ids = valid_ids(new.external_ids or {})
     for source, value in ids.items():
         taken = db.execute(
             select(WorkExternalId.id, Entry.id)

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
+from mediary.covers.settings import load_cover_settings
 from mediary.covers.storage import content_hash, write_once
 from mediary.side_datasets.parameters import ImageSettings, load_defaults
 
@@ -42,13 +43,19 @@ def image_format(data: bytes, settings: ImageSettings) -> str:
     """The file extension for `data`, after checking its size and that Pillow reads it."""
     if not data or len(data) > settings.max_bytes:
         raise ImageError(f"send the image bytes as the body (at most {settings.max_bytes} bytes)")
+    formats = [name for name in settings.formats if name in _EXTENSIONS]
+    max_pixels = load_cover_settings().storage.max_pixels
     try:
-        with Image.open(io.BytesIO(data)) as image:
+        # `formats=`: no other Pillow plugin ever parses an upload.
+        with Image.open(io.BytesIO(data), formats=formats) as image:
+            if image.width * image.height > max_pixels:
+                raise ImageError(f"the image has more than {max_pixels} pixels")
             image.verify()
             found = image.format or ""
-    except (UnidentifiedImageError, OSError, SyntaxError) as error:
-        raise ImageError("not an image Mediary can read") from error
-    if found not in settings.formats or found not in _EXTENSIONS:
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
+        accepted = ", ".join(settings.formats)
+        raise ImageError(f"not an image Mediary can read ({accepted})") from None
+    if found not in formats:
         accepted = ", ".join(settings.formats)
         raise ImageError(f"{found or 'this'} images are not accepted ({accepted})")
     return _EXTENSIONS[found]

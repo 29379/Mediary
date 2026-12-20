@@ -86,7 +86,8 @@ class HltbClient:
         self, path: str, call: Callable[[HltbBackend], list[Any] | None]
     ) -> list[dict[str, Any]] | None:
         def produce() -> list[dict[str, Any]]:
-            self._http.throttle(self._settings.host)
+            for _ in range(self._settings.tokens_per_search):
+                self._http.throttle(self._settings.host)
             entries = call(self._get_backend())
             if entries is None or None in entries:
                 raise _NoResultError

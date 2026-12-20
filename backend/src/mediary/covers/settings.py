@@ -18,6 +18,8 @@ class _Frozen(BaseModel):
 class StorageSettings(_Frozen):
     webp_quality: int = Field(ge=0, le=100)
     alpha_background: Rgb
+    formats: tuple[str, ...]
+    max_pixels: PositiveInt
 
 
 class AutocropSettings(_Frozen):
@@ -48,6 +50,7 @@ class PipelineSettings(_Frozen):
     sources: dict[Medium, tuple[str, ...]]
     max_image_bytes: PositiveInt
     manual_ratio_tolerance: float = Field(ge=0, lt=1)
+    image_hosts: dict[str, tuple[str, ...]]
 
 
 class CoverSettings(_Frozen):

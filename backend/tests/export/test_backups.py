@@ -3,9 +3,11 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from mediary.db import DB_FILE_NAME
-from mediary.export import backup_database, list_backups, prune_backups
-from mediary.export.backups import backups_dir
+from mediary.export import BackupCorruptError, backup_database, backups, list_backups, prune_backups
+from mediary.export.backups import backups_dir, integrity_problem
 
 
 def _make_database(data_dir: Path, rows: int) -> None:
@@ -91,3 +93,61 @@ def test_prune_counts_only_its_own_timestamped_names(tmp_path: Path) -> None:
 
     assert deleted == ["tierlist-a-20261201-000000.png"]
     assert (tmp_path / "tierlist-a-b-20261203-000000.png").exists()
+
+
+def _corrupt(database: Path) -> None:
+    """Overwrite the middle of a multi-page database (its table's b-tree pages)."""
+    with closing(sqlite3.connect(database)) as db:
+        db.execute("CREATE TABLE big (n INTEGER PRIMARY KEY, text TEXT)")
+        db.execute("CREATE INDEX big_text ON big (text)")
+        db.executemany("INSERT INTO big VALUES (?, ?)", [(n, f"row {n}" * 20) for n in range(3000)])
+        db.commit()
+    data = bytearray(database.read_bytes())
+    for offset in range(len(data) // 3, len(data) // 3 * 2, 4096):
+        data[offset + 8 : offset + 200] = b"\xff" * 192
+    database.write_bytes(bytes(data))
+
+
+def test_a_corrupted_database_fails_the_integrity_check(tmp_path: Path) -> None:
+    good = tmp_path / "good.db"
+    with closing(sqlite3.connect(good)) as db:
+        db.execute("CREATE TABLE t (n INTEGER)")
+        db.commit()
+    bad = tmp_path / "bad.db"
+    with closing(sqlite3.connect(bad)) as db:
+        db.execute("CREATE TABLE t (n INTEGER)")
+        db.commit()
+    _corrupt(bad)
+
+    assert integrity_problem(good) is None
+    assert integrity_problem(bad) is not None
+
+
+def test_a_failed_snapshot_is_kept_as_corrupt_and_nothing_rotates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _make_database(tmp_path, rows=3)
+    start = datetime(2026, 12, 18, 9, 0, 0)
+    for minute in range(2):
+        backup_database(tmp_path, keep=2, now=start + timedelta(minutes=minute))
+    monkeypatch.setattr(backups, "integrity_problem", lambda _: "page 3: btree damaged")
+
+    with pytest.raises(BackupCorruptError, match="page 3") as error:
+        backup_database(tmp_path, keep=2, now=start + timedelta(minutes=5))
+
+    assert error.value.stored.name == "mediary-20261218-090500.corrupt.db"
+    names = sorted(path.name for path in backups_dir(tmp_path).iterdir())
+    assert names == [
+        "mediary-20261218-090000.db",
+        "mediary-20261218-090100.db",
+        "mediary-20261218-090500.corrupt.db",
+    ]
+    # The next good snapshot rotates the good ones; the corrupt one is never pruned.
+    monkeypatch.undo()
+    backup_database(tmp_path, keep=2, now=start + timedelta(minutes=6))
+    names = sorted(path.name for path in backups_dir(tmp_path).iterdir())
+    assert names == [
+        "mediary-20261218-090100.db",
+        "mediary-20261218-090500.corrupt.db",
+        "mediary-20261218-090600.db",
+    ]

@@ -20,6 +20,8 @@ from pathlib import Path, PurePosixPath
 from pydantic import BaseModel, ConfigDict
 
 from mediary.imports.matching import normalise_title
+from mediary.security.files import FileLimitError, open_zip, read_capped, set_csv_field_limit
+from mediary.security.paths import walk_files
 
 FILES = ("watched", "ratings", "diary", "reviews", "watchlist")
 
@@ -80,19 +82,27 @@ def export_texts(path: Path, settings: LetterboxdSettings | None = None) -> dict
     """The known CSVs of the export (a ZIP, or its unpacked folder) by kind. Each comes from
     the shallowest place it is found, so `deleted/diary.csv` never stands in for `diary.csv`."""
     settings = settings or load_letterboxd_settings()
-    if path.is_dir():
-        names = {p.relative_to(path).as_posix(): p for p in path.rglob("*.csv")}
-        found = _shallowest(names, settings)
-        return {kind: names[name].read_text("utf-8-sig") for kind, name in found.items()}
-    if not zipfile.is_zipfile(path):
-        raise LetterboxdError(f"{path} is not a ZIP file (the Letterboxd export)")
-    with zipfile.ZipFile(path) as archive:
-        members = {name: name for name in archive.namelist() if name.endswith(".csv")}
-        found = _shallowest(members, settings)
-        return {
-            kind: archive.read(name).decode("utf-8-sig", errors="replace")
-            for kind, name in found.items()
-        }
+    set_csv_field_limit()
+    try:
+        if path.is_dir():
+            # A bounded walk: a folder like C:\ must not be searched to the bottom.
+            names = {p.relative_to(path).as_posix(): p for p in walk_files(path, "*.csv")}
+            found = _shallowest(names, settings)
+            return {
+                kind: read_capped(names[name]).decode("utf-8-sig", errors="replace")
+                for kind, name in found.items()
+            }
+        if not zipfile.is_zipfile(path):
+            raise LetterboxdError(f"{path} is not a ZIP file (the Letterboxd export)")
+        with open_zip(path) as archive:
+            members = {name: name for name in archive.namelist() if name.endswith(".csv")}
+            found = _shallowest(members, settings)
+            return {
+                kind: archive.read(name).decode("utf-8-sig", errors="replace")
+                for kind, name in found.items()
+            }
+    except FileLimitError as error:
+        raise LetterboxdError(f"the export is too large to import: {error}") from None
 
 
 def _shallowest(names: Mapping[str, object], settings: LetterboxdSettings) -> dict[str, str]:

@@ -157,11 +157,16 @@ def test_item_image_upload_replace_and_remove(app_client: TestClient, settings: 
     assert served.headers["content-type"] == "image/png"
     assert "immutable" in served.headers["cache-control"]
 
-    refused = app_client.post(f"{base}/items/{item}/image", content=b"not an image")
+    png = {"Content-Type": "image/png"}
+    refused = app_client.post(f"{base}/items/{item}/image", content=b"not an image", headers=png)
     assert refused.status_code == 422
+    untyped = app_client.post(f"{base}/items/{item}/image", content=image_bytes(colour="blue"))
+    assert untyped.status_code == 415
     assert app_client.get(f"{base}/items").json()[0]["image_path"] == first["image_path"]
 
-    second = app_client.post(f"{base}/items/{item}/image", content=image_bytes(colour="blue"))
+    second = app_client.post(
+        f"{base}/items/{item}/image", content=image_bytes(colour="blue"), headers=png
+    )
     assert second.json()["image_url"] != first["image_url"]
     assert app_client.get(first["image_url"]).status_code == 404  # the replaced file is gone
     assert len(list(folder.iterdir())) == 1
@@ -171,7 +176,7 @@ def test_item_image_upload_replace_and_remove(app_client: TestClient, settings: 
     assert not any(folder.iterdir())
     assert app_client.get("/api/side-datasets/images/..%2Fmediary.db").status_code == 404
     missing = "/api/side-datasets/00000000-0000-0000-0000-000000000000/items"
-    assert app_client.post(f"{missing}/{item}/image", content=red).status_code == 404
+    assert app_client.post(f"{missing}/{item}/image", content=red, headers=png).status_code == 404
 
 
 def test_import_job_then_confirm_changes(app_client: TestClient, make_bosses: MakeBosses) -> None:

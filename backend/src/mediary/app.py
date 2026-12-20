@@ -31,6 +31,7 @@ from mediary.api import (
 from mediary.config import Settings, load_settings
 from mediary.db import create_db_engine, database_url, require_migrated, session_factory
 from mediary.jobs import JobQueue
+from mediary.security.guard import GuardPolicy, RequestGuard
 
 # Windows may not know the PWA manifest type; browsers want it right.
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -96,4 +97,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Mounted last so /api routes take precedence over the static frontend.
     if settings.frontend_dist.is_dir():
         app.mount("/", SpaStaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
+    # Outermost: host, tailnet identity and cross-site checks run before anything else.
+    app.add_middleware(RequestGuard, policy=GuardPolicy.from_settings(settings))
     return app
