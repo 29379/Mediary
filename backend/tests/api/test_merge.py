@@ -1,10 +1,15 @@
 """K.10: merging a duplicate ENTRY into another."""
 
+import uuid
 from typing import Any
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState
+from mediary.imports.steam_owned import merge_target
+from mediary.library.models import Entry
 from tests.api.test_entries import add_game, platform_id
 
 
@@ -103,3 +108,48 @@ def test_merge_refuses_itself(app_client: TestClient) -> None:
         f"/api/entries/{entry['id']}/merge", json={"target_entry_id": missing}
     )
     assert response.status_code == 404
+
+
+def test_merge_repoints_review_items_at_the_kept_work(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """K.16: a Steam review pick that names the duplicate's WORK names the kept WORK after a
+    merge, so the next Steam run doesn't warn 'the game picked in review is not in the
+    library'."""
+    kept = add_game(app_client, "Portal 2")
+    duplicate = add_game(app_client, "Portal II", force=True)
+    with sessions.begin() as db:
+        gone_work = db.get(Entry, uuid.UUID(duplicate["id"])).work_id  # type: ignore[union-attr]
+        kept_work = db.get(Entry, uuid.UUID(kept["id"])).work_id  # type: ignore[union-attr]
+        gone, other = str(gone_work), str(uuid.uuid4())
+        db.add(
+            ImportReviewItem(
+                importer="steam_owned",
+                kind=ReviewKind.MATCH,
+                source_key="620",
+                title="Portal 2",
+                payload={"work_id": gone},
+                candidates=[
+                    {"source": "library", "source_id": gone, "work_id": gone},
+                    {"source": "library", "source_id": other, "work_id": other},
+                ],
+                state=ReviewState.PICKED,
+                choice={"source": "library", "source_id": gone, "work_id": gone},
+            )
+        )
+
+    app_client.post(
+        f"/api/entries/{duplicate['id']}/merge", json={"target_entry_id": kept["id"]}
+    ).raise_for_status()
+
+    with sessions.begin() as db:
+        item = db.scalars(select(ImportReviewItem)).one()
+        assert item.choice == {
+            "source": "library",
+            "source_id": str(kept_work),
+            "work_id": str(kept_work),
+        }
+        assert [c["work_id"] for c in item.candidates] == [str(kept_work), other]
+        assert item.payload == {"work_id": gone}  # what the importer created is history
+        index = {("steam", "620"): kept_work}
+        assert merge_target(item.choice, index, kept_work) is None  # no merge, no warning

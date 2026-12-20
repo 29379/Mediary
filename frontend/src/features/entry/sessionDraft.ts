@@ -39,6 +39,14 @@ export function parseProgress(text: string): number | null | undefined {
   return Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
+/** A session with a start or finish date: its PERIOD follows the dates (README §5), so the
+ * period can be picked by hand only while both are unknown. */
+export function isDated(draft: Pick<SessionDraft, 'start' | 'finish'>): boolean {
+  const known = (value: PreciseDate): boolean =>
+    value.date !== null && value.precision !== 'unknown';
+  return known(draft.start) || known(draft.finish);
+}
+
 function sameDate(a: PreciseDate, b: PreciseDate): boolean {
   return a.date === b.date && a.precision === b.precision;
 }
@@ -62,7 +70,7 @@ export function sessionPatch(session: SessionOut, draft: SessionDraft): SessionI
     body.finish_precision = draft.finish.precision;
     changed = true;
   }
-  if (draft.periodId !== base.periodId) {
+  if (draft.periodId !== base.periodId && !isDated(draft)) {
     body.period_id = draft.periodId;
     changed = true;
   }

@@ -8315,7 +8315,7 @@
         },
         "type": "object",
         "title": "SessionIn",
-        "description": "Only the fields sent change. Dates take a precision (day when left out); a date of\nnull clears it. Editing a rating or `confirm_split` clears UNSPLIT. `period_id` sets the\nPERIOD by hand; otherwise new dates place the session in its period."
+        "description": "Only the fields sent change. Dates take a precision (day when left out); a date of\nnull clears it. Editing a rating or `confirm_split` clears UNSPLIT. A dated session's PERIOD\nfollows its dates; `period_id` sets it by hand only while the session has no date (422\notherwise)."
       },
       "SessionOut": {
         "properties": {

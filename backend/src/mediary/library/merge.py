@@ -12,18 +12,23 @@ entry that is kept, then the duplicate and its WORK are deleted.
   the kept entry has the same platform and format.
 - COVERS move only when the kept entry has no current cover. The 🏆 place, tier-list tiles
   and side-dataset links move unless the kept entry already has its own.
+- IMPORT REVIEW items that name the duplicate's WORK (a decision's or a candidate's
+  `work_id`) name the kept WORK instead, so a later import run doesn't look for a deleted
+  WORK (K.16).
 """
 
 import uuid
 from dataclasses import dataclass, field
+from typing import Any
 
-from sqlalchemy import exists, select
+from sqlalchemy import String, cast, exists, or_, select
 from sqlalchemy.orm import Session
 
 from mediary.covers.models import Cover
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.hall_of_fame.service import renumber_all_time, renumber_period
 from mediary.imports.links import ImportLink
+from mediary.imports.review import ImportReviewItem
 from mediary.library.enums import DatePrecision, Status, Want
 from mediary.library.models import Entry, EntrySession, WorkExternalId
 from mediary.library.service import delete_entry
@@ -175,6 +180,35 @@ def _move_rows(db: Session, source: Entry, target: Entry, report: MergeReport) -
     db.flush()
 
 
+def _renamed(value: Any, gone: str, kept: str) -> Any:
+    """`value` (review JSON) with every `work_id` / `source_id` equal to `gone` set to `kept`."""
+    if isinstance(value, dict):
+        return {
+            key: kept
+            if key in ("work_id", "source_id") and item == gone
+            else _renamed(item, gone, kept)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_renamed(item, gone, kept) for item in value]
+    return value
+
+
+def _repoint_review_items(db: Session, gone: uuid.UUID, kept: uuid.UUID) -> None:
+    pattern = f"%{gone}%"
+    items = db.scalars(
+        select(ImportReviewItem).where(
+            or_(
+                cast(ImportReviewItem.choice, String).like(pattern),
+                cast(ImportReviewItem.candidates, String).like(pattern),
+            )
+        )
+    )
+    for item in items:
+        item.choice = _renamed(item.choice, str(gone), str(kept))
+        item.candidates = _renamed(item.candidates, str(gone), str(kept))
+
+
 def merge_entries(db: Session, source: Entry, target: Entry) -> MergeReport:
     """Fold `source` (the duplicate) into `target` and delete `source` with its WORK."""
     if source.id == target.id:
@@ -187,6 +221,7 @@ def merge_entries(db: Session, source: Entry, target: Entry) -> MergeReport:
     _merge_sessions(db, source, target, report)
     _dedupe_favourites(db, target)
     _move_rows(db, source, target, report)
+    _repoint_review_items(db, source.work.id, target.work.id)
     db.refresh(source)  # what is left on it goes with it
     delete_entry(db, source)
     renumber_all_time(db, target.work.medium)

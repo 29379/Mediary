@@ -1,0 +1,16 @@
+# The fixed PERIOD buckets (owner's decision, 20/12/2026). A date outside them falls into one
+# PERIOD per calendar year, created automatically. A bucket's `start` or `end` may be left out
+# (open-ended). `mediary seed` adds missing buckets and keeps their dates in step with this file.
+[[buckets]]
+name = "Childhood"
+end = 2015-12-31
+
+[[buckets]]
+name = "2016-2021"
+start = 2016-01-01
+end = 2021-12-31
+
+[placement]
+# A SESSION spanning several buckets goes into the newest one, unless one earlier bucket holds
+# more than this share of its days.
+older_bucket_share = 0.75

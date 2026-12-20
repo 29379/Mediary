@@ -138,8 +138,15 @@ def test_a_backlog_session_cannot_be_a_period_favourite(app_client: TestClient) 
     """Stage 13 note: Toy Story 2's Backlog session could be added to the period favourites."""
     entry = add_game(app_client, "Toy Story 2")
     session_id = entry["sessions"][0]["id"]
+    # Round 3: a dated Backlog session is not placed in a period, so pick one by hand.
+    other = add_game(app_client, "Limbo")
     app_client.patch(
-        f"/api/sessions/{session_id}", json={"start_date": "2024-05-01"}
+        f"/api/sessions/{other['sessions'][0]['id']}",
+        json={"status": "finished", "finish_date": "2024-05-01"},
+    ).raise_for_status()
+    [period] = app_client.get("/api/periods").json()
+    app_client.patch(
+        f"/api/sessions/{session_id}", json={"period_id": period["id"]}
     ).raise_for_status()
     body = {"session_id": session_id}
     refused = app_client.post("/api/hall-of-fame/period-favourites", json=body)

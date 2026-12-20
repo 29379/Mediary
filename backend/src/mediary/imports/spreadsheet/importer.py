@@ -30,12 +30,21 @@ from mediary.imports.spreadsheet.mapper import (
     load_spec,
     map_row,
     release,
+    spread_years,
 )
 from mediary.imports.spreadsheet.reader import open_workbook
 from mediary.library.enums import DatePrecision, Medium, PeriodKind
 from mediary.library.media import load_media_settings
 from mediary.library.models import Entry, EntrySession, ImportedScore, Period, Platform, Work
-from mediary.library.rules import ensure_yearly_period, new_entry, queue_replay, stars_to_rating
+from mediary.library.period_settings import load_period_settings
+from mediary.library.rules import (
+    assign_period,
+    ensure_yearly_period,
+    is_dated,
+    new_entry,
+    queue_replay,
+    stars_to_rating,
+)
 
 IMPORTER = "spreadsheet"
 MEDIUM = Medium.GAME
@@ -97,6 +106,7 @@ class _Import:
         self.periods = list(db.scalars(select(Period)))
         self.platforms = {platform.name: platform for platform in db.scalars(select(Platform))}
         self.sheet_periods: dict[str, Period] = {}
+        self.spread: dict[str, int] = {}  # source_key → year, for `years` sheets
         settings = load_media_settings()[MEDIUM]
         self.all_time_cap = settings.hof_all_time_cap
         self.period_cap = settings.hof_period_cap
@@ -117,6 +127,29 @@ class _Import:
         ):
             self.favourites[favourite.period].append(favourite)
 
+    def yearly(self, year: int) -> Period:
+        period = ensure_yearly_period(year, self.periods)
+        if period not in self.periods:
+            self.db.add(period)
+            self.periods.append(period)
+            self.report.count("periods created")
+        return period
+
+    def row_period(self, session: EntrySession, row: GameRow, sheet: SheetSpec) -> Period:
+        """A dated session's PERIOD follows its dates. On a `years` sheet a session already in
+        one of the sheet's years stays there; a new one gets its spread year."""
+        if is_dated(session):
+            placed = assign_period(session, self.periods)
+            if placed is not None:
+                if placed not in self.periods:
+                    self.periods.append(placed)
+                return placed
+        if sheet.years is not None:
+            if session.period is not None and session.period.name in map(str, sheet.years):
+                return session.period
+            return self.yearly(self.spread[row.source_key])
+        return self.period(sheet)
+
     def period(self, sheet: SheetSpec) -> Period:
         cached = self.sheet_periods.get(sheet.name)
         if cached is not None:
@@ -125,8 +158,10 @@ class _Import:
             period = ensure_yearly_period(sheet.year, self.periods)
         else:
             name = sheet.period or sheet.name
+            bucket = next((b for b in load_period_settings().buckets if b.name == name), None)
+            start, end = (bucket.start, bucket.end) if bucket else (sheet.start, sheet.end)
             period = next((p for p in self.periods if p.name == name), None) or Period(
-                name=name, kind=PeriodKind.CUSTOM, start_date=sheet.start, end_date=sheet.end
+                name=name, kind=PeriodKind.CUSTOM, start_date=start, end_date=end
             )
         if period not in self.periods:
             self.db.add(period)
@@ -185,7 +220,7 @@ class _Import:
                     ImportLink(importer=IMPORTER, source_key=row.source_key, session=session)
                 )
                 self.links[row.source_key] = session
-            changed = self.session(session, row, self.period(sheets[row.sheet]))
+            changed = self.session(session, row, sheets[row.sheet])
             if row is group.latest:
                 changed |= entry_changed
             if created:
@@ -195,10 +230,14 @@ class _Import:
             else:
                 self.report.skipped += 1
 
-    def session(self, session: EntrySession, row: GameRow, period: Period) -> bool:
+    def session(self, session: EntrySession, row: GameRow, sheet: SheetSpec) -> bool:
+        status_changed = _set(session, "status", row.status)
+        before = session.period
+        period = self.row_period(session, row, sheet)  # may place a dated session itself
         changed = any(
             [
-                _set(session, "status", row.status),
+                status_changed,
+                period is not before,
                 _set(session, "period", period),
                 _set(session, "platform", self.platform(row.platform)),
                 _set(session, "note", row.note),
@@ -286,6 +325,9 @@ def import_spreadsheet(
     report.warnings.extend(warnings)
     run = _Import(db, spec, report)
     sheets = {sheet.name: sheet for sheet in spec.sheets}
+    run.spread = {
+        key: year for sheet in spec.sheets for key, year in spread_years(groups, sheet).items()
+    }
     for group in groups:
         run.group(group, sheets)
     db.flush()

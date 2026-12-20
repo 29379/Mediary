@@ -2731,8 +2731,9 @@ export interface components {
     /**
      * SessionIn
      * @description Only the fields sent change. Dates take a precision (day when left out); a date of
-     *     null clears it. Editing a rating or `confirm_split` clears UNSPLIT. `period_id` sets the
-     *     PERIOD by hand; otherwise new dates place the session in its period.
+     *     null clears it. Editing a rating or `confirm_split` clears UNSPLIT. A dated session's PERIOD
+     *     follows its dates; `period_id` sets it by hand only while the session has no date (422
+     *     otherwise).
      */
     SessionIn: {
       status?: components['schemas']['Status'] | null;

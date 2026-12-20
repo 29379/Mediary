@@ -22,7 +22,7 @@ from mediary.export import backup_database
 from mediary.export.backups import backups_dir
 from mediary.imports import enrichment, saved_pages, side_dataset, spreadsheet, steam_owned
 from mediary.imports.report import ImportReport
-from mediary.library.seed import seed_platforms
+from mediary.library.seed import seed_periods, seed_platforms
 from mediary.metadata.games import game_sources
 from mediary.metadata.http import create_http_client
 from mediary.metadata.types import SourceError, WorkCandidate
@@ -46,10 +46,12 @@ def _seed(_: argparse.Namespace) -> None:
         with session_factory(engine).begin() as db:
             added = seed_platforms(db)
             policies = seed_policies(db)
+            periods = seed_periods(db)
     finally:
         engine.dispose()
     print(f"Platforms added: {', '.join(added) if added else 'none (already seeded)'}")
     print(f"Sort policies added: {', '.join(policies) if policies else 'none (already seeded)'}")
+    print(f"Periods added or updated: {', '.join(periods) if periods else 'none (up to date)'}")
 
 
 def _print_report(report: ImportReport) -> None:

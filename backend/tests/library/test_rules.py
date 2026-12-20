@@ -121,18 +121,68 @@ def test_dated_session_without_a_period_creates_a_yearly_one() -> None:
     assert session.period is period
 
 
-def test_finish_date_wins_over_start_date_and_unknown_dates_are_ignored() -> None:
-    session = EntrySession(
+def _played(
+    start: date | None, sp: DatePrecision, finish: date | None, fp: DatePrecision
+) -> EntrySession:
+    return EntrySession(
         sequence=1,
-        start_date=date(2024, 12, 20),
-        start_precision=DatePrecision.DAY,
-        finish_date=date(2025, 1, 3),
-        finish_precision=DatePrecision.DAY,
+        status=Status.FINISHED,
+        start_date=start,
+        start_precision=sp,
+        finish_date=finish,
+        finish_precision=fp,
     )
-    assert assign_period(session, []).name == "2025"  # type: ignore[union-attr]
 
-    session.finish_precision = DatePrecision.UNKNOWN
-    assert assign_period(session, []).name == "2024"  # type: ignore[union-attr]
+
+def _bucket(session: EntrySession, periods: list[Period] | None = None) -> str:
+    placed = assign_period(session, periods or [], older_share=0.75)
+    assert placed is not None
+    return placed.name
+
+
+def test_a_span_over_two_years_goes_to_the_newer_one_unless_75_percent_is_older() -> None:
+    """Round 3 period rule: newest bucket, unless one earlier bucket has > 75 % of the days."""
+    day = DatePrecision.DAY
+    # 1-28 Dec + 1-3 Jan: 28 of 31 days (90 %) in 2024.
+    assert _bucket(_played(date(2024, 12, 1), day, date(2025, 1, 3), day)) == "2024"
+    # 1 Nov - 31 Mar: 61 of 151 days in 2025 (40 %) → the newer 2026.
+    assert _bucket(_played(date(2025, 11, 1), day, date(2026, 3, 31), day)) == "2026"
+    # Exactly 75 % is not more than 75 %: the newer bucket. 1-3 Jan 2026 + 2025-12-23..31.
+    assert _bucket(_played(date(2025, 12, 23), day, date(2026, 1, 3), day)) == "2026"
+
+
+def test_month_and_year_precision_spans() -> None:
+    month, year = DatePrecision.MONTH, DatePrecision.YEAR
+    # 11/2025 → 3/2026 counts 1 Nov to 31 Mar: 2026.
+    assert _bucket(_played(date(2025, 11, 1), month, date(2026, 3, 1), month)) == "2026"
+    # 12/2024 → 1/2025 at month precision: 31 + 31 days, the newer one.
+    assert _bucket(_played(date(2024, 12, 1), month, date(2025, 1, 1), month)) == "2025"
+    # Year-only dates across years: the newest bucket, whatever the share.
+    assert _bucket(_played(date(2020, 1, 1), year, date(2024, 1, 1), year)) == "2024"
+
+
+def test_only_a_start_date_uses_its_bucket() -> None:
+    session = _played(date(2025, 11, 5), DatePrecision.DAY, None, DatePrecision.UNKNOWN)
+    assert _bucket(session) == "2025"
+
+
+def test_fixed_buckets_take_their_years() -> None:
+    childhood = Period(name="Childhood", end_date=date(2015, 12, 31))
+    middle = Period(name="2016-2021", start_date=date(2016, 1, 1), end_date=date(2021, 12, 31))
+    periods = [childhood, middle]
+    day = DatePrecision.DAY
+    assert _bucket(_played(date(2009, 3, 1), day, date(2009, 4, 1), day), periods) == "Childhood"
+    assert _bucket(_played(date(2018, 3, 1), day, date(2018, 4, 1), day), periods) == "2016-2021"
+    # Nov 2015 - Jan 2016: the newer bucket (2016-2021) unless Childhood holds > 75 %.
+    assert _bucket(_played(date(2015, 11, 1), day, date(2016, 1, 10), day), periods) == "Childhood"
+    assert _bucket(_played(date(2015, 12, 20), day, date(2016, 1, 31), day), periods) == "2016-2021"
+    assert _bucket(_played(date(2023, 1, 1), day, date(2023, 2, 1), day), periods) == "2023"
+
+
+def test_backlog_sessions_are_not_placed() -> None:
+    session = _played(date(2025, 1, 1), DatePrecision.DAY, None, DatePrecision.UNKNOWN)
+    session.status = Status.BACKLOG
+    assert assign_period(session, []) is None
 
 
 def test_undated_session_keeps_its_hand_set_period() -> None:

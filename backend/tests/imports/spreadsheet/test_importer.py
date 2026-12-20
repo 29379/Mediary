@@ -72,7 +72,7 @@ def test_import_creates_the_library(sessions: sessionmaker[Session], book: Path)
         assert entry is not None and entry.priority == 2
         sessions_ = entry.sessions
         assert [s.sequence for s in sessions_] == [1, 2, 3]
-        assert [s.period.name for s in sessions_ if s.period] == ["Childhood", "2022-2024", "2026"]
+        assert [s.period.name for s in sessions_ if s.period] == ["Childhood", "2022", "2026"]
         assert [s.status for s in sessions_] == [
             Status.FINISHED,
             Status.FINISHED,
@@ -102,9 +102,10 @@ def test_import_creates_the_library(sessions: sessionmaker[Session], book: Path)
         assert persona.release_date == date(2027, 1, 1) and persona.length is None
 
         periods = {p.name: p for p in db.scalars(select(Period))}
-        assert set(periods) == {"Childhood", "2022-2024", "2025", "2026"}
+        assert set(periods) == {"Childhood", "2022", "2025", "2026"}
+        # Childhood takes the fixed bucket's dates (library/defaults/periods.toml).
         assert periods["Childhood"].start_date is None
-        assert periods["2022-2024"].end_date == date(2024, 12, 31)
+        assert periods["Childhood"].end_date == date(2015, 12, 31)
         assert periods["2025"].kind is PeriodKind.YEARLY
 
         all_time = db.scalars(select(AllTimeItem)).all()
@@ -250,3 +251,36 @@ def test_missing_sheet_and_unknown_platform_are_reported(
     assert "sheet 'Ancient_history' not found; skipped" in report.warnings
     assert "platform 'GBA' was not in the list; added" in report.warnings
     assert report.created == 1
+
+
+def test_rerun_keeps_split_years_and_dated_periods(
+    sessions: sessionmaker[Session], book: Path
+) -> None:
+    """Round 3 (periods): the "2022-2024" sheet is spread over 2022-2024 and never comes back;
+    a session already in one of those years stays, and a dated session follows its dates."""
+    run_import(sessions, book, dry_run=False)
+    with sessions.begin() as db:
+        skyrim = _work(db, "Skyrim").entry
+        hades = _work(db, "Hades").entry
+        assert skyrim is not None and hades is not None
+        year_2024 = Period(
+            name="2024",
+            kind=PeriodKind.YEARLY,
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 12, 31),
+        )
+        skyrim.sessions[1].period = year_2024  # moved by hand (or by migration 0011)
+        played = hades.sessions[0]
+        played.finish_date, played.finish_precision = date(2023, 6, 1), DatePrecision.DAY
+
+    run_import(sessions, book, dry_run=False)
+
+    with sessions() as db:
+        skyrim = _work(db, "Skyrim").entry
+        hades = _work(db, "Hades").entry
+        assert skyrim is not None and hades is not None
+        assert skyrim.sessions[1].period is not None
+        assert skyrim.sessions[1].period.name == "2024"
+        assert hades.sessions[0].period is not None
+        assert hades.sessions[0].period.name == "2023"  # not the sheet's 2025
+        assert "2022-2024" not in set(db.scalars(select(Period.name)))

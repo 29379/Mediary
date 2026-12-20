@@ -2,10 +2,11 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from mediary.library.enums import DatePrecision, PeriodKind, Status
 from mediary.library.models import Entry, EntrySession, Period, Work
+from mediary.library.period_settings import load_period_settings
 
 MIN_RATING = 1  # 0.5 stars
 MAX_RATING = 10  # 5 stars
@@ -113,13 +114,41 @@ def dates_in_order(
     return key(start) <= key(finish)
 
 
-def session_date(session: EntrySession) -> date | None:
-    """The date that places a SESSION in a PERIOD: the finish date, else the start date."""
-    if session.finish_date is not None and session.finish_precision != DatePrecision.UNKNOWN:
-        return session.finish_date
-    if session.start_date is not None and session.start_precision != DatePrecision.UNKNOWN:
-        return session.start_date
-    return None
+def _known(day: date | None, precision: DatePrecision) -> date | None:
+    return day if day is not None and precision is not DatePrecision.UNKNOWN else None
+
+
+def is_dated(session: EntrySession) -> bool:
+    """A SESSION with a start or finish date: its PERIOD follows the dates."""
+    return (
+        _known(session.start_date, session.start_precision) is not None
+        or _known(session.finish_date, session.finish_precision) is not None
+    )
+
+
+def _last_day(day: date, precision: DatePrecision) -> date:
+    """The last day a date at its precision can mean (a month → its last day)."""
+    if precision is DatePrecision.YEAR:
+        return date(day.year, 12, 31)
+    if precision is DatePrecision.MONTH:
+        following = date(day.year + day.month // 12, day.month % 12 + 1, 1)
+        return following - timedelta(days=1)
+    return day
+
+
+def session_days(session: EntrySession) -> tuple[date, date] | None:
+    """The first and last day a SESSION may span, at its dates' precision: a month counts from
+    its 1st to its last day. Only one known date gives a one-day span (no finish date yet: the
+    start's day). No known date: None."""
+    start = _known(session.start_date, session.start_precision)
+    finish = _known(session.finish_date, session.finish_precision)
+    if start is None and finish is None:
+        return None
+    if start is None or finish is None:
+        day = start or finish
+        assert day is not None
+        return day, day
+    return start, _last_day(finish, session.finish_precision)
 
 
 def _span_days(period: Period) -> float:
@@ -144,12 +173,49 @@ def period_for_date(day: date, periods: Sequence[Period]) -> Period:
     return min(containing, key=lambda period: (_span_days(period), period.name))
 
 
-def assign_period(session: EntrySession, periods: Sequence[Period]) -> Period | None:
-    """Put a dated SESSION into its PERIOD. Undated sessions keep their hand-set PERIOD.
+def _spans_years_at_year_precision(session: EntrySession) -> bool:
+    year = DatePrecision.YEAR
+    return (
+        (session.start_precision is year or session.finish_precision is year)
+        and session.start_date is not None
+        and session.finish_date is not None
+        and session.start_date.year != session.finish_date.year
+    )
+
+
+def place_span(first: date, last: date, periods: Sequence[Period], older_share: float) -> Period:
+    """The PERIOD for a span of days: the newest bucket it touches, unless one earlier bucket
+    holds more than `older_share` of its days (owner's rule, 20/12/2026)."""
+    days: dict[str, int] = {}
+    last_day: dict[str, date] = {}
+    day = first
+    while day <= last:
+        name = period_for_date(day, periods).name
+        days[name] = days.get(name, 0) + 1
+        last_day[name] = day
+        day += timedelta(days=1)
+    total = sum(days.values())
+    newest = max(last_day, key=lambda name: last_day[name])
+    older = [name for name in days if name != newest and days[name] / total > older_share]
+    chosen = older[0] if older else newest
+    return period_for_date(last_day[chosen], periods)
+
+
+def assign_period(
+    session: EntrySession, periods: Sequence[Period], older_share: float | None = None
+) -> Period | None:
+    """Put a dated, played SESSION into its PERIOD (README §5). Undated sessions keep their
+    hand-set PERIOD; Backlog sessions are never placed automatically.
 
     A newly created yearly PERIOD reaches the database through the session's cascade.
     """
-    day = session_date(session)
-    if day is not None:
-        session.period = period_for_date(day, periods)
+    span = session_days(session)
+    if span is None or session.status is Status.BACKLOG:
+        return session.period
+    if older_share is None:
+        older_share = load_period_settings().placement.older_bucket_share
+    first, last = span
+    if _spans_years_at_year_precision(session):
+        first = last  # year-only dates across years: the newest bucket
+    session.period = place_span(first, last, periods, older_share)
     return session.period

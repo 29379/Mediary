@@ -21,22 +21,27 @@ _VARIATION_SELECTOR = "️"  # "❤️" vs "❤"
 
 
 class SheetSpec(BaseModel):
-    """One period sheet: the yearly PERIOD `year`, or the custom PERIOD `period`."""
+    """One period sheet: the yearly PERIOD `year`, the custom PERIOD `period`, or several
+    yearly PERIODS `years` that the sheet's rows are spread over evenly (`spread_years`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
     year: int | None = None
+    years: tuple[int, ...] | None = None
     period: str | None = None
     start: date | None = None
     end: date | None = None
 
     @model_validator(mode="after")
     def _one_period(self) -> Self:
-        if (self.year is None) == (self.period is None):
-            raise ValueError(f"sheet {self.name}: give exactly one of `year` and `period`")
-        if self.year is not None and (self.start or self.end):
+        given = [value for value in (self.year, self.years, self.period) if value is not None]
+        if len(given) != 1:
+            raise ValueError(f"sheet {self.name}: give exactly one of `year`, `years`, `period`")
+        if self.period is None and (self.start or self.end):
             raise ValueError(f"sheet {self.name}: a yearly period takes no start/end")
+        if self.years is not None and not self.years:
+            raise ValueError(f"sheet {self.name}: `years` is empty")
         return self
 
 
@@ -340,3 +345,16 @@ def group_rows(
         for key, per_sheet in by_key.items()
     ]
     return groups, warnings
+
+
+def spread_years(groups: Iterable[GameGroup], sheet: SheetSpec) -> dict[str, int]:
+    """The year each row of a `years` sheet goes to: its rows in normalised-title order, split
+    into even consecutive chunks, one per year (14 rows over 3 years → 5 / 5 / 4). The sheet
+    has no dates, so this only gives the shape (owner's decision, 20/12/2026)."""
+    if sheet.years is None:
+        return {}
+    keys = sorted(
+        row.source_key for group in groups for row in group.rows if row.sheet == sheet.name
+    )
+    count = len(sheet.years)
+    return {key: sheet.years[index * count // len(keys)] for index, key in enumerate(keys)}

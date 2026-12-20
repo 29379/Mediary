@@ -177,8 +177,128 @@ def test_0010_prunes_only_empty_yearly_periods(alembic_config: Config, engine: E
             {"id": "f" * 32, "entry": "e" * 32, "period": "b" * 32},
         )
 
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "0010")
     with engine.connect() as connection:
         names = set(connection.execute(text("SELECT name FROM periods")).scalars())
     assert names == {"2025", "Childhood"}
+    engine.dispose()
+
+
+def test_0011_sets_buckets_and_splits_2022_2024(alembic_config: Config, engine: Engine) -> None:
+    """Round 3 (periods): Childhood ends 2015, 2016-2021 appears, and the undated "2022-2024"
+    sessions spread over 2022 / 2023 / 2024 by title; each ❤️ follows its session."""
+    from sqlalchemy import text
+
+    stamp = "'2026-01-01', '2026-01-01'"
+    command.upgrade(alembic_config, "0010")
+    with engine.begin() as connection:
+        run = connection.execute
+        for period_id, name, kind, start, end in [
+            ("1" * 32, "Childhood", "custom", None, None),
+            ("2" * 32, "2022-2024", "custom", "2022-01-01", "2024-12-31"),
+            ("3" * 32, "2022", "yearly", "2022-01-01", "2022-12-31"),
+        ]:
+            run(
+                text(
+                    "INSERT INTO periods (id, name, kind, start_date, end_date, created_at,"
+                    f" updated_at) VALUES (:id, :name, :kind, :start, :end, {stamp})"
+                ),
+                {"id": period_id, "name": name, "kind": kind, "start": start, "end": end},
+            )
+        run(
+            text(
+                "INSERT INTO works (id, medium, original_title, release_precision, details,"
+                f" created_at, updated_at) VALUES ('{'d' * 32}', 'game', 'G', 'unknown', '{{}}',"
+                f" {stamp})"
+            )
+        )
+        run(
+            text(
+                "INSERT INTO entries (id, work_id, want, custom_fields, created_at, updated_at)"
+                f" VALUES ('{'e' * 32}', '{'d' * 32}', 'no', '{{}}', {stamp})"
+            )
+        )
+        # Sessions a-d in 2022-2024 (keys out of order), 0 already a ❤️ of 2022.
+        for sequence, (letter, period) in enumerate(
+            [("c", "2"), ("a", "2"), ("d", "2"), ("b", "2"), ("0", "3")]
+        ):
+            run(
+                text(
+                    "INSERT INTO sessions (id, entry_id, sequence, status, start_precision,"
+                    " finish_precision, period_id, unsplit, created_at, updated_at) VALUES"
+                    f" (:id, '{'e' * 32}', :seq, 'finished', 'unknown', 'unknown', :period, 0,"
+                    f" {stamp})"
+                ),
+                {"id": letter * 32, "seq": sequence, "period": period * 32},
+            )
+            run(
+                text(
+                    "INSERT INTO import_links (id, importer, source_key, session_id, created_at,"
+                    f" updated_at) VALUES (:id, 'spreadsheet', :key, :sid, {stamp})"
+                ),
+                {
+                    "id": f"{sequence}".rjust(32, "f"),
+                    "key": f"{'2022' if letter == '0' else '2022-2024'}:{letter}",
+                    "sid": letter * 32,
+                },
+            )
+        for index, (letter, period) in enumerate([("0", "3"), ("b", "2"), ("d", "2")]):
+            run(
+                text(
+                    "INSERT INTO hof_period_favourites (id, period_id, medium, session_id,"
+                    f" position, created_at, updated_at) VALUES (:id, :period, 'game', :sid, 0,"
+                    f" {stamp})"
+                ),
+                {"id": f"{index}".rjust(32, "9"), "period": period * 32, "sid": letter * 32},
+            )
+
+    command.upgrade(alembic_config, "0011")
+    with engine.connect() as connection:
+        periods = {
+            name: (start, end)
+            for name, start, end in connection.execute(
+                text("SELECT name, start_date, end_date FROM periods")
+            )
+        }
+        placed = dict(
+            connection.execute(
+                text(
+                    "SELECT substr(s.id, 1, 1), p.name FROM sessions s"
+                    " JOIN periods p ON p.id = s.period_id"
+                )
+            ).all()
+        )
+        hearts = {
+            (sid[0], name, position)
+            for sid, name, position in connection.execute(
+                text(
+                    "SELECT f.session_id, p.name, f.position FROM hof_period_favourites f"
+                    " JOIN periods p ON p.id = f.period_id"
+                )
+            )
+        }
+    assert "2022-2024" not in periods
+    assert periods["Childhood"] == (None, "2015-12-31")
+    assert periods["2016-2021"] == ("2016-01-01", "2021-12-31")
+    # 4 sessions over 3 years by key: a, b → 2022; c → 2023; d → 2024.
+    assert placed == {"a": "2022", "b": "2022", "c": "2023", "d": "2024", "0": "2022"}
+    assert hearts == {("0", "2022", 0), ("b", "2022", 1), ("d", "2024", 0)}
+
+    command.downgrade(alembic_config, "0010")
+    with engine.connect() as connection:
+        back = dict(
+            connection.execute(
+                text(
+                    "SELECT substr(s.id, 1, 1), p.name FROM sessions s"
+                    " JOIN periods p ON p.id = s.period_id"
+                )
+            ).all()
+        )
+    assert back == {
+        "a": "2022-2024",
+        "b": "2022-2024",
+        "c": "2022-2024",
+        "d": "2022-2024",
+        "0": "2022",
+    }
     engine.dispose()

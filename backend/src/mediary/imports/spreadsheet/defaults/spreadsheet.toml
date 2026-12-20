@@ -28,17 +28,17 @@ favourite = ["Favourite", "Favourites"]
 notes = ["Notes"]
 
 # Period sheets, OLDEST FIRST: a title on several sheets becomes one ENTRY whose SESSIONS
-# follow this order. `year` = the yearly PERIOD; otherwise `period` names a custom PERIOD
-# with optional `start` / `end` dates.
+# follow this order. `year` = the yearly PERIOD; `years` = several yearly PERIODS the sheet's
+# rows are spread over evenly (by title; the sheet has no dates); otherwise `period` names a
+# custom PERIOD (e.g. a fixed bucket from library/defaults/periods.toml) with optional
+# `start` / `end` dates.
 [[sheets]]
 name = "Ancient_history"
 period = "Childhood"
 
 [[sheets]]
 name = "2022-2024"
-period = "2022-2024"
-start = 2022-01-01
-end = 2024-12-31
+years = [2022, 2023, 2024]
 
 [[sheets]]
 name = "2025"

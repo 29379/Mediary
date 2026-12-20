@@ -175,7 +175,7 @@ def test_a_yearly_period_left_empty_is_removed(app_client: TestClient) -> None:
     session_id = entry["sessions"][0]["id"]
     app_client.patch(
         f"/api/sessions/{session_id}",
-        json={"finish_date": "1900-01-01", "finish_precision": "year"},
+        json={"status": "finished", "finish_date": "1900-01-01", "finish_precision": "year"},
     ).raise_for_status()
     assert [p["name"] for p in app_client.get("/api/periods").json()] == ["1900"]
 
@@ -187,6 +187,36 @@ def test_a_yearly_period_left_empty_is_removed(app_client: TestClient) -> None:
 
     app_client.delete(f"/api/entries/{entry['id']}").raise_for_status()
     assert app_client.get("/api/periods").json() == []
+
+
+def test_a_dated_sessions_period_follows_its_dates(app_client: TestClient) -> None:
+    """Round 3 (periods): the period can be picked only while a session has no date; dates
+    and status changes place it, and Backlog sessions are not placed."""
+    entry = add_game(app_client, "Celeste")
+    session_id = entry["sessions"][0]["id"]
+    backlog = app_client.patch(
+        f"/api/sessions/{session_id}", json={"start_date": "2025-11-01"}
+    ).json()
+    assert backlog["sessions"][0]["period_name"] is None  # Backlog: not placed
+
+    playing = app_client.patch(f"/api/sessions/{session_id}", json={"status": "in_progress"})
+    assert playing.json()["sessions"][0]["period_name"] == "2025"  # the start's bucket
+
+    finished = app_client.patch(
+        f"/api/sessions/{session_id}", json={"status": "finished", "finish_date": "2026-03-31"}
+    )
+    assert finished.json()["sessions"][0]["period_name"] == "2026"  # 40 % in 2025 → newer
+
+    period_2026 = next(p for p in app_client.get("/api/periods").json() if p["name"] == "2026")
+    picked = app_client.patch(f"/api/sessions/{session_id}", json={"period_id": period_2026["id"]})
+    assert picked.status_code == 422
+    assert "follows its dates" in picked.json()["detail"]
+
+    undated = app_client.patch(
+        f"/api/sessions/{session_id}",
+        json={"start_date": None, "finish_date": None, "period_id": period_2026["id"]},
+    )
+    assert undated.status_code == 200  # no dates left: the period is picked by hand
 
 
 def _unsplit_entry(app_client: TestClient, sessions: sessionmaker[Session]) -> str:

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -6,11 +7,13 @@ import pytest
 from mediary.imports.spreadsheet.mapper import (
     Favourite,
     GameRow,
+    SheetSpec,
     group_rows,
     header_columns,
     load_spec,
     map_row,
     release,
+    spread_years,
     status_of,
 )
 from mediary.library.enums import DatePrecision, Status
@@ -180,3 +183,25 @@ def test_group_rows_skips_a_repeat_within_a_sheet() -> None:
 
     assert groups[0].rows == (first,)
     assert warnings == ["2026!9: 'Celeste' repeats 2026!7; skipped"]
+
+
+def test_spread_years_splits_a_sheet_evenly_by_title() -> None:
+    """Round 3: the undated "2022-2024" sheet goes 5 / 5 / 4 over 2022, 2023, 2024."""
+    sheet = next(sheet for sheet in SPEC.sheets if sheet.name == "2022-2024")
+    rows = [
+        replace(one(title=f"Game {letter}"), sheet="2022-2024")
+        for letter in "NMLKJIHGFEDCBA"  # 14 rows, out of order
+    ]
+    groups, _ = group_rows(rows, SPEC.sheets)
+
+    years = spread_years(groups, sheet)
+
+    by_year = [sorted(k for k, y in years.items() if y == year) for year in (2022, 2023, 2024)]
+    assert [len(keys) for keys in by_year] == [5, 5, 4]
+    assert by_year[0][0] == "2022-2024:game a" and by_year[2][-1] == "2022-2024:game n"
+    assert spread_years(groups, SPEC.sheets[-1]) == {}  # a one-year sheet spreads nothing
+
+
+def test_a_sheet_takes_exactly_one_of_year_years_period() -> None:
+    with pytest.raises(ValueError, match="exactly one"):
+        SheetSpec(name="x", year=2025, years=(2025, 2026))

@@ -13,7 +13,13 @@ import { formatPreciseDate } from './dates.ts';
 import { HalfStarInput, StarsDisplay } from './HalfStarInput.tsx';
 import type { HofTarget } from './hof.ts';
 import { PreciseDateInput } from './PreciseDateInput.tsx';
-import { draftFromSession, newestFirst, sessionPatch, type SessionDraft } from './sessionDraft.ts';
+import {
+  draftFromSession,
+  isDated,
+  newestFirst,
+  sessionPatch,
+  type SessionDraft,
+} from './sessionDraft.ts';
 
 export interface SessionActions {
   readonly update: (session: SessionOut, body: SessionIn) => void;
@@ -74,6 +80,7 @@ function SessionEditor({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<SessionDraft>(() => draftFromSession(session));
+  const dated = isDated(draft);
   const set = (changes: Partial<SessionDraft>) => {
     setDraft((old) => ({ ...old, ...changes }));
   };
@@ -128,6 +135,8 @@ function SessionEditor({
         Period
         <select
           value={draft.periodId ?? ''}
+          disabled={dated}
+          title={dated ? 'The period follows the dates' : undefined}
           onChange={(event) => {
             set({ periodId: event.target.value || null });
           }}
@@ -140,7 +149,11 @@ function SessionEditor({
           ))}
         </select>
       </label>
-      <p className="muted hint">New dates place the session in its period unless you pick one.</p>
+      <p className="muted hint">
+        {dated
+          ? 'The period follows the dates (set on save). Clear both dates to pick one by hand.'
+          : 'Without dates, pick the period by hand. A start or finish date sets it for you.'}
+      </p>
       <label>
         Platform
         <select

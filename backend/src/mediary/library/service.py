@@ -320,8 +320,9 @@ def _rating(stars: float | None) -> int | None:
 def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any]) -> EntrySession:
     """Apply the given fields. Ratings are in stars (0.5-5).
 
-    Editing either rating, or `confirm_split`, clears UNSPLIT. New dates put a dated session
-    into its PERIOD unless `period_id` is given too (a hand-set period wins).
+    Editing either rating, or `confirm_split`, clears UNSPLIT. A dated session's PERIOD follows
+    its dates (placed again when the dates or the status change); `period_id` sets the PERIOD
+    by hand only while the session has no date.
     """
     unknown = set(changes) - SESSION_FIELDS
     if unknown:
@@ -340,6 +341,9 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
     finish = new_dates.get("finish", (session.finish_date, session.finish_precision))
     if new_dates and not dates_in_order(*start, *finish):
         raise ValueError("the finish date is before the start date")
+    dated = start[0] is not None or finish[0] is not None
+    if "period_id" in changes and dated:
+        raise ValueError("a dated session's period follows its dates; clear them to pick one")
     if "status" in changes:
         session.status = Status(changes["status"])
     for which, (value, precision) in new_dates.items():
@@ -364,10 +368,10 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
     if "period_id" in changes:
         period_id = changes["period_id"]
         session.period = None if period_id is None else _get(db, Period, period_id, "period")
-    elif dates_changed:
+    elif dates_changed or "status" in changes:
         assign_period(session, list(db.scalars(select(Period))))
     db.flush()
-    if dates_changed or "period_id" in changes:
+    if dates_changed or "status" in changes or "period_id" in changes:
         prune_empty_yearly_periods(db)
     return session
 

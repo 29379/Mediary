@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 import { makeSession } from './__fixtures__/entry.ts';
-import { draftFromSession, newestFirst, parseProgress, sessionPatch } from './sessionDraft.ts';
+import {
+  draftFromSession,
+  isDated,
+  newestFirst,
+  parseProgress,
+  sessionPatch,
+} from './sessionDraft.ts';
+
+const UNDATED = {
+  start_date: null,
+  start_precision: 'unknown',
+  finish_date: null,
+  finish_precision: 'unknown',
+} as const;
 
 describe('session draft', () => {
   it('sends nothing when nothing changed', () => {
@@ -27,13 +40,31 @@ describe('session draft', () => {
   });
 
   it('clears the period and platform with null', () => {
-    const session = makeSession();
+    const session = makeSession(UNDATED);
     const draft = { ...draftFromSession(session), periodId: null, platformId: null };
     expect(sessionPatch(session, draft)).toEqual({
       confirm_split: false,
       period_id: null,
       platform_id: null,
     });
+  });
+
+  it('never sends a hand-picked period for a dated session (round 3: it follows the dates)', () => {
+    const session = makeSession(UNDATED);
+    const undated = draftFromSession(session);
+    expect(isDated(undated)).toBe(false);
+    const dated = {
+      ...undated,
+      periodId: 'another-period',
+      start: { date: '2025-11-01', precision: 'month' as const },
+    };
+    expect(isDated(dated)).toBe(true);
+    expect(sessionPatch(session, dated)).toEqual({
+      confirm_split: false,
+      start_date: '2025-11-01',
+      start_precision: 'month',
+    });
+    expect(isDated({ ...undated, finish: { date: null, precision: 'unknown' } })).toBe(false);
   });
 
   it('parses PROGRESS: empty = unknown, a comma decimal is fine, negatives are refused', () => {
