@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { makeHit } from '../quick-add/__fixtures__/search.ts';
 import { enrichmentSummary } from './reviewApi.ts';
 import {
+  itemMedium,
   conflictFields,
   hitAsCandidate,
   readConflict,
@@ -53,5 +54,14 @@ describe('review candidates', () => {
       enrichmentSummary({ updated: 2, skipped: 1, counts: { 'matched from review': 2 } }),
     ).toBe('updated 2, skipped 1 · matched from review 2');
     expect(enrichmentSummary(null)).toBeNull();
+  });
+});
+
+describe('itemMedium', () => {
+  it('reads the payload medium first, then the importer', () => {
+    expect(itemMedium('enrichment', { medium: 'film' })).toBe('film');
+    expect(itemMedium('enrichment', {})).toBe('game');
+    expect(itemMedium('enrichment', { medium: 'nonsense' })).toBe('game');
+    expect(itemMedium('unknown', {})).toBeNull();
   });
 });

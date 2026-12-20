@@ -14,6 +14,7 @@ export function makeHit(overrides: Partial<SearchHit> = {}): SearchHit {
     external_ids: { steam: '1145360', wikidata: 'Q63206035' },
     cover_url: 'https://cdn.example/hades.jpg',
     kind: 'game',
+    creators: [],
     entry_id: null,
     ...overrides,
   };

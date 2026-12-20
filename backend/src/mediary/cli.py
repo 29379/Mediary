@@ -8,7 +8,7 @@ from pathlib import Path
 import uvicorn
 
 from mediary.app import create_app
-from mediary.config import load_settings
+from mediary.config import ApiKeys, load_settings
 from mediary.covers.service import prune_cover_files
 from mediary.covers.storage import CoverStore
 from mediary.db import (
@@ -22,11 +22,16 @@ from mediary.export import backup_database
 from mediary.export.backups import backups_dir
 from mediary.imports import enrichment, saved_pages, side_dataset, spreadsheet, steam_owned
 from mediary.imports.report import ImportReport
+from mediary.library.enums import Medium
 from mediary.library.seed import seed_periods, seed_platforms
 from mediary.metadata.games import game_sources
-from mediary.metadata.http import create_http_client
-from mediary.metadata.types import SourceError, WorkCandidate
+from mediary.metadata.http import HttpClient, create_http_client
+from mediary.metadata.registry import SOURCE_MEDIA, all_sources
+from mediary.metadata.types import MetadataSource, SourceError, WorkCandidate
 from mediary.views.service import seed_policies
+
+# The MEDIA with SOURCES (`mediary.metadata.registry`), in the enum's order.
+MEDIA_WITH_SOURCES = [medium.value for medium in Medium if medium in SOURCE_MEDIA]
 
 
 def _serve(_: argparse.Namespace) -> None:
@@ -155,7 +160,8 @@ def _enrich(args: argparse.Namespace) -> None:
 
     try:
         require_migrated(engine)
-        report = enrichment.run_game_enrichment(
+        runner = enrichment.enrichment_runner(Medium(args.medium))
+        report = runner(
             session_factory(engine),
             settings,
             limit=args.limit,
@@ -203,12 +209,19 @@ def _describe(candidate: WorkCandidate) -> str:
     return " | ".join(parts)
 
 
+def _sources(medium: Medium, http: HttpClient, keys: ApiKeys) -> list[MetadataSource]:
+    """Every SOURCE of the MEDIUM, the length SOURCE last. Games keep their named entry point."""
+    if medium is Medium.GAME:
+        return game_sources(http, keys)
+    return all_sources(medium, http, keys)
+
+
 def _meta_search(args: argparse.Namespace) -> None:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")
     settings = load_settings()
     with create_http_client(settings.data_dir) as http:
-        for source in game_sources(http, settings.keys):
+        for source in _sources(Medium(args.medium), http, settings.keys):
             print(f"== {source.name}")
             if source.disabled_reason:
                 print(f"  disabled: {source.disabled_reason}")
@@ -263,7 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     enrich = commands.add_parser(
         "enrich", help="match unmatched games to metadata sources (unsure ones → import review)"
     )
-    enrich.add_argument("medium", choices=["game"], help="only games so far")
+    enrich.add_argument("medium", choices=MEDIA_WITH_SOURCES, help="the MEDIUM to enrich")
     enrich.add_argument("--limit", type=int, help="at most this many works")
     enrich.add_argument("--verbose", action="store_true", help="print each work as it goes")
     enrich.set_defaults(handler=_enrich)
@@ -282,7 +295,7 @@ def build_parser() -> argparse.ArgumentParser:
         dest="action", required=True
     )
     search = meta.add_parser("search", help="print candidates from every source")
-    search.add_argument("medium", choices=["game"], help="only games so far")
+    search.add_argument("medium", choices=MEDIA_WITH_SOURCES, help="the MEDIUM to search")
     search.add_argument("query", help="title to search for")
     search.add_argument("--limit", type=int, default=5, help="candidates per source")
     search.set_defaults(handler=_meta_search)

@@ -11,13 +11,13 @@ from datetime import date
 
 from mediary.config import ApiKeys
 from mediary.library.enums import DatePrecision, Medium
-from mediary.metadata.games import game_match_sources
 from mediary.metadata.http import HttpClient
+from mediary.metadata.registry import MEDIUM_SOURCES
 from mediary.metadata.types import MetadataSource, SourceError, WorkCandidate, best_release
 
 # The SOURCES searched per MEDIUM, in order. A MEDIUM missing here can't be searched yet.
 SEARCH_SOURCES: dict[Medium, Callable[[HttpClient, ApiKeys], list[MetadataSource]]] = {
-    Medium.GAME: game_match_sources,
+    medium: sources.match for medium, sources in MEDIUM_SOURCES.items()
 }
 
 
@@ -35,6 +35,7 @@ class SearchHit:
     external_ids: dict[str, str]
     cover_url: str | None
     kind: str | None
+    creators: tuple[str, ...] = ()  # the MEDIUM's creator detail (film directors, ...)
 
     @property
     def year(self) -> int | None:
@@ -75,7 +76,7 @@ def group_candidates(groups: Sequence[Sequence[WorkCandidate]]) -> list[list[Wor
     return [sorted(members, key=lambda c: order[id(c)]) for _, members in clusters]
 
 
-def merge(cluster: Sequence[WorkCandidate]) -> SearchHit:
+def merge(cluster: Sequence[WorkCandidate], creator_key: str | None = None) -> SearchHit:
     lead = cluster[0]
     ids: dict[str, str] = {}
     for candidate in cluster:
@@ -93,15 +94,26 @@ def merge(cluster: Sequence[WorkCandidate]) -> SearchHit:
         external_ids=ids,
         cover_url=next((c.covers[0].url for c in cluster if c.covers), None),
         kind=next((str(c.details["kind"]) for c in cluster if c.details.get("kind")), None),
+        creators=_creators(cluster, creator_key),
     )
 
 
-def merge_candidates(groups: Sequence[Sequence[WorkCandidate]]) -> list[SearchHit]:
-    return [merge(cluster) for cluster in group_candidates(groups)]
+def _creators(cluster: Sequence[WorkCandidate], key: str | None) -> tuple[str, ...]:
+    found: object = next((c.details[key] for c in cluster if key and c.details.get(key)), [])
+    return tuple(str(name) for name in found) if isinstance(found, list) else (str(found),)
 
 
-def search_sources(sources: Sequence[MetadataSource], query: str, limit: int) -> SearchResult:
-    """Ask every usable SOURCE in order. A failing or disabled SOURCE becomes a warning."""
+def merge_candidates(
+    groups: Sequence[Sequence[WorkCandidate]], creator_key: str | None = None
+) -> list[SearchHit]:
+    return [merge(cluster, creator_key) for cluster in group_candidates(groups)]
+
+
+def search_sources(
+    sources: Sequence[MetadataSource], query: str, limit: int, creator_key: str | None = None
+) -> SearchResult:
+    """Ask every usable SOURCE in order. A failing or disabled SOURCE becomes a warning.
+    `creator_key` names the details key a hit's `creators` come from."""
     warnings: list[str] = []
     groups: list[list[WorkCandidate]] = []
     for source in sources:
@@ -112,4 +124,4 @@ def search_sources(sources: Sequence[MetadataSource], query: str, limit: int) ->
             groups.append(source.search(query, limit))
         except SourceError as error:
             warnings.append(str(error))
-    return SearchResult(merge_candidates(groups), warnings)
+    return SearchResult(merge_candidates(groups, creator_key), warnings)

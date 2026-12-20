@@ -62,6 +62,12 @@ class MetadataSource(Protocol):
     def details(self, source_id: str) -> WorkCandidate | None: ...
 
 
+def fetched_on_key(source: str) -> str:
+    """The WORK.details key holding the day a SOURCE's data was fetched, for SOURCES whose
+    terms cap how long it may be kept (`refresh_days` in metadata_sources.toml)."""
+    return f"{source}_fetched_on"
+
+
 PRECISION_RANK = {
     DatePrecision.UNKNOWN: 0,
     DatePrecision.YEAR: 1,

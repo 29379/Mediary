@@ -1,5 +1,6 @@
 // Reading IMPORT REVIEW items. Candidates are free-form JSON, so every field is checked.
 import type { Medium, SearchHit } from '../../shared/api/client.ts';
+import { MEDIUM_CHIPS } from '../library/media.ts';
 
 type Raw = Record<string, unknown>;
 
@@ -94,6 +95,14 @@ export const IMPORTER_MEDIUM: Readonly<Record<string, Medium>> = {
   spreadsheet: 'game',
   steam_owned: 'game',
 };
+
+/** The MEDIUM of a review item: its payload's `medium` (enrichment writes it for every MEDIUM
+ * but games), else its importer's. */
+export function itemMedium(importer: string, payload: Raw): Medium | null {
+  const medium = text(payload, 'medium');
+  const known = MEDIUM_CHIPS.find((chip) => chip.key === medium && chip.key !== 'all');
+  return known ? (known.key as Medium) : (IMPORTER_MEDIUM[importer] ?? null);
+}
 
 /** "(2019)" from a review item's payload, when it has a year. */
 export function payloadYear(payload: Raw): number | null {

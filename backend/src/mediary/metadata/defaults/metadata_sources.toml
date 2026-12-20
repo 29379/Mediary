@@ -65,6 +65,30 @@ game = [
   "Q111223304",  # video game reboot
   "Q60997816",   # video game edition
 ]
+film = [
+  "Q11424",      # film
+  "Q24862",      # short film
+  "Q506240",     # television film
+  "Q202866",     # animated film
+  "Q93204",      # documentary film
+  "Q226730",     # silent film
+]
+
+# TMDB movies (key from data/config.local.toml). The SOURCE name is `tmdb_movie` everywhere:
+# external IDs, Wikidata P4947, the link template and the credit (adding_a_medium.md F4).
+[tmdb]
+base_url = "https://api.themoviedb.org/3"
+image_url = "https://image.tmdb.org/t/p/"
+poster_size = "w780"          # 780x1170, enough for the 720x1080 film cover
+language = "en-US"
+polish_language = "pl"
+image_languages = ["en", "pl", "null"]
+max_posters = 3               # the main poster first, then other posters as COVER CANDIDATES
+
+# Data a SOURCE's terms let Mediary keep only so long (days). An entry page opened after that
+# refreshes it in the background (design tree A5). TMDB: at most 6 months.
+[refresh_days]
+tmdb_movie = 180
 
 [hltb]
 minimum_similarity = 0.4

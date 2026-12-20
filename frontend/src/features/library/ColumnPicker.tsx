@@ -1,14 +1,17 @@
 import { useCallback, useId, useRef, useState } from 'react';
 
 import { useDismiss } from '../../shared/ui/useDismiss.ts';
-import { ALL_COLUMN_IDS, COLUMNS, REQUIRED_COLUMN, type ColumnId } from './columns.ts';
+import type { Medium } from '../../shared/api/client.ts';
+import { ALL_COLUMN_IDS, REQUIRED_COLUMN, columnLabel, type ColumnId } from './columns.ts';
 import { moveColumn, toggleColumn } from './columnState.ts';
 
 /** Show, hide and reorder table columns. Shown columns come first, in table order. */
 export function ColumnPicker({
+  medium,
   columns,
   onChange,
 }: {
+  medium: Medium;
   columns: readonly ColumnId[];
   onChange: (columns: readonly ColumnId[]) => void;
 }) {
@@ -41,7 +44,7 @@ export function ColumnPicker({
             {ordered.map((id) => {
               const shown = columns.includes(id);
               const index = columns.indexOf(id);
-              const label = COLUMNS[id].label;
+              const label = columnLabel(id, medium);
               return (
                 <li key={id} className="column-item">
                   <label>

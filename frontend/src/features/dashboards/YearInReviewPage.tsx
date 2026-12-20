@@ -2,14 +2,13 @@ import type { ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
 import type { DashItem, Medium, Status, YearInReviewOut } from '../../shared/api/client.ts';
-import { STATUS_LABELS, formatNumber } from '../library/index.ts';
+import { MediumSelect, STATUS_LABELS, formatNumber } from '../library/index.ts';
 import { STATUS_ORDER } from './chartOptions.ts';
 import { usePeriods, useYearInReview } from './dashboardsApi.ts';
 import { ItemTiles } from './ItemTiles.tsx';
+import { useDashboardMedium } from './medium.ts';
 import { playedChoices } from './scope.ts';
 import './dashboards.css';
-
-const MEDIUM: Medium = 'game';
 
 function gapNote(item: DashItem): string | undefined {
   if (item.quality === null || item.enjoyment === null) {
@@ -50,27 +49,27 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Review({ data }: { data: YearInReviewOut }) {
+function Review({ data, medium }: { data: YearInReviewOut; medium: Medium }) {
   return (
     <>
       <StatTiles data={data} />
       <div className="dash-grid">
         <Section title="❤️ Favourites">
-          <ItemTiles items={data.favourites} medium={MEDIUM} empty="No favourites picked." />
+          <ItemTiles items={data.favourites} medium={medium} empty="No favourites picked." />
         </Section>
         <Section title={`Finished (${String(data.finished.length)})`}>
-          <ItemTiles items={data.finished} medium={MEDIUM} empty="Nothing finished." />
+          <ItemTiles items={data.finished} medium={medium} empty="Nothing finished." />
         </Section>
         <Section title="Best rated">
-          <ItemTiles items={data.best} medium={MEDIUM} ranked empty="Nothing rated." />
+          <ItemTiles items={data.best} medium={medium} ranked empty="Nothing rated." />
         </Section>
         <Section title="Worst rated">
-          <ItemTiles items={data.worst} medium={MEDIUM} ranked empty="Nothing rated." />
+          <ItemTiles items={data.worst} medium={medium} ranked empty="Nothing rated." />
         </Section>
         <Section title="Biggest quality vs enjoyment gaps">
           <ItemTiles
             items={data.gaps}
-            medium={MEDIUM}
+            medium={medium}
             empty="No split ratings with a gap (unsplit imported scores are left out)."
             note={gapNote}
           />
@@ -86,7 +85,8 @@ export function YearInReviewPage() {
   const navigate = useNavigate();
   const periods = usePeriods();
   const choices = playedChoices(periods.data ?? []);
-  const review = useYearInReview(MEDIUM, period ?? null);
+  const [medium, setMedium] = useDashboardMedium();
+  const review = useYearInReview(medium, period ?? null);
 
   if (!period) {
     const newest = choices[0];
@@ -109,6 +109,7 @@ export function YearInReviewPage() {
       <header className="dash-header">
         <h1>Year in review{review.data ? `: ${review.data.period.name}` : ''}</h1>
         <div className="dash-filters">
+          <MediumSelect value={medium} onChange={setMedium} />
           <select
             aria-label="Period"
             value={selected ?? ''}
@@ -134,7 +135,7 @@ export function YearInReviewPage() {
           Couldn't load the review: {review.error.message}
         </p>
       )}
-      {review.data && <Review data={review.data} />}
+      {review.data && <Review data={review.data} medium={medium} />}
     </section>
   );
 }

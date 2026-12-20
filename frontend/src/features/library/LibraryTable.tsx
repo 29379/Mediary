@@ -16,10 +16,10 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import type { ReactNode } from 'react';
 
-import type { LibraryGroup, LibraryItem } from '../../shared/api/client.ts';
+import type { LibraryGroup, LibraryItem, Medium } from '../../shared/api/client.ts';
 import { Cover } from './cells.tsx';
 import { ColumnCell } from './ColumnCell.tsx';
-import { COLUMNS, type ColumnId } from './columns.ts';
+import { COLUMNS, columnLabel, type ColumnId } from './columns.ts';
 import { GroupHeader } from './GroupHeader.tsx';
 import type { RowActions } from './libraryApi.ts';
 import { pinnedIds, reorderPins } from './pins.ts';
@@ -165,6 +165,7 @@ function PinDnd({
 }
 
 export function LibraryTable({
+  medium,
   columns,
   groups,
   collapse,
@@ -172,6 +173,7 @@ export function LibraryTable({
   selection,
   checks,
 }: {
+  medium: Medium;
   columns: readonly ColumnId[];
   groups: readonly LibraryGroup[];
   collapse: GroupCollapse;
@@ -200,7 +202,7 @@ export function LibraryTable({
             </th>
             {columns.map((id) => (
               <th key={id} scope="col" className={COLUMNS[id].numeric ? 'numeric' : undefined}>
-                {COLUMNS[id].label}
+                {columnLabel(id, medium)}
               </th>
             ))}
           </tr>

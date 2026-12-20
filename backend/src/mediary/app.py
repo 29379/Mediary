@@ -72,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(title="Mediary", version=__version__, lifespan=lifespan)
     app.state.settings = settings
+    app.state.refresh_claims = set()  # WORKS whose stale SOURCE data was queued for refresh
     app.include_router(health.router)
     app.include_router(jobs.router)
     app.include_router(import_review.router)

@@ -6,6 +6,7 @@ from mediary.sorting.score import (
     ScoreWeights,
     episodes_length,
     estimated_hours,
+    length_from_hours,
     median_hours,
     priority_score,
 )
@@ -91,3 +92,11 @@ def test_estimated_hours_per_medium() -> None:
 def test_median_ignores_unknown_lengths() -> None:
     assert median_hours([4, None, 10, 6]) == 6
     assert median_hours([None]) is None
+
+
+def test_length_from_hours_is_the_inverse() -> None:
+    media = load_media_settings()
+    assert length_from_hours(17.1, media[Medium.GAME]) == 17.1
+    assert length_from_hours(116 / 60, media[Medium.FILM]) == 116
+    assert length_from_hours(10, media[Medium.BOOK]) == 400
+    assert estimated_hours(length_from_hours(2.5, media[Medium.FILM]), media[Medium.FILM]) == 2.5

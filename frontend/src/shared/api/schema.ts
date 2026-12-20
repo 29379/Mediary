@@ -125,11 +125,12 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Enrich Games
-     * @description Match unmatched game WORKS to metadata sources (a job; its result is the ImportReport).
-     *     Unsure matches go to IMPORT REVIEW; decisions made there are applied on the next run.
+     * Enrich Works
+     * @description Match the MEDIUM's unmatched WORKS to its metadata sources (a job; its result is the
+     *     ImportReport). Unsure matches go to IMPORT REVIEW; decisions made there are applied on the
+     *     next run. 422 for a MEDIUM without sources yet.
      */
-    post: operations['enrich_games_api_imports_enrichment_post'];
+    post: operations['enrich_works_api_imports_enrichment_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -664,7 +665,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Entry */
+    /**
+     * Get Entry
+     * @description The entry page. Data from a SOURCE past its keep-by age (TMDB: 6 months) is refreshed
+     *     in a background job, at most once per WORK while the server runs (design tree A5).
+     */
     get: operations['get_entry_api_entries__entry_id__get'];
     put?: never;
     post?: never;
@@ -1914,6 +1919,8 @@ export interface components {
     };
     /** Enrichment */
     Enrichment: {
+      /** @default game */
+      medium: components['schemas']['Medium'];
       /** Limit */
       limit?: number | null;
     };
@@ -2311,6 +2318,8 @@ export interface components {
       want: components['schemas']['Want'];
       /** Tags */
       tags: string[];
+      /** Creators */
+      creators: string[];
       status: components['schemas']['Status'];
       /** Quality */
       quality: number | null;
@@ -2718,6 +2727,8 @@ export interface components {
       cover_url: string | null;
       /** Kind */
       kind: string | null;
+      /** Creators */
+      creators: string[];
       /** Entry Id */
       entry_id: string | null;
     };
@@ -3851,7 +3862,7 @@ export interface operations {
       };
     };
   };
-  enrich_games_api_imports_enrichment_post: {
+  enrich_works_api_imports_enrichment_post: {
     parameters: {
       query?: never;
       header?: never;

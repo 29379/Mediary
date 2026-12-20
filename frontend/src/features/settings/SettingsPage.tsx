@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiGet, apiRequest, type Preferences, type TitleFirst } from '../../shared/api/client.ts';
+import { allCredits } from '../entry/credits.ts';
 import { DataSafety } from './DataSafety.tsx';
 import './settings.css';
 
@@ -32,7 +33,25 @@ function useSaveSettings() {
   });
 }
 
-/** Settings (README §11): which title is shown first and sorted by, plus data safety. */
+/** The attribution the SOURCE terms ask for (README §7); there is no About page. */
+function Credits() {
+  return (
+    <section aria-labelledby="settings-credits">
+      <h2 id="settings-credits">Credits</h2>
+      <ul className="credit-list">
+        {allCredits().map((credit) => (
+          <li key={credit.source}>
+            <a href={credit.url} target="_blank" rel="noreferrer noopener">
+              {credit.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Settings (README §11): which title is shown first and sorted by, data safety, credits. */
 export function SettingsPage() {
   const settings = useSettings();
   const save = useSaveSettings();
@@ -71,6 +90,7 @@ export function SettingsPage() {
         </p>
       )}
       <DataSafety />
+      <Credits />
     </section>
   );
 }

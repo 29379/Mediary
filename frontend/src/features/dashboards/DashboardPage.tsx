@@ -3,7 +3,9 @@ import { Link } from 'react-router';
 
 import type { Medium, PeriodMode } from '../../shared/api/client.ts';
 import { useStoredState } from '../../shared/ui/useStoredState.ts';
+import { MediumSelect } from '../library/index.ts';
 import { usePeriods, useWidget, type DashboardScope } from './dashboardsApi.ts';
+import { useDashboardMedium } from './medium.ts';
 import { ALL_LABELS, MODE_LABELS, playedChoices, releaseChoices } from './scope.ts';
 import {
   CountsWidget,
@@ -15,9 +17,6 @@ import {
 import './dashboards.css';
 
 const MODES: readonly PeriodMode[] = ['played', 'release'];
-
-/** The MVP tracks games only, so the preset dashboard is for games. */
-const MEDIUM: Medium = 'game';
 
 /** Period selector choices: PERIODS for played, years with entries for release. */
 function usePeriodChoices(medium: Medium, mode: PeriodMode) {
@@ -32,9 +31,10 @@ function usePeriodChoices(medium: Medium, mode: PeriodMode) {
 /** The preset dashboard (README §6): counts, distributions, scatter, HoF tables, top per year. */
 export function DashboardPage() {
   const [mode, setMode] = useStoredState<PeriodMode>('mediary.dashboards.mode', 'played', MODES);
+  const [medium, setMedium] = useDashboardMedium();
   const [period, setPeriod] = useState<string | null>(null);
-  const choices = usePeriodChoices(MEDIUM, mode);
-  const scope: DashboardScope = { medium: MEDIUM, mode, period };
+  const choices = usePeriodChoices(medium, mode);
+  const scope: DashboardScope = { medium, mode, period };
   const reviewTarget = mode === 'played' ? (period ?? choices[0]?.value ?? null) : null;
 
   return (
@@ -42,6 +42,13 @@ export function DashboardPage() {
       <header className="dash-header">
         <h1>Dashboards</h1>
         <div className="dash-filters">
+          <MediumSelect
+            value={medium}
+            onChange={(next) => {
+              setMedium(next);
+              setPeriod(null);
+            }}
+          />
           <div role="radiogroup" aria-label="Count by" className="dash-toggle">
             {MODES.map((m) => (
               <button

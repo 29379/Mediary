@@ -225,6 +225,7 @@ function MediumLibrary({ medium }: { medium: Medium }) {
           />
           {editing && (
             <ColumnPicker
+              medium={medium}
               columns={working.columns}
               onChange={(columns) => {
                 change({ columns });

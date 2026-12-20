@@ -8,15 +8,25 @@ export interface MediumChip {
   readonly enabled: boolean;
 }
 
-/** Medium chips (README §11). Only Games is enabled in the MVP. */
+/** Medium chips (README §11). A chip is enabled once its medium has SOURCES (stage 26: films). */
 export const MEDIUM_CHIPS: readonly MediumChip[] = [
   { key: 'all', label: 'All', enabled: false },
   { key: 'game', label: 'Games', enabled: true },
   { key: 'book', label: 'Books', enabled: false },
-  { key: 'film', label: 'Films', enabled: false },
+  { key: 'film', label: 'Films', enabled: true },
   { key: 'tv', label: 'TV', enabled: false },
   { key: 'album', label: 'Albums', enabled: false },
 ];
+
+/** The media whose chips are enabled, in chip order (for medium pickers). */
+export const ENABLED_MEDIA: readonly Medium[] = MEDIUM_CHIPS.flatMap((chip) =>
+  chip.enabled && chip.key !== 'all' ? [chip.key] : [],
+);
+
+/** "Games", "Films": a medium's chip label. */
+export function mediumLabel(medium: Medium): string {
+  return MEDIUM_CHIPS.find((chip) => chip.key === medium)?.label ?? medium;
+}
 
 export function enabledMedium(key: string | undefined): Medium | null {
   const chip = MEDIUM_CHIPS.find((c) => c.key === key && c.enabled);
@@ -47,6 +57,15 @@ export const COVER_RATIO: Record<Medium, string> = mapShapes(
 
 /** Cover aspect ratios as numbers (width ÷ height), for cropping. */
 export const COVER_ASPECT: Record<Medium, number> = mapShapes((w, h) => w / h);
+
+/** LENGTH units as shown after a number (`length_unit` in the backend's media.toml). */
+export const LENGTH_SUFFIX: Record<Medium, string> = {
+  game: 'h',
+  book: 'pages',
+  film: 'min',
+  tv: 'min',
+  album: 'min',
+};
 
 /** What a medium's items are called in counts. */
 export const ITEM_NOUN: Record<Medium, [string, string]> = {

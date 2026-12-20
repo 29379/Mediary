@@ -1,8 +1,10 @@
 # Per-MEDIUM settings. Cover sizes are [width, height] in pixels.
 # length_unit is the unit of Work.length and EntrySession.progress.
+# creator_detail is the WORK.details key with its makers (the library's Creator column).
 
 [game]
 length_unit = "hours"
+creator_detail = "developers"
 cover_ratio = [4, 3]
 cover_sizes = { full = [960, 720], tile = [240, 180], thumb = [120, 90] }
 hof_all_time_cap = 10
@@ -18,6 +20,7 @@ hof_period_cap = 10
 
 [film]
 length_unit = "minutes"
+creator_detail = "directors"
 cover_ratio = [2, 3]
 cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
 hof_all_time_cap = 10

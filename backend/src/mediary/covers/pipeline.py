@@ -24,8 +24,8 @@ from mediary.covers.models import Cover, set_current
 from mediary.covers.settings import CoverSettings, load_cover_settings
 from mediary.covers.storage import CoverStore, CoverStoreError, content_hash
 from mediary.library.enums import Medium
-from mediary.metadata.games import game_match_sources
 from mediary.metadata.http import HttpClient, create_http_client
+from mediary.metadata.registry import match_sources
 from mediary.metadata.types import CoverCandidate, MetadataSource, SourceError
 
 type Progress = Callable[[float, str], None]
@@ -230,13 +230,10 @@ class CoverPipeline:
 
 def cover_sources(http: HttpClient, keys: ApiKeys) -> dict[Medium, list[MetadataSource]]:
     """The SOURCE clients per MEDIUM, in the order covers.toml gives."""
-    available: dict[Medium, list[MetadataSource]] = {
-        Medium.GAME: game_match_sources(http, keys),
-    }
     order = load_cover_settings().pipeline.sources
     picked: dict[Medium, list[MetadataSource]] = {}
     for medium, names in order.items():
-        by_name = {source.name: source for source in available.get(medium, [])}
+        by_name = {source.name: source for source in match_sources(medium, http, keys)}
         picked[medium] = [by_name[name] for name in names if name in by_name]
     return picked
 

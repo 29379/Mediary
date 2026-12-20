@@ -57,6 +57,19 @@ def estimated_hours(length: float | None, medium: MediumSettings) -> float | Non
             return length / medium.pages_per_hour
 
 
+def length_from_hours(hours: float, medium: MediumSettings) -> float:
+    """The inverse of `estimated_hours`: hours (as SOURCES give LENGTH) in the medium's unit."""
+    match medium.length_unit:
+        case "hours":
+            return hours
+        case "minutes":
+            return round(hours * MINUTES_PER_HOUR, 2)
+        case "pages":
+            if medium.pages_per_hour is None:
+                raise ValueError("a medium measured in pages needs pages_per_hour")
+            return round(hours * medium.pages_per_hour, 2)
+
+
 def episodes_length(episodes: int, episode_minutes: float) -> float:
     """A TV show's LENGTH in minutes: episodes * episode runtime."""
     return episodes * episode_minutes

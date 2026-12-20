@@ -5,6 +5,7 @@ export type ColumnId =
   | 'title'
   | 'year'
   | 'platform'
+  | 'creator'
   | 'length'
   | 'priority'
   | 'score'
@@ -24,6 +25,7 @@ export const COLUMNS: Record<ColumnId, Column> = {
   title: { id: 'title', label: 'Title', numeric: false },
   year: { id: 'year', label: 'Year', numeric: true },
   platform: { id: 'platform', label: 'Platform', numeric: false },
+  creator: { id: 'creator', label: 'Creator', numeric: false },
   length: { id: 'length', label: 'Length', numeric: true },
   priority: { id: 'priority', label: 'Priority', numeric: true },
   score: { id: 'score', label: 'Score', numeric: true },
@@ -48,11 +50,46 @@ const GAME_COLUMNS: readonly ColumnId[] = [
   'note',
 ];
 
+const FILM_COLUMNS: readonly ColumnId[] = [
+  'title',
+  'year',
+  'creator',
+  'length',
+  'priority',
+  'score',
+  'status',
+  'quality',
+  'enjoyment',
+  'hof',
+  'note',
+];
+
 /** Default columns per medium; media without their own set use the games set until their stage. */
-export const DEFAULT_COLUMNS: Partial<Record<Medium, readonly ColumnId[]>> = { game: GAME_COLUMNS };
+export const DEFAULT_COLUMNS: Partial<Record<Medium, readonly ColumnId[]>> = {
+  game: GAME_COLUMNS,
+  film: FILM_COLUMNS,
+};
+
+/** Column names a medium words its own way (the creator is a film's director). */
+const MEDIUM_LABELS: Partial<Record<Medium, Partial<Record<ColumnId, string>>>> = {
+  game: { creator: 'Developer' },
+  film: { creator: 'Director', length: 'Runtime' },
+};
 
 /** The 3 fields a compact (phone) row shows under the title. */
 export const COMPACT_FIELDS: readonly ColumnId[] = ['status', 'enjoyment', 'score'];
+
+const MEDIUM_COMPACT_FIELDS: Partial<Record<Medium, readonly ColumnId[]>> = {
+  film: ['status', 'enjoyment', 'creator'],
+};
+
+export function compactFields(medium: Medium): readonly ColumnId[] {
+  return MEDIUM_COMPACT_FIELDS[medium] ?? COMPACT_FIELDS;
+}
+
+export function columnLabel(id: ColumnId, medium: Medium): string {
+  return MEDIUM_LABELS[medium]?.[id] ?? COLUMNS[id].label;
+}
 
 /** Every column the picker offers, in its default order. */
 export const ALL_COLUMN_IDS = Object.keys(COLUMNS) as readonly ColumnId[];

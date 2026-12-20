@@ -272,9 +272,9 @@
         "tags": [
           "imports"
         ],
-        "summary": "Enrich Games",
-        "description": "Match unmatched game WORKS to metadata sources (a job; its result is the ImportReport).\nUnsure matches go to IMPORT REVIEW; decisions made there are applied on the next run.",
-        "operationId": "enrich_games_api_imports_enrichment_post",
+        "summary": "Enrich Works",
+        "description": "Match the MEDIUM's unmatched WORKS to its metadata sources (a job; its result is the\nImportReport). Unsure matches go to IMPORT REVIEW; decisions made there are applied on the\nnext run. 422 for a MEDIUM without sources yet.",
+        "operationId": "enrich_works_api_imports_enrichment_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1796,6 +1796,7 @@
           "entries"
         ],
         "summary": "Get Entry",
+        "description": "The entry page. Data from a SOURCE past its keep-by age (TMDB: 6 months) is refreshed\nin a background job, at most once per WORK while the server runs (design tree A5).",
         "operationId": "get_entry_api_entries__entry_id__get",
         "parameters": [
           {
@@ -5798,6 +5799,10 @@
       },
       "Enrichment": {
         "properties": {
+          "medium": {
+            "$ref": "#/components/schemas/Medium",
+            "default": "game"
+          },
           "limit": {
             "anyOf": [
               {
@@ -6984,6 +6989,13 @@
             "type": "array",
             "title": "Tags"
           },
+          "creators": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Creators"
+          },
           "status": {
             "$ref": "#/components/schemas/Status"
           },
@@ -7080,6 +7092,7 @@
           "owned",
           "want",
           "tags",
+          "creators",
           "status",
           "quality",
           "enjoyment",
@@ -8121,6 +8134,13 @@
             ],
             "title": "Kind"
           },
+          "creators": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Creators"
+          },
           "entry_id": {
             "anyOf": [
               {
@@ -8147,6 +8167,7 @@
           "external_ids",
           "cover_url",
           "kind",
+          "creators",
           "entry_id"
         ],
         "title": "SearchHitOut",

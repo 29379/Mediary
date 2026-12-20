@@ -31,6 +31,8 @@ export function ColumnCell({
       return formatYear(item);
     case 'platform':
       return item.platform ?? NONE;
+    case 'creator':
+      return item.creators.length > 0 ? item.creators.join(', ') : NONE;
     case 'length':
       return item.length === null ? (
         <span

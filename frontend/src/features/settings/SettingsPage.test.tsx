@@ -38,4 +38,18 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('combobox', { name: /Title shown first/ })).toHaveValue('polish');
     expect(client.getQueryState(['library', 'game'])?.isInvalidated).toBe(true);
   });
+
+  it('credits TMDB and RAWG (stage 26)', () => {
+    fakeApi({ 'GET /api/settings': SETTINGS });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SettingsPage />
+      </QueryClientProvider>,
+    );
+
+    const credits = screen.getByRole('region', { name: 'Credits' });
+    expect(credits).toHaveTextContent('This product uses the TMDB API');
+    expect(credits).toHaveTextContent('Game data from RAWG');
+  });
 });

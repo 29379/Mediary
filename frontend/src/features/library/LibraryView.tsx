@@ -42,10 +42,11 @@ export function LibraryView({
     return <LibraryGrid groups={library.groups} collapse={collapse} />;
   }
   if (isPhone) {
-    return <CompactList groups={library.groups} collapse={collapse} />;
+    return <CompactList medium={medium} groups={library.groups} collapse={collapse} />;
   }
   return (
     <LibraryTable
+      medium={medium}
       columns={columns ?? defaultColumnIds(medium)}
       groups={library.groups}
       collapse={collapse}

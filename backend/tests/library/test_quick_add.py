@@ -235,7 +235,7 @@ def test_api_quick_add_refuses_a_taken_id_and_bad_input(api: TestClient) -> None
 
     playing = {**game, "external_ids": {}, "done": {"status": "in_progress"}}
     assert api.post("/api/quick-add", json=playing).status_code == 422
-    film = {"medium": "film", "title": "Up"}
-    assert api.post("/api/quick-add", json=film).status_code == 422
+    book = {"medium": "book", "title": "Dune"}  # no book SOURCES yet (stage 33)
+    assert api.post("/api/quick-add", json=book).status_code == 422
     groups = api.get("/api/library", params={"medium": "game"}).json()["groups"]
     assert sum(len(group["items"]) for group in groups) == 1

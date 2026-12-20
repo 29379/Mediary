@@ -1,15 +1,17 @@
-import type { LibraryGroup } from '../../shared/api/client.ts';
+import type { LibraryGroup, Medium } from '../../shared/api/client.ts';
 import { Cover, HofBadges, TitleCell } from './cells.tsx';
 import { ColumnCell } from './ColumnCell.tsx';
-import { COLUMNS, COMPACT_FIELDS } from './columns.ts';
+import { columnLabel, compactFields } from './columns.ts';
 import { GroupHeader } from './GroupHeader.tsx';
 import type { GroupCollapse } from './useCollapsedGroups.ts';
 
 /** Phone rows: cover + title + 3 fields. */
 export function CompactList({
+  medium,
   groups,
   collapse,
 }: {
+  medium: Medium;
   groups: readonly LibraryGroup[];
   collapse: GroupCollapse;
 }) {
@@ -38,9 +40,9 @@ export function CompactList({
                         <HofBadges item={item} />
                       </div>
                       <div className="compact-fields">
-                        {COMPACT_FIELDS.map((id) => (
+                        {compactFields(medium).map((id) => (
                           <span key={id} className="compact-field">
-                            <span className="muted">{COLUMNS[id].label}</span>{' '}
+                            <span className="muted">{columnLabel(id, medium)}</span>{' '}
                             <ColumnCell id={id} item={item} />
                           </span>
                         ))}

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from mediary.api.deps import Db
 from mediary.library.enums import DatePrecision, Medium
+from mediary.library.media import load_media_settings
 from mediary.library.service import entries_by_external_id
 from mediary.metadata import search
 from mediary.metadata.http import create_http_client
@@ -33,6 +34,7 @@ class SearchHitOut(BaseModel):
     external_ids: dict[str, str]
     cover_url: str | None
     kind: str | None
+    creators: list[str]  # film directors, game developers (`creator_detail`, media.toml)
     entry_id: uuid.UUID | None  # the ENTRY already holding one of these IDs
 
 
@@ -54,7 +56,12 @@ def search_works(
         raise HTTPException(422, f"searching {medium.value} sources is not supported yet")
     settings = request.app.state.settings
     with create_http_client(settings.data_dir) as http:
-        result = search.search_sources(make_sources(http, settings.keys), q.strip(), SEARCH_LIMIT)
+        result = search.search_sources(
+            make_sources(http, settings.keys),
+            q.strip(),
+            SEARCH_LIMIT,
+            load_media_settings()[medium].creator_detail,
+        )
     owners = entries_by_external_id(
         db, [pair for hit in result.hits for pair in hit.external_ids.items()]
     )
@@ -71,6 +78,7 @@ def search_works(
             external_ids=hit.external_ids,
             cover_url=hit.cover_url,
             kind=hit.kind,
+            creators=list(hit.creators),
             entry_id=next(
                 (owners[pair] for pair in hit.external_ids.items() if pair in owners), None
             ),

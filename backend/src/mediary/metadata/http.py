@@ -266,8 +266,23 @@ def fetch_json(
     """`get_json` for SOURCE clients: failures become `SourceError` (a 404 becomes None when
     `missing_ok`; `refresh` skips the cache). Messages never contain the URL, which may carry
     an API key."""
+    cached = fetch_cached(http, source, url, params, missing_ok=missing_ok, refresh=refresh)
+    return None if cached is None else cached.data
+
+
+def fetch_cached(
+    http: HttpClient,
+    source: str,
+    url: str,
+    params: Params | None = None,
+    *,
+    missing_ok: bool = False,
+    refresh: bool = False,
+) -> CachedJson | None:
+    """`fetch_json` that also says when the response was fetched (for SOURCES whose terms cap
+    how long their data may be kept)."""
     try:
-        return http.get_json(url, params, refresh=refresh).data
+        return http.get_json(url, params, refresh=refresh)
     except httpx.HTTPStatusError as error:
         if missing_ok and error.response.status_code == 404:
             return None

@@ -1,0 +1,25 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "id": 329865,
+      "original_language": "en",
+      "original_title": "Arrival",
+      "poster_path": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg",
+      "release_date": "2016-11-10",
+      "title": "Arrival"
+    },
+    {
+      "adult": false,
+      "id": 9999001,
+      "original_language": "en",
+      "original_title": "Arrival Untitled",
+      "poster_path": null,
+      "release_date": "",
+      "title": "Arrival Untitled"
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 2
+}

@@ -17,6 +17,7 @@ from mediary.covers.models import Cover
 from mediary.covers.service import derivative_url
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.library.enums import Medium, Want
+from mediary.library.media import load_media_settings
 from mediary.library.models import Entry, EntrySession, Work
 from mediary.library.rules import latest_session, representative_ratings
 from mediary.preferences.service import Preferences, display_title, load_preferences
@@ -52,6 +53,7 @@ class RowInfo:
     polish_title: str | None
     want: Want
     tags: tuple[str, ...]
+    creators: tuple[str, ...]  # the MEDIUM's creator detail (README §6 columns)
     platform: str | None  # the latest SESSION's PLATFORM
     unsplit: bool  # the representative SESSION is UNSPLIT
     unreleased: bool
@@ -115,6 +117,15 @@ def build_item(
         period_favourite=period_favourite,
         pin_position=entry.pin_position,
     )
+
+
+def creators(work: Work) -> tuple[str, ...]:
+    """The names in the WORK's creator detail (`creator_detail` in media.toml)."""
+    key = load_media_settings()[work.medium].creator_detail
+    value = work.details.get(key) if key else None
+    if isinstance(value, list):
+        return tuple(str(name) for name in value)
+    return (str(value),) if value else ()
 
 
 def cover_urls(item: SortItem, key: str | None) -> CoverUrls:
@@ -199,6 +210,7 @@ def load_library(
             polish_title=entry.work.polish_title,
             want=entry.want,
             tags=tuple(sorted(tag.name for tag in entry.tags)),
+            creators=creators(entry.work),
             platform=latest.platform.name if latest.platform else None,
             unsplit=ratings.session.unsplit if ratings else False,
             unreleased=is_unreleased(item, day),

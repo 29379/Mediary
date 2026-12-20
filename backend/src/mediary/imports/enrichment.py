@@ -1,12 +1,14 @@
-"""Enrichment: match unmatched game WORKS to SOURCES and fill in what they are missing.
+"""Enrichment: match unmatched WORKS of one MEDIUM to its SOURCES and fill in what they lack.
 
-A WORK is unmatched while it has no external ID from any matching SOURCE (Steam, RAWG,
-Wikidata). For each one the sources are searched in order and the hits matched
-(`mediary.imports.matching`). An accepted hit stores its external IDs, and its Polish
-title, release date, details and (through HLTB) LENGTH fill the gaps. A hit carrying an ID
-another hit was accepted with (e.g. Wikidata's Steam ID) is accepted by that ID. Nothing is
-accepted → an IMPORT REVIEW item with the top candidates (an empty list when nothing was
-found, for a manual search); its decision is applied on the next run.
+The SOURCES come from `mediary.metadata.registry` (games: Steam → RAWG → Wikidata, HLTB for
+LENGTH; films: TMDB → Wikidata, LENGTH from TMDB's runtime). A WORK is unmatched while it has
+no external ID from any of its MEDIUM's matching SOURCES. For each one the sources are
+searched in order and the hits matched (`mediary.imports.matching`). An accepted hit stores
+its external IDs, and its Polish title, release date, details and LENGTH (from the length
+SOURCE, else from an accepted hit, converted to the MEDIUM's unit) fill the gaps. A hit
+carrying an ID another hit was accepted with (e.g. Wikidata's Steam ID) is accepted by that
+ID. Nothing is accepted → an IMPORT REVIEW item with the top candidates (an empty list when
+nothing was found, for a manual search); its decision is applied on the next run.
 
 Network calls happen outside transactions; each WORK is written in its own short one, so
 job progress can be reported and an interrupted run loses at most one WORK. Re-runnable:
@@ -18,6 +20,7 @@ import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from functools import partial
 from typing import Any
 
 from sqlalchemy import select
@@ -38,9 +41,10 @@ from mediary.imports.matching import (
 from mediary.imports.report import ImportReport
 from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState, queue_review
 from mediary.library.enums import DatePrecision, Medium
+from mediary.library.media import load_media_settings
 from mediary.library.models import Work, WorkExternalId
-from mediary.metadata.games import game_length_source, game_match_sources
 from mediary.metadata.http import create_http_client
+from mediary.metadata.registry import length_source, match_sources
 from mediary.metadata.types import (
     PRECISION_RANK,
     MetadataSource,
@@ -48,13 +52,14 @@ from mediary.metadata.types import (
     WorkCandidate,
     best_release,
 )
+from mediary.sorting.score import length_from_hours
 
 IMPORTER = "enrichment"
-MEDIUM = Medium.GAME
 
 log = logging.getLogger(__name__)
 
 type Progress = Callable[[float, str], None]
+type Runner = Callable[..., ImportReport]
 
 
 @dataclass(frozen=True)
@@ -64,6 +69,7 @@ class WorkSnapshot:
     release_date: date | None
     release_precision: DatePrecision
     length: float | None
+    medium: Medium = Medium.GAME
 
 
 @dataclass
@@ -76,6 +82,13 @@ class Outcome:
     duplicates: list[str] = field(default_factory=list)
     length: WorkCandidate | None = None
     reasons: list[Reason] = field(default_factory=list)  # why each of `accepted` was
+
+    def found_length(self) -> WorkCandidate | None:
+        """The length SOURCE's hit, else the first accepted hit that has a LENGTH (TMDB's
+        runtime). Game match SOURCES carry none, so games still take HLTB's only."""
+        if self.length is not None:
+            return self.length
+        return next((c for c in self.accepted if c.length_hours), None)
 
 
 NO_CANDIDATE = "no candidate from any source; search for it in Import review"
@@ -225,6 +238,19 @@ class Enricher:
         return accepted if accepted and accepted.length_hours else None
 
 
+def review_payload(work: WorkSnapshot) -> dict[str, Any]:
+    """An IMPORT REVIEW item's payload. `medium` is written for every MEDIUM but games (the
+    review page's default), so its manual search asks the right SOURCES."""
+    payload: dict[str, Any] = {
+        "work_id": str(work.id),
+        "title": work.local.title,
+        "year": work.local.year,
+    }
+    if work.medium is not Medium.GAME:
+        payload["medium"] = work.medium.value
+    return payload
+
+
 def _snapshot(work: Work) -> WorkSnapshot:
     year = (
         work.release_date.year
@@ -238,6 +264,7 @@ def _snapshot(work: Work) -> WorkSnapshot:
         release_date=work.release_date,
         release_precision=work.release_precision,
         length=work.length,
+        medium=work.medium,
     )
 
 
@@ -278,8 +305,10 @@ def _store(
     if details != work.details:
         work.details = details
         changed = True
-    if work.length is None and outcome.length is not None:
-        work.length = outcome.length.length_hours
+    length_hit = outcome.found_length()
+    if work.length is None and length_hit is not None and length_hit.length_hours:
+        unit = load_media_settings()[work.medium]
+        work.length = length_from_hours(length_hit.length_hours, unit)
         changed = True
     db.flush()
     return changed
@@ -293,10 +322,12 @@ def _better_date(work: Work, candidate: WorkCandidate) -> bool:
     return finer and candidate.year == work.release_date.year
 
 
-def unmatched_works(db: Session, source_names: set[str], limit: int | None) -> list[WorkSnapshot]:
+def unmatched_works(
+    db: Session, source_names: set[str], limit: int | None, medium: Medium = Medium.GAME
+) -> list[WorkSnapshot]:
     works = db.scalars(
         select(Work)
-        .where(Work.medium == MEDIUM)
+        .where(Work.medium == medium)
         .options(selectinload(Work.external_ids))
         .order_by(Work.original_title)
     )
@@ -316,15 +347,16 @@ def run_enrichment(
     limit: int | None = None,
     progress: Progress | None = None,
     settings: MatchSettings | None = None,
+    medium: Medium = Medium.GAME,
 ) -> ImportReport:
-    """Enrich every unmatched game WORK (at most `limit`). Commits after each WORK."""
+    """Enrich every unmatched WORK of `medium` (at most `limit`). Commits after each WORK."""
     settings = settings or load_match_settings()
     report = ImportReport(importer=IMPORTER)
     for source in sources:
         if source.disabled_reason:
             report.warn(f"{source.name} skipped: {source.disabled_reason}")
     with sessions() as db:
-        works = unmatched_works(db, {source.name for source in sources}, limit)
+        works = unmatched_works(db, {source.name for source in sources}, limit, medium)
         index: dict[tuple[str, str], uuid.UUID] = {
             (row.source, row.value): row.work_id for row in db.scalars(select(WorkExternalId))
         }
@@ -345,6 +377,26 @@ def run_enrichment(
     return report
 
 
+def run_medium_enrichment(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    *,
+    medium: Medium,
+    limit: int | None = None,
+    progress: Progress | None = None,
+) -> ImportReport:
+    """Enrichment with the MEDIUM's real SOURCES (`mediary.metadata.registry`)."""
+    with create_http_client(settings.data_dir) as http:
+        return run_enrichment(
+            sessions,
+            match_sources(medium, http, settings.keys),
+            length_source(medium, http),
+            limit=limit,
+            progress=progress,
+            medium=medium,
+        )
+
+
 def run_game_enrichment(
     sessions: sessionmaker[Session],
     settings: Settings,
@@ -353,14 +405,17 @@ def run_game_enrichment(
     progress: Progress | None = None,
 ) -> ImportReport:
     """Enrichment with the real game SOURCES (Steam → RAWG → Wikidata, HLTB for length)."""
-    with create_http_client(settings.data_dir) as http:
-        return run_enrichment(
-            sessions,
-            game_match_sources(http, settings.keys),
-            game_length_source(http),
-            limit=limit,
-            progress=progress,
-        )
+    return run_medium_enrichment(
+        sessions, settings, medium=Medium.GAME, limit=limit, progress=progress
+    )
+
+
+def enrichment_runner(medium: Medium) -> Runner:
+    """The entry point for a MEDIUM's enrichment, called as `runner(sessions, settings, *,
+    limit, progress)`. Games keep their named one (`run_game_enrichment`)."""
+    if medium is Medium.GAME:
+        return run_game_enrichment
+    return partial(run_medium_enrichment, medium=medium)
 
 
 def enrich_work(
@@ -453,13 +508,13 @@ def _enrich_one(
                 kind=ReviewKind.MATCH,
                 source_key=str(work.id),
                 title=title,
-                payload={"work_id": str(work.id), "title": title, "year": work.local.year},
+                payload=review_payload(work),
                 candidates=[candidate_payload(item) for item in outcome.review],
             )
             report.count("sent to review")
             if not outcome.review:
                 report.add_unmatched(str(work.id), title, NO_CANDIDATE)
-        if outcome.length is not None and work.length is None:
+        if outcome.found_length() is not None and work.length is None:
             report.count("lengths filled")
     if changed:
         report.updated += 1

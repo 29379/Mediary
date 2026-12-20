@@ -45,6 +45,16 @@ class WikidataSettings(_Frozen):
     classes: dict[str, tuple[str, ...]]
 
 
+class TmdbSettings(_Frozen):
+    base_url: str
+    image_url: str  # + size + poster path
+    poster_size: str
+    language: str  # titles and genres of the WORK (English)
+    polish_language: str  # the translation that gives the Polish title
+    image_languages: tuple[str, ...]  # posters asked for ("null" = no text on it)
+    max_posters: PositiveInt
+
+
 class HltbSettings(_Frozen):
     minimum_similarity: float
     host: str
@@ -54,7 +64,10 @@ class MetadataSettings(_Frozen):
     steam: SteamSettings
     rawg: RawgSettings
     wikidata: WikidataSettings
+    tmdb: TmdbSettings
     hltb: HltbSettings
+    # SOURCE name → days its data may be kept; an entry page opened later refreshes it (A5).
+    refresh_days: dict[str, PositiveInt] = {}
 
 
 @cache

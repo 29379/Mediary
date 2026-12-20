@@ -34,6 +34,7 @@ function HitCard({
         {hit.polish_title && hit.polish_title !== hit.title && (
           <span className="muted">{hit.polish_title}</span>
         )}
+        {hit.creators.length > 0 && <span className="muted">{hit.creators.join(', ')}</span>}
         <span className="muted hit-sources">
           {[hit.kind && hit.kind !== 'game' ? hit.kind : null, hit.sources.join(' · ')]
             .filter(Boolean)

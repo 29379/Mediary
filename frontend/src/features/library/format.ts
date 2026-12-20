@@ -1,5 +1,6 @@
 // Pure display helpers for library items.
 import type { LibraryItem, Status } from '../../shared/api/client.ts';
+import { LENGTH_SUFFIX } from './media.ts';
 
 export const STATUS_LABELS: Record<Status, string> = {
   backlog: 'Backlog',
@@ -24,8 +25,9 @@ export function formatStars(value: number | null): string {
   return value === null ? NONE : `${formatNumber(value)}★`;
 }
 
+/** LENGTH in its medium's unit: 17.5 h, 116 min. */
 export function formatLength(item: LibraryItem): string {
-  return item.length === null ? '?' : `${formatNumber(item.length)} h`;
+  return item.length === null ? '?' : `${formatNumber(item.length)} ${LENGTH_SUFFIX[item.medium]}`;
 }
 
 export function formatYear(item: LibraryItem): string {

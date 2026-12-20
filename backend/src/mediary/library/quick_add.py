@@ -20,16 +20,16 @@ from mediary.covers.storage import CoverStore
 from mediary.imports.enrichment import enrich_work
 from mediary.library import service
 from mediary.library.enums import DatePrecision, Medium, Status
-from mediary.library.models import Entry
-from mediary.metadata.games import game_length_source, game_match_sources
+from mediary.library.models import Entry, Work
 from mediary.metadata.http import create_http_client
+from mediary.metadata.registry import SOURCE_MEDIA, length_source, match_sources
 from mediary.metadata.types import MetadataSource
 
 type Progress = Callable[[float, str], None]
 
 DONE_STATUSES = frozenset({Status.FINISHED, Status.DROPPED})
 # The MEDIA QUICK-ADD supports: those with SOURCES to search and enrich from.
-QUICK_ADD_MEDIA = frozenset({Medium.GAME})
+QUICK_ADD_MEDIA: frozenset[Medium] = SOURCE_MEDIA
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,10 @@ def run_complete_entry(
     entry_id: uuid.UUID,
     progress: Progress | None = None,
 ) -> dict[str, Any]:
-    """`complete_entry` with the real game SOURCES and one HTTP client for both steps."""
+    """`complete_entry` with the WORK's MEDIUM's real SOURCES and one HTTP client for both."""
+    with sessions() as db:
+        work = db.get(Work, work_id)
+        medium = work.medium if work is not None else Medium.GAME
     with create_http_client(settings.data_dir) as http:
         pipeline = CoverPipeline(
             sessions,
@@ -99,8 +102,8 @@ def run_complete_entry(
         )
         return complete_entry(
             sessions,
-            game_match_sources(http, settings.keys),
-            game_length_source(http),
+            match_sources(medium, http, settings.keys),
+            length_source(medium, http),
             pipeline,
             work_id,
             entry_id,

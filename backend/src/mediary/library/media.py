@@ -31,6 +31,9 @@ class MediumSettings(BaseModel):
     hof_period_cap: PositiveInt
     # Reading speed, for converting pages to estimated hours (books only).
     pages_per_hour: PositiveFloat | None = None
+    # The WORK.details key naming its makers (film directors, game developers), shown as the
+    # library's Creator column and on search hits. None = the MEDIUM has none yet.
+    creator_detail: str | None = None
 
 
 def parse_media_settings(values: dict[str, object]) -> dict[Medium, MediumSettings]:

@@ -9,15 +9,17 @@ from contextlib import contextmanager
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from mediary.api.covers import CoverOut
-from mediary.api.deps import Db
+from mediary.api.deps import Db, Jobs
 from mediary.covers import service as covers
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
+from mediary.imports import refresh
+from mediary.jobs import JobContext
 from mediary.library import service
 from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status, Want
 from mediary.library.listing import build_item, cover_urls
@@ -393,8 +395,23 @@ def create_entry(body: EntryCreate, db: Db) -> EntryOut:
 
 
 @router.get("/{entry_id}")
-def get_entry(entry_id: uuid.UUID, db: Db) -> EntryOut:
-    return entry_out(db, entry_id)
+def get_entry(entry_id: uuid.UUID, db: Db, request: Request, jobs: Jobs) -> EntryOut:
+    """The entry page. Data from a SOURCE past its keep-by age (TMDB: 6 months) is refreshed
+    in a background job, at most once per WORK while the server runs (design tree A5)."""
+    out = entry_out(db, entry_id)
+    work = out.work
+    ids = {external.source for external in work.external_ids}
+    stale = refresh.stale_sources(ids, work.details, date.today())
+    claimed: set[uuid.UUID] = request.app.state.refresh_claims
+    if stale and work.id not in claimed:
+        claimed.add(work.id)
+        sessions, settings = request.app.state.sessions, request.app.state.settings
+
+        def run(_: JobContext) -> dict[str, Any]:
+            return refresh.run_refresh(sessions, settings, work.id, stale)
+
+        jobs.submit("refresh", run)
+    return out
 
 
 @router.patch("/{entry_id}")

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 
-import type { ReviewItem } from '../../shared/api/client.ts';
+import type { Medium, ReviewItem } from '../../shared/api/client.ts';
+import { MediumSelect } from '../library/index.ts';
 import { WorkSearch, hitLabel } from '../quick-add/index.ts';
 import { enrichmentSummary, useEnrichmentRun, useResolve, useReviewItems } from './reviewApi.ts';
 import {
   CONFLICT_FIELDS,
-  IMPORTER_MEDIUM,
   conflictFields,
   hitAsCandidate,
+  itemMedium,
   payloadYear,
   readConflict,
   readMatch,
@@ -20,7 +21,7 @@ type Resolve = ReturnType<typeof useResolve>;
 
 function MatchItem({ item, resolve }: { item: ReviewItem; resolve: Resolve }) {
   const [searching, setSearching] = useState(false);
-  const medium = IMPORTER_MEDIUM[item.importer] ?? null;
+  const medium = itemMedium(item.importer, item.payload);
   const send = (body: Parameters<Resolve['mutate']>[0]['body']) => {
     resolve.mutate({ itemId: item.id, body });
   };
@@ -211,10 +212,23 @@ function ReviewCard({ item }: { item: ReviewItem }) {
 
 function EnrichmentBar() {
   const run = useEnrichmentRun();
+  const [medium, setMedium] = useState<Medium>('game');
   const summary = run.result ? enrichmentSummary(run.result.result) : null;
   return (
     <div className="enrichment-bar">
-      <button type="button" disabled={run.running} onClick={run.start}>
+      <MediumSelect
+        value={medium}
+        onChange={setMedium}
+        label="Enrich medium"
+        disabled={run.running}
+      />
+      <button
+        type="button"
+        disabled={run.running}
+        onClick={() => {
+          run.start(medium);
+        }}
+      >
         Run enrichment now
       </button>
       <span className="muted hint">

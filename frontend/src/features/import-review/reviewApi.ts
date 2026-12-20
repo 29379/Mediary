@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiGet, apiRequest, type Resolution } from '../../shared/api/client.ts';
+import { apiGet, apiRequest, type Medium, type Resolution } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
 import { LIBRARY_DATA_KEYS, refreshLibraryData } from '../../shared/api/queryKeys.ts';
 
@@ -27,14 +27,14 @@ export function useResolve() {
   });
 }
 
-/** Run the game enrichment now, which applies the decisions made here (a job). */
+/** Run a MEDIUM's enrichment now, which applies the decisions made here (a job). */
 export function useEnrichmentRun() {
   const client = useQueryClient();
   const task = useJobTask(() => refreshLibraryData(client, [...LIBRARY_DATA_KEYS, REVIEW_KEY]));
   return {
     ...task,
-    start: () => {
-      task.run(() => apiRequest('post', '/api/imports/enrichment', { body: {} }));
+    start: (medium: Medium) => {
+      task.run(() => apiRequest('post', '/api/imports/enrichment', { body: { medium } }));
     },
   };
 }

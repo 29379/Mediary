@@ -16,5 +16,10 @@ year_mismatch_factor = 0.85
 # Hits asked from each SOURCE per search (Steam costs one request per hit).
 search_limit = 5
 
-# WORK.details keys copied from matched candidates (first SOURCE in order wins).
-detail_keys = ["developers", "publishers", "genres", "platforms"]
+# WORK.details keys copied from matched candidates (first SOURCE in order wins). A key a
+# candidate doesn't have is skipped, so one list serves every MEDIUM. `tmdb_movie_fetched_on`
+# is the day TMDB's data was fetched: an entry page opened 180 days later refreshes it (A5).
+detail_keys = [
+  "developers", "publishers", "genres", "platforms",   # games
+  "directors", "tmdb_movie_fetched_on",                # films
+]

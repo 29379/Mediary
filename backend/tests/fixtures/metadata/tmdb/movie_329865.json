@@ -1,0 +1,35 @@
+{
+  "id": 329865,
+  "imdb_id": "tt2543164",
+  "original_language": "en",
+  "original_title": "Arrival",
+  "title": "Arrival",
+  "release_date": "2016-11-10",
+  "runtime": 116,
+  "genres": [{"id": 18, "name": "Drama"}, {"id": 878, "name": "Science Fiction"}],
+  "poster_path": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg",
+  "credits": {
+    "cast": [{"name": "Amy Adams", "character": "Louise Banks"}],
+    "crew": [
+      {"name": "Denis Villeneuve", "job": "Director", "department": "Directing"},
+      {"name": "Eric Heisserer", "job": "Screenplay", "department": "Writing"},
+      {"name": "Denis Villeneuve", "job": "Director", "department": "Directing"}
+    ]
+  },
+  "external_ids": {"imdb_id": "tt2543164", "wikidata_id": "Q20022969"},
+  "translations": {
+    "translations": [
+      {"iso_3166_1": "US", "iso_639_1": "en", "data": {"title": ""}},
+      {"iso_3166_1": "PL", "iso_639_1": "pl", "data": {"title": "Nowy początek"}},
+      {"iso_3166_1": "DE", "iso_639_1": "de", "data": {"title": "Arrival"}}
+    ]
+  },
+  "images": {
+    "posters": [
+      {"file_path": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg", "width": 2000, "height": 3000, "iso_639_1": "en"},
+      {"file_path": "/pl-poster.jpg", "width": 1000, "height": 1500, "iso_639_1": "pl"},
+      {"file_path": "/textless.jpg", "width": 2000, "height": 3000, "iso_639_1": null},
+      {"file_path": "/fourth.jpg", "width": 2000, "height": 3000, "iso_639_1": "en"}
+    ]
+  }
+}

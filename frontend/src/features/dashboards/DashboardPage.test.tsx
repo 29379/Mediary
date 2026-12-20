@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { echarts } from '../../shared/charts/echarts.ts';
 
@@ -9,6 +9,7 @@ import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts
 import type { PeriodMode, WidgetKind } from '../../shared/api/client.ts';
 import { DashboardPage } from './DashboardPage.tsx';
 import { widgetKey } from './dashboardsApi.ts';
+import { DASHBOARD_MEDIUM_KEY } from './medium.ts';
 import { PERIODS, SEKIRO, WIDGETS, YEAR_IN_REVIEW } from './__fixtures__/dashboards.ts';
 import { YearInReviewPage } from './YearInReviewPage.tsx';
 
@@ -183,5 +184,43 @@ describe('YearInReviewPage', () => {
     await waitFor(() => {
       expect(calls.some((c) => c.path === '/api/dashboards/year-in-review/p-child')).toBe(true);
     });
+  });
+});
+
+describe('dashboard medium picker (stage 26)', () => {
+  afterEach(() => {
+    window.localStorage.removeItem(DASHBOARD_MEDIUM_KEY);
+  });
+
+  it('switches every widget to films and remembers the choice', async () => {
+    const { calls } = setup();
+    const picker = await screen.findByRole('combobox', { name: 'Medium' });
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Games', 'Films']);
+    expect(picker).toHaveValue('game');
+
+    fireEvent.change(picker, { target: { value: 'film' } });
+
+    await waitFor(() => {
+      const film = calls.filter((c) => new URLSearchParams(c.search).get('medium') === 'film');
+      expect(new Set(film.map((c) => c.path.split('/').at(-1)))).toEqual(
+        new Set(['counts', 'distributions', 'scatter', 'hall-of-fame', 'top-by-year']),
+      );
+    });
+    expect(window.localStorage.getItem(DASHBOARD_MEDIUM_KEY)).toBe('film');
+  });
+
+  it('year in review asks for the remembered medium', async () => {
+    window.localStorage.setItem(DASHBOARD_MEDIUM_KEY, 'film');
+    const { calls } = setup('/dashboards/year-in-review/p-2025');
+
+    await waitFor(() => {
+      const review = calls.find((c) => c.path === '/api/dashboards/year-in-review/p-2025');
+      expect(new URLSearchParams(review?.search).get('medium')).toBe('film');
+    });
+    expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveValue('film');
   });
 });

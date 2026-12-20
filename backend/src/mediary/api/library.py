@@ -53,6 +53,7 @@ class LibraryItemOut(BaseModel):
     owned: bool
     want: Want
     tags: list[str]
+    creators: list[str]  # film directors, game developers (`creator_detail`, media.toml)
     status: Status
     quality: float | None  # the representative session's, in stars
     enjoyment: float | None
@@ -128,6 +129,7 @@ def get_library(
             owned=item.owned,
             want=row.want,
             tags=list(row.tags),
+            creators=list(row.creators),
             status=item.status,
             quality=stars(item.quality),
             enjoyment=stars(item.enjoyment),

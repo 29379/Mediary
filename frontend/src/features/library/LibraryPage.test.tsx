@@ -125,7 +125,8 @@ describe('LibraryPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/library?medium=game', expect.anything());
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Games' })).toHaveClass('active');
-    expect(screen.getByText('Films')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('link', { name: 'Films' })).toHaveAttribute('href', '/library/film');
+    expect(screen.getByText('Books')).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Grid' }));
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

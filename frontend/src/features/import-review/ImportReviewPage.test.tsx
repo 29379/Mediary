@@ -165,6 +165,6 @@ describe('ImportReviewPage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Enrichment done: updated 2, skipped 0 · matched from review 2',
     );
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({});
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ medium: 'game' });
   });
 });

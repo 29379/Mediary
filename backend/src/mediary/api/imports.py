@@ -9,6 +9,8 @@ from mediary.api.deps import Jobs
 from mediary.covers.storage import CoverStore
 from mediary.imports import enrichment, saved_pages, side_dataset, spreadsheet, steam_owned
 from mediary.jobs import JobContext
+from mediary.library.enums import Medium
+from mediary.metadata.registry import SOURCE_MEDIA
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
 
@@ -41,20 +43,23 @@ def import_spreadsheet(body: SpreadsheetImport, request: Request, jobs: Jobs) ->
 
 
 class Enrichment(BaseModel):
+    medium: Medium = Medium.GAME  # the MEDIUM whose WORKS are enriched
     limit: PositiveInt | None = None  # at most this many WORKS (all unmatched ones if None)
 
 
 @router.post("/enrichment", status_code=status.HTTP_202_ACCEPTED)
-def enrich_games(body: Enrichment, request: Request, jobs: Jobs) -> JobStarted:
-    """Match unmatched game WORKS to metadata sources (a job; its result is the ImportReport).
-    Unsure matches go to IMPORT REVIEW; decisions made there are applied on the next run."""
+def enrich_works(body: Enrichment, request: Request, jobs: Jobs) -> JobStarted:
+    """Match the MEDIUM's unmatched WORKS to its metadata sources (a job; its result is the
+    ImportReport). Unsure matches go to IMPORT REVIEW; decisions made there are applied on the
+    next run. 422 for a MEDIUM without sources yet."""
+    if body.medium not in SOURCE_MEDIA:
+        raise HTTPException(422, f"enriching {body.medium.value} is not supported yet")
     sessions = request.app.state.sessions
     settings = request.app.state.settings
+    runner = enrichment.enrichment_runner(body.medium)
 
     def run(context: JobContext) -> dict[str, Any]:
-        report = enrichment.run_game_enrichment(
-            sessions, settings, limit=body.limit, progress=context.report
-        )
+        report = runner(sessions, settings, limit=body.limit, progress=context.report)
         return report.as_result()
 
     return JobStarted(job_id=jobs.submit("import:enrichment", run))
