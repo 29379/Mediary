@@ -4,12 +4,13 @@ import uuid
 from collections.abc import Callable
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from mediary.api.deps import Db
 from mediary.library.enums import Visibility
-from mediary.side_datasets import service, stats
+from mediary.side_datasets import images, service, stats
 from mediary.side_datasets.models import SideDataset, SideItem, SideSubject
 from mediary.side_datasets.parameters import DatasetParameters
 from mediary.side_datasets.service import DictionaryRow, ItemChange
@@ -97,8 +98,14 @@ class SideItemOut(BaseModel):
     category: str
     rating: int
     play_order: int
-    image_path: str | None
+    image_path: str | None  # `upload:<file>` for an uploaded image, else the sheet's text
     note: str | None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def image_url(self) -> str | None:
+        """The uploaded image's URL; None when there is no file (no image, or a sheet path)."""
+        return images.image_url(self.image_path)
 
 
 class SideItemIn(BaseModel):
@@ -120,6 +127,10 @@ class SideItemPatch(BaseModel):
 
 class SideOrderIn(BaseModel):
     item_ids: list[uuid.UUID]  # every item of the subject, in the new PLAY ORDER
+
+
+class SideSubjectOrderIn(BaseModel):
+    subject_ids: list[uuid.UUID]  # every subject of the dataset, in the new order
 
 
 class SideChangesIn(BaseModel):
@@ -292,6 +303,16 @@ def add_subject(dataset_id: uuid.UUID, body: SideSubjectIn, db: Db) -> SideSubje
     return _subject_out(subject)
 
 
+@router.put("/{dataset_id}/subjects/order")
+def reorder_subjects(
+    dataset_id: uuid.UUID, body: SideSubjectOrderIn, db: Db
+) -> list[SideSubjectOut]:
+    """Set the SUBJECT order (tables, charts and the Data tab follow it); returns the subjects."""
+    dataset = _dataset_or_404(db, dataset_id)
+    _run(lambda: service.reorder_subjects(db, dataset, body.subject_ids))
+    return [_subject_out(subject) for subject in dataset.subjects]
+
+
 @router.patch("/{dataset_id}/subjects/{subject_id}")
 def update_subject(
     dataset_id: uuid.UUID, subject_id: uuid.UUID, body: SideSubjectPatch, db: Db
@@ -356,6 +377,56 @@ def update_item(
     item = _item_or_404(db, dataset_id, item_id)
     _run(lambda: service.update_item(db, item, **body.model_dump()))
     return SideItemOut.model_validate(item)
+
+
+def _image_store(request: Request) -> images.ItemImageStore:
+    return images.ItemImageStore.for_data_dir(request.app.state.settings.data_dir)
+
+
+@router.post(
+    "/{dataset_id}/items/{item_id}/image",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
+async def upload_item_image(
+    dataset_id: uuid.UUID, item_id: uuid.UUID, request: Request
+) -> SideItemOut:
+    """Upload an item's image (the raw bytes as the body; PNG, JPEG, WebP or GIF). It replaces
+    the current image; a boss re-import never proposes to change it."""
+    data = await request.body()
+    store = _image_store(request)
+    with request.app.state.sessions.begin() as db:
+        item = _item_or_404(db, dataset_id, item_id)
+        unused = _run(lambda: service.set_item_image(db, store, item, data))
+        out = SideItemOut.model_validate(item)
+    store.discard(unused)
+    return out
+
+
+@router.delete("/{dataset_id}/items/{item_id}/image")
+def remove_item_image(dataset_id: uuid.UUID, item_id: uuid.UUID, request: Request) -> SideItemOut:
+    """Remove an item's image; an uploaded file no other item uses is deleted."""
+    store = _image_store(request)
+    with request.app.state.sessions.begin() as db:
+        item = _item_or_404(db, dataset_id, item_id)
+        unused = service.remove_item_image(db, item)
+        out = SideItemOut.model_validate(item)
+    store.discard(unused)
+    return out
+
+
+@router.get("/images/{file_name}", response_class=FileResponse)
+def item_image_file(file_name: str, request: Request) -> FileResponse:
+    """An uploaded item image (URLs come with each item as `image_url`)."""
+    path = _image_store(request).path(file_name)
+    if path is None:
+        raise HTTPException(404, "no such image")
+    media_type = images.MEDIA_TYPES.get(path.suffix.removeprefix("."), "application/octet-stream")
+    return FileResponse(path, media_type=media_type, headers=images.IMMUTABLE)
 
 
 @router.delete("/{dataset_id}/items/{item_id}", status_code=204)

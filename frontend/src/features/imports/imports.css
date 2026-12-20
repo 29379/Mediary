@@ -1,0 +1,67 @@
+/* The Import page: one card per IMPORTER. */
+.imports-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  max-width: 760px;
+}
+
+.import-card {
+  padding: var(--gap);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.import-card h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.import-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.import-card input:not([type='checkbox']),
+.import-card select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  max-width: 100%;
+}
+
+.import-card button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.import-card button.primary {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.import-card button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.import-card .form-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.import-report {
+  margin-top: 8px;
+}

@@ -27,7 +27,13 @@ import {
   type Status,
 } from '../../shared/api/client.ts';
 import { STATUS_LABELS, formatNumber } from './format.ts';
-import { LIBRARY_KEY, POLICIES_KEY, POLICY_DEFAULTS_KEY, useApiTask } from './libraryApi.ts';
+import {
+  LIBRARY_KEY,
+  POLICIES_KEY,
+  POLICY_DEFAULTS_KEY,
+  useApiTask,
+  VIEWS_PREFIX,
+} from './libraryApi.ts';
 import { ITEM_NOUN } from './media.ts';
 import {
   SORT_FIELD_LABELS,
@@ -421,15 +427,19 @@ function PolicyForm({
   medium,
   selectedItem,
   onUsePolicy,
+  onDeleted,
 }: {
   policy: PolicyOut;
   medium: Medium;
   selectedItem: LibraryItem | null;
   onUsePolicy: (policyId: string) => void;
+  onDeleted: () => void;
 }) {
   const [draft, dispatch] = useReducer(draftReducer, policy, draftFromPolicy);
   const [saveAsName, setSaveAsName] = useState<string | null>(null);
   const task = useApiTask([POLICIES_KEY, POLICY_DEFAULTS_KEY, LIBRARY_KEY]);
+  // Deleting a policy resets the VIEWS that used it to their scope default, so they refetch too.
+  const removal = useApiTask([POLICIES_KEY, POLICY_DEFAULTS_KEY, LIBRARY_KEY, VIEWS_PREFIX]);
   const dirty = isDirty(draft, policy);
   const problems = draftProblems(draft);
   const isDefault = policy.default_for.includes(medium);
@@ -450,6 +460,18 @@ function PolicyForm({
         onUsePolicy((created as PolicyOut).id);
       },
     });
+  };
+  const remove = () => {
+    if (!window.confirm(`Delete the sort policy “${policy.name}”?`)) {
+      return;
+    }
+    removal.mutate(
+      () =>
+        apiRequest('delete', '/api/sort-policies/{policy_id}', {
+          params: { policy_id: policy.id },
+        }),
+      { onSuccess: onDeleted },
+    );
   };
   const setDefault = () => {
     task.mutate(() =>
@@ -487,6 +509,11 @@ function PolicyForm({
           Could not save: {task.error.message}
         </p>
       )}
+      {removal.error && (
+        <p role="alert" className="error">
+          Could not delete: {removal.error.message}
+        </p>
+      )}
       <div className="form-actions editor-actions">
         <button
           type="button"
@@ -522,6 +549,14 @@ function PolicyForm({
           {isDefault
             ? `Default for ${ITEM_NOUN[medium][1]}`
             : `Set as the ${ITEM_NOUN[medium][1]} default`}
+        </button>
+        <button
+          type="button"
+          className="danger"
+          disabled={task.isPending || removal.isPending}
+          onClick={remove}
+        >
+          Delete…
         </button>
       </div>
       {saveAsName !== null && (
@@ -573,6 +608,7 @@ export function PolicyEditor({
   activePolicyId,
   selectedItem,
   onUsePolicy,
+  onDeleted,
   onClose,
 }: {
   medium: Medium;
@@ -580,6 +616,8 @@ export function PolicyEditor({
   activePolicyId: string | null;
   selectedItem: LibraryItem | null;
   onUsePolicy: (policyId: string) => void;
+  /** The shown policy was deleted: the table goes back to its default policy. */
+  onDeleted: () => void;
   onClose: () => void;
 }) {
   const policy = policies.find((p) => p.id === activePolicyId) ?? policies[0];
@@ -618,6 +656,7 @@ export function PolicyEditor({
             medium={medium}
             selectedItem={selectedItem}
             onUsePolicy={onUsePolicy}
+            onDeleted={onDeleted}
           />
         </>
       )}

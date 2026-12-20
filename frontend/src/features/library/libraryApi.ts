@@ -15,8 +15,11 @@ export const LIBRARY_KEY = ['library'] as const;
 export const POLICIES_KEY = ['sort-policies'] as const;
 export const POLICY_DEFAULTS_KEY = ['sort-policy-defaults'] as const;
 
+/** Every MEDIUM's VIEWS list (the prefix of `viewsKey`). */
+export const VIEWS_PREFIX = ['views'] as const;
+
 export function viewsKey(medium: Medium): readonly unknown[] {
-  return ['views', medium];
+  return [...VIEWS_PREFIX, medium];
 }
 
 export function useViews(medium: Medium) {

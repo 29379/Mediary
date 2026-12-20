@@ -15,9 +15,11 @@ import {
 } from '../../shared/api/client.ts';
 import { CoverTab } from '../covers/index.ts';
 import { SideDatasetCards, useLinkedSubjects } from '../side-datasets/index.ts';
+import { DeleteEntryDialog } from './DeleteEntryDialog.tsx';
 import { DetailsTab, type DetailsActions } from './DetailsTab.tsx';
 import {
   entryKey,
+  useDeleteEntry,
   useEntry,
   useEntryWrite,
   useHofActions,
@@ -59,7 +61,9 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   const platforms = usePlatforms().data ?? EMPTY_PLATFORMS;
   const write = useEntryWrite(entry.id);
   const hof = useHofActions(entry);
-  const pending = write.isPending || hof.pending;
+  const deletion = useDeleteEntry(entry);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const pending = write.isPending || hof.pending || deletion.isPending;
   const entryParams = { entry_id: entry.id };
   const linked = useLinkedSubjects(entry.id);
   const tabs = linked.length > 0 ? [...TABS, SIDE_TAB] : TABS;
@@ -81,6 +85,9 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
       } else {
         hof.addTo(target);
       }
+    },
+    askDelete: () => {
+      setConfirmDelete(true);
     },
     pending,
   };
@@ -150,7 +157,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
     pending,
   };
 
-  const error = write.error ?? hof.error;
+  const error = write.error ?? hof.error ?? deletion.error;
   return (
     <>
       <EntryHeader entry={entry} actions={headerActions} />
@@ -160,6 +167,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
           onDismiss={() => {
             write.reset();
             hof.resetError();
+            deletion.reset();
           }}
         />
       )}
@@ -200,6 +208,19 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
         )}
         {tab === 'side' && <SideDatasetCards linked={linked} />}
       </div>
+      {confirmDelete && (
+        <DeleteEntryDialog
+          entry={entry}
+          pending={deletion.isPending}
+          onConfirm={() => {
+            setConfirmDelete(false);
+            deletion.mutate();
+          }}
+          onCancel={() => {
+            setConfirmDelete(false);
+          }}
+        />
+      )}
       {hof.prompt && (
         <HofConflictDialog
           prompt={hof.prompt}

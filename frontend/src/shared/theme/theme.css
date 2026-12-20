@@ -99,3 +99,13 @@ button {
 .muted {
   color: var(--text-muted);
 }
+
+button.danger {
+  color: var(--danger);
+}
+
+.inline-rename {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}

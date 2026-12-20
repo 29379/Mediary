@@ -1,6 +1,7 @@
 // TanStack Query hooks for the entry page.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import {
   apiRequest,
@@ -63,6 +64,26 @@ export function useEntryWrite(entryId: string) {
       client.setQueryData(entryKey(entryId), entry);
     },
     onSettled: () => client.invalidateQueries({ queryKey: [...LIBRARY_KEY] }),
+  });
+}
+
+/** Deletes the ENTRY, drops its cached copy, refreshes the lists it was on and goes to the library. */
+export function useDeleteEntry(entry: EntryOut) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const medium = entry.work.medium;
+  return useMutation({
+    mutationFn: () =>
+      apiRequest('delete', '/api/entries/{entry_id}', { params: { entry_id: entry.id } }),
+    onSuccess: async () => {
+      client.removeQueries({ queryKey: [...entryKey(entry.id)] });
+      await navigate(`/library/${medium}`);
+      await Promise.all(
+        [LIBRARY_KEY, hallOfFameKey(medium), ['tier-lists']].map((queryKey) =>
+          client.invalidateQueries({ queryKey: [...queryKey] }),
+        ),
+      );
+    },
   });
 }
 

@@ -3620,6 +3620,64 @@
         }
       }
     },
+    "/api/side-datasets/{dataset_id}/subjects/order": {
+      "put": {
+        "tags": [
+          "side datasets"
+        ],
+        "summary": "Reorder Subjects",
+        "description": "Set the SUBJECT order (tables, charts and the Data tab follow it); returns the subjects.",
+        "operationId": "reorder_subjects_api_side_datasets__dataset_id__subjects_order_put",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SideSubjectOrderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SideSubjectOut"
+                  },
+                  "title": "Response Reorder Subjects Api Side Datasets  Dataset Id  Subjects Order Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/side-datasets/{dataset_id}/subjects/{subject_id}": {
       "patch": {
         "tags": [
@@ -4018,6 +4076,159 @@
         ],
         "responses": {
           "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/side-datasets/{dataset_id}/items/{item_id}/image": {
+      "post": {
+        "tags": [
+          "side datasets"
+        ],
+        "summary": "Upload Item Image",
+        "description": "Upload an item's image (the raw bytes as the body; PNG, JPEG, WebP or GIF). It replaces\nthe current image; a boss re-import never proposes to change it.",
+        "operationId": "upload_item_image_api_side_datasets__dataset_id__items__item_id__image_post",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SideItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/*": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "side datasets"
+        ],
+        "summary": "Remove Item Image",
+        "description": "Remove an item's image; an uploaded file no other item uses is deleted.",
+        "operationId": "remove_item_image_api_side_datasets__dataset_id__items__item_id__image_delete",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SideItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/side-datasets/images/{file_name}": {
+      "get": {
+        "tags": [
+          "side datasets"
+        ],
+        "summary": "Item Image File",
+        "description": "An uploaded item image (URLs come with each item as `image_url`).",
+        "operationId": "item_image_file_api_side_datasets_images__file_name__get",
+        "parameters": [
+          {
+            "name": "file_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
             "description": "Successful Response"
           },
           "422": {
@@ -8845,6 +9056,19 @@
               }
             ],
             "title": "Note"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "The uploaded image's URL; None when there is no file (no image, or a sheet path).",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -8856,7 +9080,8 @@
           "rating",
           "play_order",
           "image_path",
-          "note"
+          "note",
+          "image_url"
         ],
         "title": "SideItemOut"
       },
@@ -9433,6 +9658,23 @@
           "label"
         ],
         "title": "SideSubjectIn"
+      },
+      "SideSubjectOrderIn": {
+        "properties": {
+          "subject_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Subject Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_ids"
+        ],
+        "title": "SideSubjectOrderIn"
       },
       "SideSubjectOut": {
         "properties": {

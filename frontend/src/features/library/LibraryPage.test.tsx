@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts';
 import { jobStarted, makeJob } from '../../shared/api/__fixtures__/jobs.ts';
@@ -45,7 +45,7 @@ function renderPage(path = '/library/game') {
 const SILENT_HILL = libraryItem('Silent Hill');
 const MYSTERY = libraryItem('Mystery Game');
 
-function stubApi(extra: Record<string, object> = {}) {
+function stubApi(extra: Record<string, object | ((call: FakeCall) => object)> = {}) {
   return fakeApi({
     'GET /api/library': (call: FakeCall) => ({
       ...LIBRARY,
@@ -154,6 +154,52 @@ describe('LibraryPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/library/game?view=v-short');
     expect(calls.some((c) => c.search === '?medium=game&view=v-short&policy=p-short')).toBe(true);
     expect(headers()).toEqual(['Title', 'Score']);
+  });
+
+  it('renames the selected view without its unsaved changes, then deletes it', async () => {
+    stubViewport(1280);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { calls } = stubApi({ 'DELETE /api/views/*': new Response(null, { status: 204 }) });
+    renderPage(`/library/game?view=${VIEW.id}`);
+    await screen.findByText(/sorted by Shortest first/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Columns' })).getByRole('checkbox', {
+        name: 'Platform',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
+      target: { value: 'Quick ones' },
+    });
+    fireEvent.click(
+      within(screen.getByRole('form', { name: 'Rename view name' })).getByRole('button', {
+        name: 'Save',
+      }),
+    );
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(1);
+    });
+    expect(writes(calls)[0]).toMatchObject({
+      method: 'PUT',
+      path: `/api/views/${VIEW.id}`,
+      body: {
+        name: 'Quick ones',
+        medium: VIEW.medium,
+        layout: VIEW.layout,
+        columns: VIEW.columns,
+        filters: VIEW.filters,
+        policy_id: VIEW.policy_id,
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete view' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/library\/game$/);
+    });
+    expect(writes(calls)[1]).toMatchObject({ method: 'DELETE', path: `/api/views/${VIEW.id}` });
+    confirm.mockRestore();
   });
 
   it('picks columns and saves them as a new view', async () => {
@@ -328,6 +374,42 @@ describe('LibraryPage', () => {
       path: '/api/sort-policies/defaults/game',
       body: { policy_id: 'p-short' },
     });
+  });
+
+  it('deletes a sort policy, and shows why a default one cannot be deleted', async () => {
+    stubViewport(1280);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { calls } = stubApi({
+      'DELETE /api/sort-policies/p-sheet': Response.json(
+        { detail: 'the policy is the default for: all, game' },
+        { status: 409 },
+      ),
+      'DELETE /api/sort-policies/p-short': new Response(null, { status: 204 }),
+    });
+    renderPage();
+    await screen.findByText(/sorted by/);
+    fireEvent.click(screen.getByRole('button', { name: 'Sort policy' }));
+    const editor = await screen.findByRole('complementary', { name: 'Sort policy editor' });
+
+    fireEvent.click(within(editor).getByRole('button', { name: 'Delete…' }));
+    expect(await within(editor).findByRole('alert')).toHaveTextContent(
+      'Could not delete: the policy is the default for: all, game',
+    );
+
+    fireEvent.change(within(editor).getByRole('combobox', { name: 'Policy' }), {
+      target: { value: OTHER_POLICY.id },
+    });
+    await screen.findByText(/sorted by Shortest first/);
+    fireEvent.click(within(editor).getByRole('button', { name: 'Delete…' }));
+    await waitFor(() => {
+      expect(writes(calls).at(-1)).toMatchObject({
+        method: 'DELETE',
+        path: '/api/sort-policies/p-short',
+      });
+    });
+    // The table goes back to the default policy.
+    expect(await screen.findByText(/sorted by Spreadsheet order/)).toBeInTheDocument();
+    confirm.mockRestore();
   });
 
   it('reorders group rules in the editor', async () => {

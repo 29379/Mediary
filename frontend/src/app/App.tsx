@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { ToCheckPage } from '../features/covers/index.ts';
 import { EntryPage } from '../features/entry/index.ts';
 import { ImportReviewPage } from '../features/import-review/index.ts';
+import { ImportPage } from '../features/imports/index.ts';
 import { LibraryPage } from '../features/library/index.ts';
 import { QuickAddPage } from '../features/quick-add/index.ts';
 import { SettingsPage } from '../features/settings/index.ts';
@@ -43,7 +44,7 @@ export function AppRoutes() {
         <Route path="entries/:entryId" element={<EntryPage />} />
         <Route path="covers/to-check" element={<ToCheckPage />} />
         <Route path="quick-add" element={<QuickAddPage />} />
-        <Route path="import" element={<Navigate to="/import/review" replace />} />
+        <Route path="import" element={<ImportPage />} />
         <Route path="import/review" element={<ImportReviewPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="tier-lists" element={<TierListsPage />} />

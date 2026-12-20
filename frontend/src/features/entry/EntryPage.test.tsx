@@ -21,6 +21,7 @@ function renderPage() {
       <MemoryRouter initialEntries={['/entries/e-1']}>
         <Routes>
           <Route path="/entries/:entryId" element={<EntryPage />} />
+          <Route path="/library/:medium" element={<p>Library page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -122,6 +123,50 @@ describe('EntryPage', () => {
       },
     });
     expect(screen.queryByRole('form', { name: 'Edit session' })).not.toBeInTheDocument();
+  });
+
+  it("edits PROGRESS in the medium's unit and shows it on the session", async () => {
+    const { calls } = stubApi({
+      'GET /api/entries/e-1': makeEntry({ sessions: [makeSession({ progress: 12.5 })] }),
+      'PATCH /api/sessions/*': makeEntry(),
+    });
+    renderPage();
+    expect(await screen.findByText('Progress 12.5 hours')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    const form = screen.getByRole('form', { name: 'Edit session' });
+    const progress = within(form).getByRole('spinbutton', { name: 'Progress (hours)' });
+    expect(progress).toHaveValue(12.5);
+    fireEvent.change(progress, { target: { value: '30' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(1);
+    });
+    expect(writes(calls)[0]?.body).toEqual({ confirm_split: false, progress: 30 });
+  });
+
+  it('deletes the entry after confirming, then goes to the library', async () => {
+    const { calls } = stubApi({
+      'DELETE /api/entries/e-1': new Response(null, { status: 204 }),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete entry…' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/1 session/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(writes(calls)).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete entry…' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete entry' }),
+    );
+    expect(await screen.findByText('Library page')).toBeInTheDocument();
+    expect(writes(calls)).toEqual([
+      expect.objectContaining({ method: 'DELETE', path: '/api/entries/e-1' }),
+    ]);
   });
 
   it('confirms an unsplit session and queues a replay', async () => {

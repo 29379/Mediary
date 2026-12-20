@@ -196,6 +196,7 @@ export function item(id: string, name: string, rating: number, playOrder: number
     rating,
     play_order: playOrder,
     image_path: null,
+    image_url: null,
     note: null,
   };
 }

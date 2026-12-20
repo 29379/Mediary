@@ -24,6 +24,7 @@ function ownership(entry: EntryOut): string {
 export interface HeaderActions {
   readonly setPriority: (priority: number | null) => void;
   readonly toggleAllTime: () => void;
+  readonly askDelete: () => void;
   readonly pending: boolean;
 }
 
@@ -126,6 +127,14 @@ export function EntryHeader({ entry, actions }: { entry: EntryOut; actions: Head
             onClick={actions.toggleAllTime}
           >
             {hof.all_time ? 'Remove from 🏆' : 'Add to 🏆'}
+          </button>
+          <button
+            type="button"
+            className="danger"
+            disabled={actions.pending}
+            onClick={actions.askDelete}
+          >
+            Delete entry…
           </button>
         </div>
       </div>

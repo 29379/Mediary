@@ -113,6 +113,24 @@ export function usePlace(listId: string) {
   });
 }
 
+/** Delete a TIER LIST / RANKING: its cached copy goes and the overview refetches. */
+export function useDeleteTierList() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (listId: string) =>
+      apiRequest('delete', '/api/tier-lists/{list_id}', { params: { list_id: listId } }),
+    onSuccess: async (_, listId) => {
+      client.removeQueries({ queryKey: [TIER_KEY, listId] });
+      await client.invalidateQueries({ queryKey: listKey });
+    },
+  });
+}
+
+/** Asks before deleting; the list name is in the question. */
+export function confirmDeleteList(name: string): boolean {
+  return window.confirm(`Delete “${name}”? Its tiers and placements go with it.`);
+}
+
 export interface ExportResult {
   readonly name: string;
   readonly url: string;

@@ -1233,6 +1233,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/side-datasets/{dataset_id}/subjects/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Reorder Subjects
+     * @description Set the SUBJECT order (tables, charts and the Data tab follow it); returns the subjects.
+     */
+    put: operations['reorder_subjects_api_side_datasets__dataset_id__subjects_order_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/side-datasets/{dataset_id}/subjects/{subject_id}': {
     parameters: {
       query?: never;
@@ -1333,6 +1353,51 @@ export interface paths {
     head?: never;
     /** Update Item */
     patch: operations['update_item_api_side_datasets__dataset_id__items__item_id__patch'];
+    trace?: never;
+  };
+  '/api/side-datasets/{dataset_id}/items/{item_id}/image': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Upload Item Image
+     * @description Upload an item's image (the raw bytes as the body; PNG, JPEG, WebP or GIF). It replaces
+     *     the current image; a boss re-import never proposes to change it.
+     */
+    post: operations['upload_item_image_api_side_datasets__dataset_id__items__item_id__image_post'];
+    /**
+     * Remove Item Image
+     * @description Remove an item's image; an uploaded file no other item uses is deleted.
+     */
+    delete: operations['remove_item_image_api_side_datasets__dataset_id__items__item_id__image_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/side-datasets/images/{file_name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Item Image File
+     * @description An uploaded item image (URLs come with each item as `image_url`).
+     */
+    get: operations['item_image_file_api_side_datasets_images__file_name__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/tier-lists/exports': {
@@ -2921,6 +2986,11 @@ export interface components {
       image_path: string | null;
       /** Note */
       note: string | null;
+      /**
+       * Image Url
+       * @description The uploaded image's URL; None when there is no file (no image, or a sheet path).
+       */
+      readonly image_url: string | null;
     };
     /** SideItemPatch */
     SideItemPatch: {
@@ -3068,6 +3138,11 @@ export interface components {
       short_label?: string | null;
       /** Entry Id */
       entry_id?: string | null;
+    };
+    /** SideSubjectOrderIn */
+    SideSubjectOrderIn: {
+      /** Subject Ids */
+      subject_ids: string[];
     };
     /** SideSubjectOut */
     SideSubjectOut: {
@@ -6061,6 +6136,41 @@ export interface operations {
       };
     };
   };
+  reorder_subjects_api_side_datasets__dataset_id__subjects_order_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SideSubjectOrderIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideSubjectOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   delete_subject_api_side_datasets__dataset_id__subjects__subject_id__delete: {
     parameters: {
       query?: never;
@@ -6286,6 +6396,103 @@ export interface operations {
         content: {
           'application/json': components['schemas']['SideItemOut'];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  upload_item_image_api_side_datasets__dataset_id__items__item_id__image_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'image/*': string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideItemOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_item_image_api_side_datasets__dataset_id__items__item_id__image_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dataset_id: string;
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SideItemOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  item_image_file_api_side_datasets_images__file_name__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        file_name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

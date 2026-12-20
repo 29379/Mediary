@@ -9,6 +9,7 @@ from mediary.cli import main
 from mediary.config import Settings
 from tests.api.test_entries import add_game
 from tests.imports.side_dataset.workbooks import MakeBosses, bosses_factory
+from tests.side_datasets.test_images import image_bytes
 
 
 @pytest.fixture
@@ -120,10 +121,57 @@ def test_subjects_items_and_reorder(app_client: TestClient) -> None:
         ("Elden Ring", 2),
         ("Sekiro", 1),
     ]
+
+    order = {"subject_ids": [other["id"], sid]}
+    moved = app_client.put(f"{base}/subjects/order", json=order)
+    assert [(s["label"], s["position"]) for s in moved.json()] == [("Sekiro", 0), ("Elden Ring", 1)]
+    assert [s["label"] for s in app_client.get(base).json()["subjects"]] == ["Sekiro", "Elden Ring"]
+    assert [i["name"] for i in app_client.get(f"{base}/items").json()] == ["Genichiro", "A", "B"]
+    missing = app_client.put(f"{base}/subjects/order", json={"subject_ids": [sid]})
+    assert missing.status_code == 422
+    twice = app_client.put(f"{base}/subjects/order", json={"subject_ids": [sid, sid]})
+    assert twice.status_code == 422
+    app_client.put(f"{base}/subjects/order", json={"subject_ids": [sid, other["id"]]})
     assert app_client.delete(f"{base}/subjects/{sid}").status_code == 204
     after = app_client.get(base).json()["subjects"]
     assert [(s["label"], s["position"]) for s in after] == [("Sekiro", 0)]
     assert app_client.get(f"{base}/items").json()[0]["name"] == "Genichiro"
+
+
+def test_item_image_upload_replace_and_remove(app_client: TestClient, settings: Settings) -> None:
+    base = f"/api/side-datasets/{_dataset(app_client)['id']}"
+    sid = app_client.post(f"{base}/subjects", json={"label": "Elden Ring"}).json()["id"]
+    item = _item(app_client, base, sid, "Malenia")
+    assert app_client.get(f"{base}/items").json()[0]["image_url"] is None
+    folder = settings.data_dir / "side_datasets" / "images"
+
+    red = image_bytes(colour="red")
+    uploaded = app_client.post(
+        f"{base}/items/{item}/image", content=red, headers={"Content-Type": "image/png"}
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    first = uploaded.json()
+    assert first["image_path"].startswith("upload:")
+    served = app_client.get(first["image_url"])
+    assert (served.status_code, served.content) == (200, red)
+    assert served.headers["content-type"] == "image/png"
+    assert "immutable" in served.headers["cache-control"]
+
+    refused = app_client.post(f"{base}/items/{item}/image", content=b"not an image")
+    assert refused.status_code == 422
+    assert app_client.get(f"{base}/items").json()[0]["image_path"] == first["image_path"]
+
+    second = app_client.post(f"{base}/items/{item}/image", content=image_bytes(colour="blue"))
+    assert second.json()["image_url"] != first["image_url"]
+    assert app_client.get(first["image_url"]).status_code == 404  # the replaced file is gone
+    assert len(list(folder.iterdir())) == 1
+
+    removed = app_client.delete(f"{base}/items/{item}/image").json()
+    assert (removed["image_path"], removed["image_url"]) == (None, None)
+    assert not any(folder.iterdir())
+    assert app_client.get("/api/side-datasets/images/..%2Fmediary.db").status_code == 404
+    missing = "/api/side-datasets/00000000-0000-0000-0000-000000000000/items"
+    assert app_client.post(f"{missing}/{item}/image", content=red).status_code == 404
 
 
 def test_import_job_then_confirm_changes(app_client: TestClient, make_bosses: MakeBosses) -> None:

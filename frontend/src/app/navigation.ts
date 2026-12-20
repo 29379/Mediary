@@ -9,6 +9,7 @@ export const SIDEBAR_ITEMS: readonly NavItem[] = [
   { to: '/library', label: 'Library', icon: '▤' },
   { to: '/dashboards', label: 'Dashboards', icon: '◔' },
   { to: '/tier-lists', label: 'Tier lists', icon: '≡' },
+  { to: '/covers/to-check', label: 'Covers to check', icon: '⚑' },
   { to: '/side-datasets', label: 'Side datasets', icon: '◫' },
   { to: '/friends', label: 'Friends', icon: '☺' },
   { to: '/import', label: 'Import', icon: '⇩' },

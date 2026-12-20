@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import { apiRequest } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
+import { InlineRename } from '../../shared/ui/InlineRename.tsx';
 import { scopeDraftOf, scopeOf, type ScopeDraft } from './scope.ts';
 import { ScopeFields } from './ScopeFields.tsx';
 import { TierBoard } from './TierBoard.tsx';
 import { TierEditor } from './TierEditor.tsx';
 import {
+  confirmDeleteList,
   parseExportResult,
   useCandidates,
+  useDeleteTierList,
   usePlace,
   useTierList,
   useTierListEdit,
@@ -83,6 +86,47 @@ function ScopeEditor({ list }: { list: TierList }) {
   );
 }
 
+function NameActions({ list }: { list: TierList }) {
+  const edit = useTierListEdit(list.id);
+  const remove = useDeleteTierList();
+  const navigate = useNavigate();
+  const error = edit.error ?? remove.error;
+  return (
+    <span className="tier-name-actions">
+      <InlineRename
+        name={list.name}
+        label="Tier list name"
+        disabled={edit.isPending || remove.isPending}
+        onRename={(name) => {
+          edit.mutate(() =>
+            apiRequest('patch', '/api/tier-lists/{list_id}', {
+              params: { list_id: list.id },
+              body: { name },
+            }),
+          );
+        }}
+      />
+      <button
+        type="button"
+        className="danger"
+        disabled={remove.isPending}
+        onClick={() => {
+          if (confirmDeleteList(list.name)) {
+            remove.mutate(list.id, { onSuccess: () => void navigate('/tier-lists') });
+          }
+        }}
+      >
+        Delete
+      </button>
+      {error && (
+        <span role="alert" className="error">
+          {error.message}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** `/tier-lists/:listId`: the editor of one TIER LIST or RANKING. */
 export function TierListPage() {
   const { listId = '' } = useParams();
@@ -116,6 +160,7 @@ export function TierListPage() {
           {KIND_LABELS[data.kind]} · {data.medium} · {data.placements.length} placed
         </span>
         <span className="tier-actions">
+          <NameActions list={data} />
           {data.kind === 'tier_list' && (
             <button
               type="button"

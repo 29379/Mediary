@@ -18,6 +18,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 
 import {
   apiRequest,
+  apiUpload,
   type SideDataset,
   type SideItem,
   type SideSubject,
@@ -127,6 +128,92 @@ function ItemForm({
   );
 }
 
+/**
+ * The item's image: the uploaded file's thumbnail. While the item is edited (`controls`), also the
+ * sheet's path (which has no file in Mediary) and Upload / Replace / Remove.
+ */
+function ItemImage({
+  item,
+  params,
+  edit,
+  controls,
+}: {
+  item: SideItem;
+  params: { dataset_id: string; item_id: string };
+  edit: Edit;
+  controls: boolean;
+}) {
+  if (!controls && !item.image_url) {
+    return null;
+  }
+  return (
+    <div className="side-item-image">
+      {item.image_url ? (
+        <img src={item.image_url} alt={`Image of ${item.name}`} loading="lazy" />
+      ) : (
+        item.image_path && (
+          <span className="muted" title="A path from the spreadsheet; Mediary has no such file">
+            Sheet image: {item.image_path}
+          </span>
+        )
+      )}
+      {controls && <ImageControls item={item} params={params} edit={edit} />}
+    </div>
+  );
+}
+
+function ImageControls({
+  item,
+  params,
+  edit,
+}: {
+  item: SideItem;
+  params: { dataset_id: string; item_id: string };
+  edit: Edit;
+}) {
+  const upload = (file: File | undefined) => {
+    if (file) {
+      edit.mutate(() =>
+        apiUpload('/api/side-datasets/{dataset_id}/items/{item_id}/image', params, file),
+      );
+    }
+  };
+  return (
+    <>
+      <label className={`upload-button${edit.isPending ? ' disabled' : ''}`}>
+        {item.image_path ? 'Replace image…' : 'Upload image…'}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          className="visually-hidden"
+          aria-label={`Upload an image of ${item.name}`}
+          disabled={edit.isPending}
+          onChange={(event) => {
+            upload(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
+      </label>
+      {item.image_path && (
+        <button
+          type="button"
+          aria-label={`Remove the image of ${item.name}`}
+          disabled={edit.isPending}
+          onClick={() => {
+            edit.mutate(() =>
+              apiRequest('delete', '/api/side-datasets/{dataset_id}/items/{item_id}/image', {
+                params,
+              }),
+            );
+          }}
+        >
+          Remove image
+        </button>
+      )}
+    </>
+  );
+}
+
 function ItemRow({
   dataset,
   item,
@@ -220,6 +307,7 @@ function ItemRow({
         </span>
       </div>
       {item.note && <p className="muted side-item-note">{item.note}</p>}
+      <ItemImage item={item} params={params} edit={edit} controls={editing} />
       {editing && (
         <ItemForm
           dataset={dataset}
@@ -440,6 +528,52 @@ function NewSubject({ dataset, edit }: { dataset: SideDataset; edit: Edit }) {
   );
 }
 
+/** ↑ / ↓ for the selected SUBJECT: sends the whole new subject order. */
+function SubjectMoves({
+  dataset,
+  subject,
+  edit,
+}: {
+  dataset: SideDataset;
+  subject: SideSubject;
+  edit: Edit;
+}) {
+  const index = dataset.subjects.findIndex((s) => s.id === subject.id);
+  const move = (to: number) => {
+    const ids = moveItem(dataset.subjects, index, to).map((s) => s.id);
+    edit.mutate(() =>
+      apiRequest('put', '/api/side-datasets/{dataset_id}/subjects/order', {
+        params: { dataset_id: dataset.id },
+        body: { subject_ids: ids },
+      }),
+    );
+  };
+  return (
+    <span className="side-item-actions">
+      <button
+        type="button"
+        aria-label={`Move subject ${subject.label} up`}
+        disabled={index <= 0 || edit.isPending}
+        onClick={() => {
+          move(index - 1);
+        }}
+      >
+        ↑
+      </button>
+      <button
+        type="button"
+        aria-label={`Move subject ${subject.label} down`}
+        disabled={index === dataset.subjects.length - 1 || edit.isPending}
+        onClick={() => {
+          move(index + 1);
+        }}
+      >
+        ↓
+      </button>
+    </span>
+  );
+}
+
 /** The data editor: subjects, items (drag to reorder), dictionary, parameters, re-import. */
 export function DataEditor({
   dataset,
@@ -487,6 +621,7 @@ export function DataEditor({
               </select>
             </label>
           )}
+          {subject && <SubjectMoves dataset={dataset} subject={subject} edit={edit} />}
         </div>
         {subject && (
           <SubjectForm key={subject.id} dataset={dataset} subject={subject} edit={edit} />

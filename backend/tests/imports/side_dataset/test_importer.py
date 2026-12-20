@@ -129,6 +129,28 @@ def test_reimport_reports_items_only_in_the_app(
         assert db.scalar(select(func.count()).select_from(SideItem)) == 5  # nothing deleted
 
 
+def test_reimport_never_proposes_to_replace_an_uploaded_image(
+    sessions: sessionmaker[Session], make_bosses: MakeBosses
+) -> None:
+    run_import(sessions, make_bosses(), dry_run=False)
+    uploaded = "upload:" + "a" * 64 + ".png"
+    with sessions.begin() as db:
+        opener = db.scalars(select(SideItem).where(SideItem.name == "Opener")).one()
+        opener.image_path = uploaded
+        closer = db.scalars(select(SideItem).where(SideItem.name == "Closer")).one()
+        closer.image_path = "img/old.png"
+
+    items = [
+        [row[0], "img/new.png" if row[2] in ("Opener", "Closer") else row[1], *row[2:]]
+        for row in ITEMS
+    ]
+    result = run_import(sessions, make_bosses(items=items), dry_run=True)
+
+    assert [(c.item, c.field, c.old, c.new) for c in result.changes] == [
+        ("Closer", "image_path", "img/old.png", "img/new.png"),
+    ]
+
+
 def test_csv_first_import_has_default_parameters(
     sessions: sessionmaker[Session], tmp_path: Path
 ) -> None:

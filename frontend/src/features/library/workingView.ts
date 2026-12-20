@@ -54,6 +54,18 @@ export function viewBody(
   };
 }
 
+/** The stored VIEW under a new name, without the unsaved changes (PUT replaces the whole VIEW). */
+export function renamedViewBody(view: ViewOut, name: string): ViewIn {
+  return {
+    name,
+    medium: view.medium,
+    layout: view.layout,
+    columns: [...view.columns],
+    filters: view.filters,
+    policy_id: view.policy_id,
+  };
+}
+
 /** Unsaved changes on top of the selected VIEW; they reset when another VIEW is picked. */
 export function useWorkingView(view: ViewOut | null, medium: Medium, storedLayout: Layout) {
   const key = `${medium}:${view?.id ?? ''}`;

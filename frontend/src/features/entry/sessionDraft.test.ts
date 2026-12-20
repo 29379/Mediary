@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { makeSession } from './__fixtures__/entry.ts';
-import { draftFromSession, newestFirst, sessionPatch } from './sessionDraft.ts';
+import { draftFromSession, newestFirst, parseProgress, sessionPatch } from './sessionDraft.ts';
 
 describe('session draft', () => {
   it('sends nothing when nothing changed', () => {
@@ -34,6 +34,29 @@ describe('session draft', () => {
       period_id: null,
       platform_id: null,
     });
+  });
+
+  it('parses PROGRESS: empty = unknown, a comma decimal is fine, negatives are refused', () => {
+    expect(parseProgress('')).toBeNull();
+    expect(parseProgress(' 12,5 ')).toBe(12.5);
+    expect(parseProgress('0')).toBe(0);
+    expect(parseProgress('-1')).toBeUndefined();
+    expect(parseProgress('abc')).toBeUndefined();
+  });
+
+  it('sends a changed PROGRESS, null to clear it, and nothing for an invalid one', () => {
+    const session = makeSession({ progress: 10 });
+    const base = draftFromSession(session);
+    expect(base.progress).toBe('10');
+    expect(sessionPatch(session, { ...base, progress: '12.5' })).toEqual({
+      confirm_split: false,
+      progress: 12.5,
+    });
+    expect(sessionPatch(session, { ...base, progress: '' })).toEqual({
+      confirm_split: false,
+      progress: null,
+    });
+    expect(sessionPatch(session, { ...base, progress: '-3' })).toBeNull();
   });
 
   it('orders sessions newest first', () => {

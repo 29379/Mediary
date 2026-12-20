@@ -6,7 +6,13 @@ import { apiRequest, type Medium, type Schemas } from '../../shared/api/client.t
 import { MEDIUM_CHIPS } from '../library/index.ts';
 import { EMPTY_SCOPE, scopeOf, type ScopeDraft } from './scope.ts';
 import { ScopeFields } from './ScopeFields.tsx';
-import { detailKey, TIER_KEY, useTierLists } from './tierListApi.ts';
+import {
+  confirmDeleteList,
+  detailKey,
+  TIER_KEY,
+  useDeleteTierList,
+  useTierLists,
+} from './tierListApi.ts';
 import { KIND_LABELS, type TierListKind } from './types.ts';
 import './tier-lists.css';
 
@@ -101,6 +107,7 @@ function CreateForm() {
 /** `/tier-lists`: every TIER LIST and RANKING, plus the create form. */
 export function TierListsPage() {
   const lists = useTierLists();
+  const remove = useDeleteTierList();
   return (
     <div className="page tier-page">
       <h1>Tier lists</h1>
@@ -119,10 +126,28 @@ export function TierListsPage() {
               <span className="muted">
                 {' '}
                 · {KIND_LABELS[list.kind]} · {list.medium} · {list.placed} placed
-              </span>
+              </span>{' '}
+              <button
+                type="button"
+                className="danger"
+                aria-label={`Delete ${list.name}`}
+                disabled={remove.isPending}
+                onClick={() => {
+                  if (confirmDeleteList(list.name)) {
+                    remove.mutate(list.id);
+                  }
+                }}
+              >
+                Delete
+              </button>
             </li>
           ))}
         </ul>
+      )}
+      {remove.error && (
+        <p role="alert" className="error">
+          Couldn't delete: {remove.error.message}
+        </p>
       )}
       <CreateForm />
     </div>

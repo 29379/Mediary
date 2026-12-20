@@ -22,7 +22,7 @@ import { filterGroups } from './librarySearch.ts';
 import { previewItem } from './policyEditor.ts';
 import { useLibrary } from './useLibrary.ts';
 import { ViewSwitcher } from './ViewSwitcher.tsx';
-import { useWorkingView, viewBody } from './workingView.ts';
+import { renamedViewBody, useWorkingView, viewBody } from './workingView.ts';
 import './library.css';
 
 function MediumChips() {
@@ -161,6 +161,29 @@ function MediumLibrary({ medium }: { medium: Medium }) {
     );
   };
 
+  const renameView = (name: string) => {
+    if (view !== null) {
+      viewTask.mutate(() =>
+        apiRequest('put', '/api/views/{view_id}', {
+          params: { view_id: view.id },
+          body: renamedViewBody(view, name),
+        }),
+      );
+    }
+  };
+  const deleteView = () => {
+    if (view !== null) {
+      viewTask.mutate(
+        () => apiRequest('delete', '/api/views/{view_id}', { params: { view_id: view.id } }),
+        {
+          onSuccess: () => {
+            selectView(null);
+          },
+        },
+      );
+    }
+  };
+
   const editing = !isPhone && working.layout === 'table';
   const selectedItem = library.data ? previewItem(library.data.groups, tickOrder) : null;
   const allIds = library.data?.groups.flatMap((g) => g.items.map((i) => i.entry_id)) ?? [];
@@ -197,6 +220,8 @@ function MediumLibrary({ medium }: { medium: Medium }) {
             onSave={saveView}
             onSaveAs={saveViewAs}
             onDiscard={discard}
+            onRename={renameView}
+            onDelete={deleteView}
           />
           {editing && (
             <ColumnPicker
@@ -293,6 +318,9 @@ function MediumLibrary({ medium }: { medium: Medium }) {
           selectedItem={selectedItem}
           onUsePolicy={(policyId) => {
             change({ policyId });
+          }}
+          onDeleted={() => {
+            change({ policyId: null });
           }}
           onClose={() => {
             setEditorOpen(false);

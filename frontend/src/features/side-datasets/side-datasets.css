@@ -222,6 +222,31 @@
   margin-left: auto;
 }
 
+.side-item-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0 4.5em;
+  font-size: 0.8rem;
+}
+
+.side-item-image img {
+  max-height: 64px;
+  max-width: 120px;
+  border-radius: 4px;
+}
+
+.side-item-image .upload-button {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.side-item-image .upload-button.disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .side-item-note {
   margin: 2px 0 0 4.5em;
   font-size: 0.8rem;

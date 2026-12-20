@@ -3,8 +3,8 @@
 First import: the dataset, its DICTIONARY, PARAMETERS, SUBJECTS and ITEMS (file order → PLAY
 ORDER, 0-rated rows kept). Re-import: items are matched on (subject, item name); new subjects,
 categories and items are appended (never reordering existing ones) and differences in category,
-rating or image come back as `changes`, applied only when the user confirms them
-(`mediary.side_datasets.service.apply_changes`).
+rating or image come back as `changes` (never for an image uploaded in the app), applied only
+when the user confirms them (`mediary.side_datasets.service.apply_changes`).
 """
 
 import uuid
@@ -22,6 +22,7 @@ from mediary.imports.side_dataset.parser import (
     parse_file,
 )
 from mediary.side_datasets import service
+from mediary.side_datasets.images import uploaded_name
 from mediary.side_datasets.models import SideDataset, SideItem, SideSubject
 from mediary.side_datasets.service import DictionaryRow, ItemChange
 
@@ -84,7 +85,8 @@ def _changes(subject: SideSubject, existing: SideItem, item: ParsedItem) -> list
         ("category", existing.category, item.category),
         ("rating", existing.rating, item.rating),
     ]
-    if item.image_path is not None:  # an empty image cell never clears the app's image
+    # An empty image cell never clears the app's image, and an uploaded image always wins.
+    if item.image_path is not None and uploaded_name(existing.image_path) is None:
         differences.append(("image_path", existing.image_path, item.image_path))
     return [
         ItemChange.model_validate(

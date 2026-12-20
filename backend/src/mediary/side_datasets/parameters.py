@@ -29,12 +29,22 @@ class StatsSettings(BaseModel):
     progression_steps: PositiveInt
 
 
+class ImageSettings(BaseModel):
+    """Uploaded item images (`[images]` in side_datasets.toml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    max_bytes: PositiveInt
+    formats: tuple[str, ...]
+
+
 class SideDatasetDefaults(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     rating_scale: tuple[int, int]
     parameters: DatasetParameters
     stats: StatsSettings
+    images: ImageSettings
 
 
 @cache

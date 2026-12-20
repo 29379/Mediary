@@ -6,7 +6,16 @@ import { describe, expect, it } from 'vitest';
 import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts';
 import { makeEntry, makeHof, PERIODS, PLATFORMS } from '../entry/__fixtures__/entry.ts';
 import { EntryPage } from '../entry/EntryPage.tsx';
-import { ALPHA, DATASET_ID, EXPLORER, ITEMS, STATS, dataset } from './__fixtures__/sideDatasets.ts';
+import {
+  ALPHA,
+  BETA,
+  DATASET_ID,
+  EXPLORER,
+  GAMMA,
+  ITEMS,
+  STATS,
+  dataset,
+} from './__fixtures__/sideDatasets.ts';
 import { SideDatasetPage } from './SideDatasetPage.tsx';
 import { SideDatasetsPage } from './SideDatasetsPage.tsx';
 
@@ -135,6 +144,70 @@ describe('SideDatasetPage data editor', () => {
       .getAllByRole('listitem')
       .map((li) => li.querySelector('.side-item-name')?.textContent);
     expect(names).toEqual(['Twin Wardens', 'Gatekeeper', 'Hidden Wyrm', 'Final Lord']);
+  });
+
+  it('moves the selected subject down', async () => {
+    const api = renderAt(`/side-datasets/${DATASET_ID}?tab=data`, {
+      [`PUT ${BASE}/subjects/order`]: [],
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Move subject Alpha Souls up' }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Move subject Alpha Souls down' }));
+    await waitFor(() => {
+      expect(writes(api.calls)).toEqual([
+        expect.objectContaining({
+          method: 'PUT',
+          path: `${BASE}/subjects/order`,
+          body: { subject_ids: [BETA, ALPHA, GAMMA] },
+        }),
+      ]);
+    });
+  });
+
+  it('shows item images and uploads, replaces or removes one while editing', async () => {
+    const uploaded = '/api/side-datasets/images/' + 'a'.repeat(64) + '.png';
+    const [first, second, ...rest] = ITEMS;
+    const items = [
+      { ...first, image_path: `upload:${'a'.repeat(64)}.png`, image_url: uploaded },
+      { ...second, image_path: 'img/b1.png' },
+      ...rest,
+    ];
+    const api = renderAt(`/side-datasets/${DATASET_ID}?tab=data`, {
+      [`GET ${BASE}/items`]: items,
+      [`POST ${BASE}/items/*/image`]: items[1] ?? {},
+      [`DELETE ${BASE}/items/*/image`]: items[0] ?? {},
+    });
+    expect(await screen.findByRole('img', { name: 'Image of Gatekeeper' })).toHaveAttribute(
+      'src',
+      uploaded,
+    );
+    expect(screen.queryByText(/Sheet image/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Upload an image/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Twin Wardens' }));
+    expect(screen.getByText('Sheet image: img/b1.png')).toBeInTheDocument();
+    const file = new File([new Uint8Array([137, 80, 78, 71])], 'boss.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Upload an image of Twin Wardens'), {
+      target: { files: [file] },
+    });
+    await waitFor(() => {
+      expect(writes(api.calls)).toHaveLength(1);
+    });
+    expect(writes(api.calls)[0]).toMatchObject({
+      method: 'POST',
+      path: `${BASE}/items/i-2/image`,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Gatekeeper' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the image of Gatekeeper' }));
+    await waitFor(() => {
+      expect(writes(api.calls)).toHaveLength(2);
+    });
+    expect(writes(api.calls)[1]).toMatchObject({
+      method: 'DELETE',
+      path: `${BASE}/items/i-1/image`,
+    });
   });
 
   it('adds an item, saves the dictionary and the parameters', async () => {

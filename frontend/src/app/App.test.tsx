@@ -35,6 +35,7 @@ describe('App shell', () => {
       '▤Library',
       '◔Dashboards',
       '≡Tier lists',
+      '⚑Covers to check',
       '◫Side datasets',
       '☺Friends',
       '⇩Import',
@@ -55,6 +56,10 @@ describe('App shell', () => {
         .map((link) => link.textContent),
     ).toEqual(['▤Library', '＋Quick-add', '◔Dashboards', '⋯More']);
     expect(screen.getByRole('link', { name: /Tier lists/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Covers to check/ })).toHaveAttribute(
+      'href',
+      '/covers/to-check',
+    );
   });
 
   it('opens the games library from the root', () => {

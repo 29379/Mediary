@@ -60,12 +60,14 @@ function ImportedScores({ session }: { session: SessionOut }) {
 
 function SessionEditor({
   session,
+  unit,
   periods,
   platforms,
   actions,
   onClose,
 }: {
   session: SessionOut;
+  unit: string;
   periods: readonly PeriodOut[];
   platforms: readonly PlatformOut[];
   actions: SessionActions;
@@ -155,6 +157,19 @@ function SessionEditor({
           ))}
         </select>
       </label>
+      <label>
+        Progress ({unit})
+        <input
+          type="number"
+          min={0}
+          step="any"
+          inputMode="decimal"
+          value={draft.progress}
+          onChange={(event) => {
+            set({ progress: event.target.value });
+          }}
+        />
+      </label>
       <div className="session-ratings">
         <div className="rating-field">
           <span>Quality</span>
@@ -201,6 +216,7 @@ function SessionEditor({
 
 function SessionCard({
   session,
+  unit,
   number,
   canDelete,
   periods,
@@ -208,6 +224,7 @@ function SessionCard({
   actions,
 }: {
   session: SessionOut;
+  unit: string;
   number: number;
   canDelete: boolean;
   periods: readonly PeriodOut[];
@@ -227,10 +244,16 @@ function SessionCard({
         {range && <span>{range}</span>}
         {session.period_name && <span className="muted">{session.period_name}</span>}
         {session.platform_name && <span className="muted">{session.platform_name}</span>}
+        {session.progress !== null && (
+          <span className="muted">
+            Progress {formatNumber(session.progress)} {unit}
+          </span>
+        )}
       </div>
       {editing ? (
         <SessionEditor
           session={session}
+          unit={unit}
           periods={periods}
           platforms={platforms}
           actions={actions}
@@ -344,6 +367,7 @@ export function SessionsTab({
           <SessionCard
             key={session.id}
             session={session}
+            unit={entry.work.length_unit}
             number={sessions.length - index}
             canDelete={entry.sessions.length > 1}
             periods={periods}

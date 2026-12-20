@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts';
 import { jobStarted, makeJob } from '../../shared/api/__fixtures__/jobs.ts';
@@ -101,6 +101,27 @@ describe('TierListsPage', () => {
     ]);
   });
 
+  it('deletes a list from the overview after confirming', async () => {
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    const api = renderAt('/tier-lists', {
+      [`DELETE ${BASE}`]: new Response(null, { status: 204 }),
+    });
+    const button = await screen.findByRole('button', { name: 'Delete Best of 2019' });
+    fireEvent.click(button);
+    expect(writes(api.calls)).toEqual([]);
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(writes(api.calls)).toEqual([
+        expect.objectContaining({ method: 'DELETE', path: BASE }),
+      ]);
+    });
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('Best of 2019'));
+    confirm.mockRestore();
+  });
+
   it('refuses a reversed release-year range', async () => {
     const api = renderAt('/tier-lists');
     const form = await screen.findByRole('form', { name: 'New tier list' });
@@ -114,6 +135,38 @@ describe('TierListsPage', () => {
 });
 
 describe('TierListPage editor', () => {
+  it('renames the list', async () => {
+    const api = renderAt(`/tier-lists/${LIST_ID}`, {
+      [`PATCH ${BASE}`]: { ...tierList(), name: 'Best of the decade' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
+    const field = screen.getByRole('textbox', { name: 'Tier list name' });
+    fireEvent.change(field, { target: { value: ' Best of the decade ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('heading', { name: 'Best of the decade' })).toBeTruthy();
+    expect(writes(api.calls)).toEqual([
+      expect.objectContaining({
+        method: 'PATCH',
+        path: BASE,
+        body: { name: 'Best of the decade' },
+      }),
+    ]);
+  });
+
+  it('deletes the list after confirming and goes back to the overview', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const api = renderAt(`/tier-lists/${LIST_ID}`, {
+      [`DELETE ${BASE}`]: new Response(null, { status: 204 }),
+    });
+    await screen.findByRole('region', { name: 'Tier S' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('form', { name: 'New tier list' })).toBeTruthy();
+    expect(writes(api.calls)).toEqual([expect.objectContaining({ method: 'DELETE', path: BASE })]);
+    confirm.mockRestore();
+  });
+
   it('shows the tiers, their tiles and the tray', async () => {
     renderAt(`/tier-lists/${LIST_ID}`);
     const s = await screen.findByRole('region', { name: 'Tier S' });

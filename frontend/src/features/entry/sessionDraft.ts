@@ -11,6 +11,8 @@ export interface SessionDraft {
   readonly quality: number | null;
   readonly enjoyment: number | null;
   readonly note: string;
+  /** PROGRESS as typed (in the MEDIUM's length unit); '' = unknown. */
+  readonly progress: string;
 }
 
 export function draftFromSession(session: SessionOut): SessionDraft {
@@ -23,7 +25,18 @@ export function draftFromSession(session: SessionOut): SessionDraft {
     quality: session.quality,
     enjoyment: session.enjoyment,
     note: session.note ?? '',
+    progress: session.progress === null ? '' : String(session.progress),
   };
+}
+
+/** Typed PROGRESS → its value: '' = null (unknown); undefined when it isn't a number ≥ 0. */
+export function parseProgress(text: string): number | null | undefined {
+  const trimmed = text.trim().replace(',', '.');
+  if (trimmed === '') {
+    return null;
+  }
+  const value = Number(trimmed);
+  return Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 function sameDate(a: PreciseDate, b: PreciseDate): boolean {
@@ -67,6 +80,11 @@ export function sessionPatch(session: SessionOut, draft: SessionDraft): SessionI
   }
   if (draft.note !== base.note) {
     body.note = draft.note.trim() === '' ? null : draft.note;
+    changed = true;
+  }
+  const progress = parseProgress(draft.progress);
+  if (progress !== undefined && progress !== session.progress) {
+    body.progress = progress;
     changed = true;
   }
   return changed ? body : null;

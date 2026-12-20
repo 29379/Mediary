@@ -18,3 +18,9 @@ bottom_ratings = 2 # "% bottom" = share among the bottom N valid values (1–2 o
 margin_factor = 2.0 # "within the margin of error" = a difference below this × the standard error
 min_trend_items = 3 # trend slope / correlation need at least this many rated items
 progression_steps = 20 # windowed progression points: 0 %, 5 %, … 100 %
+
+# Item images uploaded in the Data tab (stored as sent, named by content hash, under
+# data/side_datasets/images/). A boss re-import never replaces an uploaded image.
+[images]
+max_bytes = 10_000_000 # a larger upload is refused
+formats = ["PNG", "JPEG", "WEBP", "GIF"] # Pillow format names that are accepted

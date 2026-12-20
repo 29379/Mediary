@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from mediary.library.enums import Visibility
 from mediary.library.models import Entry
+from mediary.side_datasets.images import ImageError, ItemImageStore, uploaded_name
 from mediary.side_datasets.models import SideDataset, SideDictionaryEntry, SideItem, SideSubject
 from mediary.side_datasets.parameters import DatasetParameters, load_defaults
 from mediary.side_datasets.stats import StatsCategory, StatsInput, StatsItem, StatsSubject
@@ -251,6 +252,17 @@ def delete_subject(db: Session, subject: SideSubject) -> None:
     db.flush()
 
 
+def reorder_subjects(db: Session, dataset: SideDataset, subject_ids: Sequence[uuid.UUID]) -> None:
+    """Set the SUBJECT order: `subject_ids` must list every subject of the dataset exactly once."""
+    by_id = {subject.id: subject for subject in dataset.subjects}
+    if len(subject_ids) != len(by_id) or set(subject_ids) != set(by_id):
+        raise InvalidValueError("the order must list every subject of the dataset exactly once")
+    for position, subject_id in enumerate(subject_ids):
+        by_id[subject_id].position = position
+    db.flush()
+    db.expire(dataset, ["subjects"])
+
+
 # --- items ---------------------------------------------------------------------------------
 
 
@@ -387,6 +399,33 @@ def reorder_items(db: Session, subject: SideSubject, item_ids: Sequence[uuid.UUI
         by_id[item_id].play_order = order
     db.flush()
     db.expire(subject, ["items"])
+
+
+def _unused_upload(db: Session, image_path: str | None) -> str | None:
+    """`image_path` when it is an uploaded image that no item uses any more, else None."""
+    if uploaded_name(image_path) is None:
+        return None
+    users = db.scalar(select(func.count()).where(SideItem.image_path == image_path))
+    return image_path if users == 0 else None
+
+
+def set_item_image(db: Session, store: ItemImageStore, item: SideItem, data: bytes) -> str | None:
+    """Store an uploaded image as the item's image. Returns the previous upload when no item uses
+    it any more: the caller deletes its file after the commit (`store.discard`)."""
+    try:
+        image_path = store.save(data)
+    except ImageError as error:
+        raise InvalidValueError(str(error)) from error
+    previous, item.image_path = item.image_path, image_path
+    db.flush()
+    return _unused_upload(db, previous)
+
+
+def remove_item_image(db: Session, item: SideItem) -> str | None:
+    """Clear the item's image (an upload or a sheet path); returns an upload left unused."""
+    previous, item.image_path = item.image_path, None
+    db.flush()
+    return _unused_upload(db, previous)
 
 
 def apply_changes(db: Session, dataset: SideDataset, changes: Sequence[ItemChange]) -> int:

@@ -108,7 +108,7 @@ class CoverStore:
         digest = content_hash(data)
         extension = _EXTENSIONS.get(image_format, image_format.lower() or "bin")
         file_name = f"{digest}.{extension}"
-        _write_once(self.original_path(file_name), data)
+        write_once(self.original_path(file_name), data)
         return StoredOriginal(digest, file_name, image.width, image.height)
 
     def open_original(self, file_name: str) -> Image.Image:
@@ -124,11 +124,11 @@ class CoverStore:
         }
         key = content_hash(encoded["full"])
         for kind, data in encoded.items():
-            _write_once(self.derivative_path(kind, key), data)
+            write_once(self.derivative_path(kind, key), data)
         return key
 
 
-def _write_once(path: Path, data: bytes) -> None:
+def write_once(path: Path, data: bytes) -> None:
     """Write atomically, unless the file exists (content-hash names never change content)."""
     if path.exists():
         return

@@ -1,6 +1,7 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
 import type { HofItemOut, Medium } from '../../shared/api/client.ts';
+import { Dialog } from './Dialog.tsx';
 import { useHallOfFame, type HofPrompt } from './entryApi.ts';
 import { targetList, trimNeeded, type HofTarget } from './hof.ts';
 
@@ -11,36 +12,6 @@ function itemId(target: HofTarget, item: HofItemOut): string {
 
 function listName(target: HofTarget, periodName: string | null): string {
   return target.kind === 'all_time' ? 'the 🏆 all-time list' : `❤️ ${periodName ?? 'favourites'}`;
-}
-
-function Dialog({
-  title,
-  children,
-  onClose,
-}: {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-}) {
-  const titleId = useId();
-  return (
-    <div className="dialog-backdrop">
-      <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            onClose();
-          }
-        }}
-      >
-        <h2 id={titleId}>{title}</h2>
-        {children}
-      </div>
-    </div>
-  );
 }
 
 /** The list is full: choose the item to remove; the add is sent again with it. */
