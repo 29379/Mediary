@@ -19,12 +19,10 @@ latest rated SESSION (else its latest). Ratings:
 Re-runs update the IMPORTED SCORE in place and add nothing twice.
 """
 
-import math
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
@@ -39,25 +37,22 @@ from mediary.imports.library_match import (
 )
 from mediary.imports.links import ImportLink, load_links
 from mediary.imports.matching import MatchSettings, load_match_settings, normalise_title
-from mediary.imports.report import ImportReport
-from mediary.imports.review import (
-    ImportReviewItem,
-    ReviewKind,
-    ReviewState,
-    queue_review,
-    reopen,
+from mediary.imports.ratings import (
+    ScoredRow,
+    ScoreSource,
+    apply_rating,
+    conflict_ratings,
+    set_imported_score,
 )
+from mediary.imports.ratings import to_rating as shared_to_rating
+from mediary.imports.report import ImportReport
+from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState, queue_review
 from mediary.imports.saved_pages import glitchwave, hltb, metacritic
 from mediary.imports.saved_pages.page import SavedRating
 from mediary.imports.saved_pages.settings import SiteSpec, load_saved_pages_settings, site_spec
 from mediary.library.enums import Medium
-from mediary.library.models import Entry, EntrySession, ImportedScore, Work, WorkExternalId
-from mediary.library.rules import (
-    MAX_RATING,
-    MIN_RATING,
-    latest_session,
-    representative_ratings,
-)
+from mediary.library.models import Entry, EntrySession, Work, WorkExternalId
+from mediary.library.rules import latest_session, representative_ratings
 
 MEDIUM = Medium.GAME
 
@@ -67,6 +62,8 @@ PARSERS: Mapping[str, Callable[[str], list[SavedRating]]] = {
     hltb.SITE: hltb.parse,
 }
 SITES = tuple(PARSERS)
+
+__all__ = ["SITES", "conflict_ratings", "read_saved_pages", "run_import", "to_rating"]
 
 
 class SavedPagesError(Exception):
@@ -109,54 +106,19 @@ def read_saved_pages(site: str, path: Path) -> list[SavedRating]:
 # --- pure rules ------------------------------------------------------------------------
 
 
+def score_source(spec: SiteSpec) -> ScoreSource:
+    return ScoreSource(
+        importer=spec.name,
+        label=spec.label,
+        scale_min=spec.scale_min,
+        scale_max=spec.scale_max,
+        zero_unrated=spec.zero_unrated,
+    )
+
+
 def to_rating(value: float, spec: SiteSpec) -> int | None:
     """A site score → the stored 1-10 (half stars), rounded half up; None = not rated."""
-    if value == 0 and spec.zero_unrated:
-        return None
-    rating = math.floor(value * MAX_RATING / spec.scale_max + 0.5)
-    return min(max(rating, MIN_RATING), MAX_RATING)
-
-
-def stars_text(rating: int) -> str:
-    return f"{rating / 2:g} ★"
-
-
-def decided_site_rating(decision: ImportReviewItem) -> int | None:
-    """The site's rating when the conflict was queued (candidate 1; candidate 0 is the
-    library's own)."""
-    if len(decision.candidates) < 2:
-        return None
-    rating = decision.candidates[1].get("rating")
-    return rating if isinstance(rating, int) else None
-
-
-def conflict_ratings(choice: Mapping[str, Any]) -> tuple[int, int, bool] | None:
-    """(quality, enjoyment, unsplit) from a conflict decision: `{"fields": {...}}` takes each
-    rating from its candidate (still UNSPLIT only when both come from one candidate); a
-    picked candidate fills both."""
-    fields = choice.get("fields")
-    if isinstance(fields, Mapping):
-        quality, enjoyment = fields.get("quality"), fields.get("enjoyment")
-        if not isinstance(quality, Mapping) or not isinstance(enjoyment, Mapping):
-            return None
-        picked: tuple[Any, Any, bool] = (
-            quality.get("rating"),
-            enjoyment.get("rating"),
-            quality == enjoyment,
-        )
-    else:
-        rating = choice.get("rating")
-        picked = (rating, rating, True)
-    quality, enjoyment, unsplit = picked
-    if not (_valid_rating(quality) and _valid_rating(enjoyment)):
-        return None
-    return int(quality), int(enjoyment), unsplit
-
-
-def _valid_rating(value: object) -> bool:
-    return (
-        isinstance(value, int) and not isinstance(value, bool) and MIN_RATING <= value <= MAX_RATING
-    )
+    return shared_to_rating(value, score_source(spec))
 
 
 # --- the import ------------------------------------------------------------------------
@@ -171,6 +133,7 @@ class _Run:
         self.db = db
         self.report = report
         self.spec = spec
+        self.source = score_source(spec)
         self.match_settings = match_settings
         self.links = load_links(db, spec.name)
         self.decisions = {
@@ -293,88 +256,19 @@ class _Run:
 
     def _score(self, session: EntrySession, row: SavedRating) -> bool:
         assert row.value is not None
-        score = next((s for s in session.imported_scores if s.source == self.spec.name), None)
-        if score is None:
-            session.imported_scores.append(
-                ImportedScore(
-                    source=self.spec.name,
-                    value=row.value,
-                    scale_min=self.spec.scale_min,
-                    scale_max=self.spec.scale_max,
-                    rated_on=row.rated_on,
-                )
-            )
-            return True
-        changed = False
-        if score.value != row.value:
-            score.value = row.value
-            changed = True
-        if row.rated_on is not None and score.rated_on != row.rated_on:
-            score.rated_on = row.rated_on
-            changed = True
-        return changed
+        return set_imported_score(session, self.source, row.value, row.rated_on)
 
     def _ratings(self, session: EntrySession, row: SavedRating, rating: int) -> bool:
-        if session.quality is None and session.enjoyment is None:
-            session.quality = session.enjoyment = rating
-            session.unsplit = True
-            self.report.count("ratings set")
-            return True
-        if (session.quality, session.enjoyment) == (rating, rating):
-            return False
-        if not session.unsplit:
-            self.report.count("your own ratings kept")
-            return False
-        decision = self.decisions.get((ReviewKind.CONFLICT, row.key))
-        if decision is not None and decision.state is not ReviewState.OPEN:
-            if decided_site_rating(decision) == rating:
-                return self._apply_conflict(session, decision, row)
-            # The site's score changed since the decision: ask again (K.9).
-            reopen(decision)
-            self.report.count("changed site ratings reopened")
-        self._queue_conflict(session, row, rating)
-        return False
-
-    def _queue_conflict(self, session: EntrySession, row: SavedRating, rating: int) -> None:
-        current = session.quality if session.quality is not None else session.enjoyment
-        assert current is not None and row.value is not None
-        origin = ", ".join(
-            sorted({s.source for s in session.imported_scores if s.source != self.spec.name})
-        )
-        candidates = [
-            {"source": origin or "Mediary", "value": stars_text(current), "rating": current},
-            {
-                "source": self.spec.label,
-                "value": f"{stars_text(rating)} ({row.value:g} of {self.spec.scale_max:g})",
-                "rating": rating,
-            },
-        ]
-        queue_review(
-            self.db,
-            importer=self.spec.name,
-            kind=ReviewKind.CONFLICT,
-            source_key=row.key,
-            title=f"{row.title}: rating",
+        assert row.value is not None
+        scored = ScoredRow(
+            key=row.key,
+            title=row.title,
+            value=row.value,
+            rating=rating,
             payload={"site": self.spec.label, "site_id": row.key, "title": row.title},
-            candidates=candidates,
         )
-        self.report.count("rating conflicts sent to review")
-
-    def _apply_conflict(
-        self, session: EntrySession, decision: ImportReviewItem, row: SavedRating
-    ) -> bool:
-        if decision.state in (ReviewState.UNMATCHED, ReviewState.CONFIRMED) or not decision.choice:
-            return False  # keep the current ratings (candidate 0)
-        picked = conflict_ratings(decision.choice)
-        if picked is None:
-            self.report.warn(f"{row.title!r}: the review decision has no usable rating")
-            return False
-        quality, enjoyment, unsplit = picked
-        if (session.quality, session.enjoyment, session.unsplit) == picked:
-            return False
-        session.quality, session.enjoyment, session.unsplit = quality, enjoyment, unsplit
-        self.report.count("review decisions applied")
-        return True
+        decision = self.decisions.get((ReviewKind.CONFLICT, row.key))
+        return apply_rating(self.db, session, self.source, scored, decision, self.report)
 
 
 def run_import(

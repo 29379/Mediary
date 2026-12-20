@@ -435,6 +435,90 @@
         }
       }
     },
+    "/api/imports/letterboxd": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Import Letterboxd",
+        "description": "Import the Letterboxd export ZIP (or its unpacked folder) into the films (a job; its\nresult is the ImportReport). New films then get TMDB metadata and a poster; unsure\nmatches and rating conflicts go to IMPORT REVIEW.",
+        "operationId": "import_letterboxd_api_imports_letterboxd_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilmImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/filmweb": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Import Filmweb",
+        "description": "Import the CSV made with `filmweb-export` into the films (a job; its result is the\nImportReport). New films then get TMDB metadata and a poster; unsure matches and rating\nconflicts go to IMPORT REVIEW.",
+        "operationId": "import_filmweb_api_imports_filmweb_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilmImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entries/{entry_id}/cover/fetch": {
       "post": {
         "tags": [
@@ -6151,6 +6235,24 @@
           "session_id"
         ],
         "title": "FavouriteIn"
+      },
+      "FilmImport": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "FilmImport"
       },
       "GroupOut": {
         "properties": {

@@ -1,0 +1,24 @@
+# The CSV the user makes with the community tool `filmweb-export` (Mediary never contacts
+# Filmweb, Q10). The tool's headers may change, so each column lists the header names it may
+# have (the first one present wins; case is ignored). Defaults from the design tree's notes
+# (pl_title, original_title, year, user_rating 1-10, date, favourite), NOT yet checked
+# against a real file: add the real header here if a column isn't found.
+
+label = "Filmweb"
+scale_min = 1
+scale_max = 10
+zero_unrated = true                     # 0 / empty = not rated
+favourite_values = ["1", "true", "yes", "tak", "t", "y", "x", "♥", "❤"]
+delimiters = ",;\t"                     # detected from the header line
+
+# Columns that must be present; a title column (Polish or original) is required too.
+required = ["id", "rating"]
+
+[columns]
+id = ["id", "film_id", "movie_id", "filmweb_id", "entity_id"]
+polish_title = ["pl_title", "title_pl", "polish_title", "title"]
+original_title = ["original_title", "title_original", "originaltitle", "original"]
+year = ["year", "release_year"]
+rating = ["user_rating", "rating", "rate", "vote", "user_vote"]
+date = ["date", "timestamp", "vote_date", "user_vote_date", "rated_at", "view_date"]
+favourite = ["favourite", "favorite", "fav", "is_favourite", "is_favorite"]

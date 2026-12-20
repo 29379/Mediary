@@ -201,6 +201,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/imports/letterboxd': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Letterboxd
+     * @description Import the Letterboxd export ZIP (or its unpacked folder) into the films (a job; its
+     *     result is the ImportReport). New films then get TMDB metadata and a poster; unsure
+     *     matches and rating conflicts go to IMPORT REVIEW.
+     */
+    post: operations['import_letterboxd_api_imports_letterboxd_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/imports/filmweb': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Filmweb
+     * @description Import the CSV made with `filmweb-export` into the films (a job; its result is the
+     *     ImportReport). New films then get TMDB metadata and a poster; unsure matches and rating
+     *     conflicts go to IMPORT REVIEW.
+     */
+    post: operations['import_filmweb_api_imports_filmweb_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/cover/fetch': {
     parameters: {
       query?: never;
@@ -2027,6 +2071,16 @@ export interface components {
       period_id?: string | null;
       /** Replace Session Id */
       replace_session_id?: string | null;
+    };
+    /** FilmImport */
+    FilmImport: {
+      /** Path */
+      path: string;
+      /**
+       * Dry Run
+       * @default false
+       */
+      dry_run: boolean;
     };
     /** GroupOut */
     GroupOut: {
@@ -3971,6 +4025,72 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['SavedPagesImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_letterboxd_api_imports_letterboxd_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FilmImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_filmweb_api_imports_filmweb_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FilmImport'];
       };
     };
     responses: {

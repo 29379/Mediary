@@ -1,0 +1,36 @@
+# The Letterboxd export ZIP (letterboxd.com → Settings → Data → Export your data).
+# File names and headers as documented at planning time (design tree, 16/12/2026). NOT yet
+# checked against a real export: if Letterboxd renames a header, change it here.
+# Only these files are read (from the top of the ZIP); others (profile.csv, comments.csv,
+# lists/, likes/, deleted/, orphaned/ ...) are ignored.
+
+label = "Letterboxd"
+scale_min = 0.5
+scale_max = 5
+rewatch_values = ["Yes", "yes", "TRUE", "true", "1"]
+date_format = "%Y-%m-%d"
+
+[files]
+watched = "watched.csv"
+ratings = "ratings.csv"
+diary = "diary.csv"
+reviews = "reviews.csv"
+watchlist = "watchlist.csv"
+
+[columns]
+date = "Date"
+name = "Name"
+year = "Year"
+uri = "Letterboxd URI"
+rating = "Rating"
+rewatch = "Rewatch"
+watched_date = "Watched Date"
+review = "Review"
+
+# Columns each file must have (by the keys above); a file without one is an error.
+[required]
+watched = ["name", "year", "uri"]
+ratings = ["date", "name", "year", "uri", "rating"]
+diary = ["name", "year", "uri", "rating", "rewatch", "watched_date"]
+reviews = ["name", "year", "uri", "review", "watched_date"]
+watchlist = ["name", "year", "uri"]

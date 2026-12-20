@@ -7,7 +7,15 @@ from pydantic import BaseModel, PositiveInt
 
 from mediary.api.deps import Jobs
 from mediary.covers.storage import CoverStore
-from mediary.imports import enrichment, saved_pages, side_dataset, spreadsheet, steam_owned
+from mediary.imports import (
+    enrichment,
+    filmweb,
+    letterboxd,
+    saved_pages,
+    side_dataset,
+    spreadsheet,
+    steam_owned,
+)
 from mediary.jobs import JobContext
 from mediary.library.enums import Medium
 from mediary.metadata.registry import SOURCE_MEDIA
@@ -127,3 +135,48 @@ def import_saved_pages(body: SavedPagesImport, request: Request, jobs: Jobs) -> 
         return report.as_result()
 
     return JobStarted(job_id=jobs.submit(f"import:{body.site}", run))
+
+
+class FilmImport(BaseModel):
+    path: str  # the export file on the PC running the server
+    dry_run: bool = False
+
+
+@router.post("/letterboxd", status_code=status.HTTP_202_ACCEPTED)
+def import_letterboxd(body: FilmImport, request: Request, jobs: Jobs) -> JobStarted:
+    """Import the Letterboxd export ZIP (or its unpacked folder) into the films (a job; its
+    result is the ImportReport). New films then get TMDB metadata and a poster; unsure
+    matches and rating conflicts go to IMPORT REVIEW."""
+    path = Path(body.path)
+    if not path.exists():
+        raise HTTPException(422, f"no file or folder at {body.path}")
+    sessions = request.app.state.sessions
+    settings = request.app.state.settings
+
+    def run(context: JobContext) -> dict[str, Any]:
+        report = letterboxd.run_letterboxd_import(
+            sessions, settings, path, dry_run=body.dry_run, progress=context.report
+        )
+        return report.as_result()
+
+    return JobStarted(job_id=jobs.submit("import:letterboxd", run))
+
+
+@router.post("/filmweb", status_code=status.HTTP_202_ACCEPTED)
+def import_filmweb(body: FilmImport, request: Request, jobs: Jobs) -> JobStarted:
+    """Import the CSV made with `filmweb-export` into the films (a job; its result is the
+    ImportReport). New films then get TMDB metadata and a poster; unsure matches and rating
+    conflicts go to IMPORT REVIEW."""
+    path = Path(body.path)
+    if not path.is_file():
+        raise HTTPException(422, f"no file at {body.path}")
+    sessions = request.app.state.sessions
+    settings = request.app.state.settings
+
+    def run(context: JobContext) -> dict[str, Any]:
+        report = filmweb.run_filmweb_import(
+            sessions, settings, path, dry_run=body.dry_run, progress=context.report
+        )
+        return report.as_result()
+
+    return JobStarted(job_id=jobs.submit("import:filmweb", run))

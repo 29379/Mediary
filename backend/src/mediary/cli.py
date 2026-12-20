@@ -20,7 +20,15 @@ from mediary.db import (
 )
 from mediary.export import backup_database
 from mediary.export.backups import backups_dir
-from mediary.imports import enrichment, saved_pages, side_dataset, spreadsheet, steam_owned
+from mediary.imports import (
+    enrichment,
+    filmweb,
+    letterboxd,
+    saved_pages,
+    side_dataset,
+    spreadsheet,
+    steam_owned,
+)
 from mediary.imports.report import ImportReport
 from mediary.library.enums import Medium
 from mediary.library.seed import seed_periods, seed_platforms
@@ -151,6 +159,36 @@ def _import_saved_pages(args: argparse.Namespace) -> None:
         print(f"  to review: {row.title} ({row.reason})")
 
 
+def _import_films(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+    run = (
+        letterboxd.run_letterboxd_import
+        if args.importer == "letterboxd"
+        else filmweb.run_filmweb_import
+    )
+
+    def progress(share: float, title: str) -> None:
+        print(f"[{share:4.0%}] {title}", flush=True)
+
+    try:
+        require_migrated(engine)
+        report = run(
+            session_factory(engine),
+            settings,
+            Path(args.path),
+            dry_run=args.dry_run,
+            progress=progress if args.verbose else None,
+        )
+    except (NotMigratedError, letterboxd.LetterboxdError, filmweb.FilmwebError) as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    _print_report(report)
+    for row in report.unmatched:
+        print(f"  to review: {row.title} ({row.reason})")
+
+
 def _enrich(args: argparse.Namespace) -> None:
     settings = load_settings()
     engine = create_db_engine(database_url(settings.data_dir))
@@ -273,6 +311,15 @@ def build_parser() -> argparse.ArgumentParser:
     pages.add_argument("path", help="a saved .html page, or a folder of them")
     pages.add_argument("--dry-run", action="store_true", help="report only, change nothing")
     pages.set_defaults(handler=_import_saved_pages)
+    for name, what, path_help in (
+        ("letterboxd", "films from the Letterboxd export ZIP", "the export .zip (or its folder)"),
+        ("filmweb", "films from the filmweb-export CSV", "the .csv file"),
+    ):
+        films = importers.add_parser(name, help=what)
+        films.add_argument("path", help=path_help)
+        films.add_argument("--dry-run", action="store_true", help="report only, change nothing")
+        films.add_argument("--verbose", action="store_true", help="print progress as it goes")
+        films.set_defaults(handler=_import_films)
     enrich = commands.add_parser(
         "enrich", help="match unmatched games to metadata sources (unsure ones → import review)"
     )

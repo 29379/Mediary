@@ -64,4 +64,9 @@ describe('itemMedium', () => {
     expect(itemMedium('enrichment', { medium: 'nonsense' })).toBe('game');
     expect(itemMedium('unknown', {})).toBeNull();
   });
+
+  it('knows the film importers', () => {
+    expect(itemMedium('letterboxd', {})).toBe('film');
+    expect(itemMedium('filmweb', {})).toBe('film');
+  });
 });
