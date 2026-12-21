@@ -28,3 +28,8 @@ def valid_ids(ids: Mapping[str, str], warn: Warn | None = None) -> dict[str, str
             message = f"dropped a malformed {source} ID: {value[:80]!r}"
             (warn or log.warning)(message)
     return kept
+
+
+def id_sources() -> list[str]:
+    """The SOURCES with their own ID pattern: what the external-ID editor offers."""
+    return sorted(name for name in load_security_settings().external_ids if name != "default")

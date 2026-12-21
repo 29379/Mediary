@@ -6,6 +6,8 @@ export const LIBRARY_KEY = ['library'] as const;
 export const ENTRY_KEY = 'entry';
 export const HALL_OF_FAME_KEY = 'hall-of-fame';
 export const DASHBOARDS_KEY = 'dashboards';
+export const IMPORT_REVIEW_KEY = ['import-review'] as const;
+export const COVERS_KEY = 'covers';
 
 /** Everything derived from entries, sessions and the HALL OF FAME. */
 export const LIBRARY_DATA_KEYS: readonly (readonly unknown[])[] = [

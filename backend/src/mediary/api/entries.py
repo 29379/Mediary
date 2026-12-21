@@ -16,16 +16,18 @@ from sqlalchemy.orm import Session
 
 from mediary.api.covers import CoverOut
 from mediary.api.deps import Db, Jobs
+from mediary.api.imports import JobStarted
 from mediary.covers import service as covers
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.imports import refresh
 from mediary.jobs import JobContext
-from mediary.library import service
+from mediary.library import locks, service
 from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status, Want
 from mediary.library.listing import build_item, cover_urls
 from mediary.library.media import load_media_settings
 from mediary.library.merge import MergeError, merge_entries
 from mediary.library.models import Copy, Entry, EntrySession
+from mediary.library.quick_add import run_complete_entry
 from mediary.library.rules import latest_session, rating_to_stars, representative_ratings
 from mediary.preferences.service import display_title, load_preferences
 
@@ -56,8 +58,12 @@ class WorkOut(BaseModel):
     release_precision: DatePrecision
     length: float | None
     length_unit: str
-    details: dict[str, Any]
+    details: dict[str, Any]  # without the lock bookkeeping
     external_ids: list[ExternalIdOut]
+    # Locked fields (edited by hand; `original_title`, `polish_title`, `release_date`,
+    # `length`, `ids:<source>`) → the fetched value "Revert to fetched" restores (a release
+    # date as `{date, precision}`; null for an ID).
+    locks: dict[str, Any]
 
 
 class ImportedScoreOut(BaseModel):
@@ -213,7 +219,8 @@ def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
             release_precision=work.release_precision,
             length=work.length,
             length_unit=load_media_settings()[work.medium].length_unit,
-            details=work.details,
+            details=locks.public_details(work.details),
+            locks=locks.locks(work),
             external_ids=[
                 ExternalIdOut(
                     source=i.source, value=i.value, url=service.external_link(i.source, i.value)
@@ -446,6 +453,23 @@ def merge_entry(entry_id: uuid.UUID, body: MergeIn, db: Db) -> MergeOut:
     except MergeError as error:
         raise HTTPException(422, str(error)) from error
     return MergeOut(entry=entry_out(db, target.id), moved=report.moved, kept=report.kept)
+
+
+@router.post("/{entry_id}/enrich", status_code=202)
+def enrich_entry(entry_id: uuid.UUID, db: Db, request: Request, jobs: Jobs) -> JobStarted:
+    """Enrich / refresh (stage 29): a job asks every SOURCE of the WORK's MEDIUM again,
+    replaces the details they give and fills empty fields (locked fields stay as edited),
+    then fetches a cover if there is none. Unsure matches go to IMPORT REVIEW."""
+    entry = _entry(db, entry_id)
+    work_id = entry.work_id
+    sessions, settings = request.app.state.sessions, request.app.state.settings
+
+    def run(context: JobContext) -> dict[str, Any]:
+        return run_complete_entry(
+            sessions, settings, work_id, entry_id, context.report, manual=True
+        )
+
+    return JobStarted(job_id=jobs.submit("enrich", run))
 
 
 # --- Sessions --------------------------------------------------------------------------------

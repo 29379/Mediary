@@ -2050,6 +2050,50 @@
         }
       }
     },
+    "/api/entries/{entry_id}/enrich": {
+      "post": {
+        "tags": [
+          "entries"
+        ],
+        "summary": "Enrich Entry",
+        "description": "Enrich / refresh (stage 29): a job asks every SOURCE of the WORK's MEDIUM again,\nreplaces the details they give and fills empty fields (locked fields stay as edited),\nthen fetches a cover if there is none. Unsure matches go to IMPORT REVIEW.",
+        "operationId": "enrich_entry_api_entries__entry_id__enrich_post",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entries/{entry_id}/sessions": {
       "post": {
         "tags": [
@@ -2483,6 +2527,183 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/works/id-sources": {
+      "get": {
+        "tags": [
+          "works"
+        ],
+        "summary": "List Id Sources",
+        "description": "The SOURCES an external ID can be added for (each has its own ID pattern).",
+        "operationId": "list_id_sources_api_works_id_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response List Id Sources Api Works Id Sources Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/works/{work_id}": {
+      "patch": {
+        "tags": [
+          "works"
+        ],
+        "summary": "Update Work",
+        "description": "Edit the title, Polish title, release date (+ precision) or LENGTH; each sent field is\nlocked against enrichment, the refresh and importers.",
+        "operationId": "update_work_api_works__work_id__patch",
+        "parameters": [
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Work Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid value"
+          }
+        }
+      }
+    },
+    "/api/works/{work_id}/external-ids": {
+      "put": {
+        "tags": [
+          "works"
+        ],
+        "summary": "Set External Ids",
+        "description": "Replace the external IDs (add / change / remove). An ID must match its SOURCE's\npattern (422); one another WORK has answers 409 with that entry.",
+        "operationId": "set_external_ids_api_works__work_id__external_ids_put",
+        "parameters": [
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Work Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalIdsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "invalid ID"
+          }
+        }
+      }
+    },
+    "/api/works/{work_id}/revert": {
+      "post": {
+        "tags": [
+          "works"
+        ],
+        "summary": "Revert Field",
+        "description": "\"Revert to fetched\": the field gets its fetched value back and is unlocked.",
+        "operationId": "revert_field_api_works__work_id__revert_post",
+        "parameters": [
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Work Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevertIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "not a lockable field"
           }
         }
       }
@@ -6198,6 +6419,23 @@
         ],
         "title": "ExternalIdOut"
       },
+      "ExternalIdsIn": {
+        "properties": {
+          "external_ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "External Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "external_ids"
+        ],
+        "title": "ExternalIdsIn",
+        "description": "The WORK's external IDs as they should be: source → ID."
+      },
       "FavouriteIn": {
         "properties": {
           "session_id": {
@@ -7937,6 +8175,20 @@
         ],
         "title": "Resolution",
         "description": "`pick` needs one of: `candidate_index`; `candidate`, a hit from a manual search\n(`GET /api/search`), added to the item's candidates; or, for a conflict, `fields`,\nwhich candidate fills each field (e.g. `{\"quality\": 0, \"enjoyment\": 1}`)."
+      },
+      "RevertIn": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "title": "RevertIn",
+        "description": "A locked field: `original_title`, `polish_title`, `release_date`, `length` or\n`ids:<source>`."
       },
       "ReviewAction": {
         "type": "string",
@@ -11149,6 +11401,11 @@
             },
             "type": "array",
             "title": "External Ids"
+          },
+          "locks": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Locks"
           }
         },
         "type": "object",
@@ -11163,9 +11420,74 @@
           "length",
           "length_unit",
           "details",
-          "external_ids"
+          "external_ids",
+          "locks"
         ],
         "title": "WorkOut"
+      },
+      "WorkPatch": {
+        "properties": {
+          "original_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Title"
+          },
+          "polish_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polish Title"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_precision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatePrecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "length": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length"
+          }
+        },
+        "type": "object",
+        "title": "WorkPatch",
+        "description": "Only the fields sent change, and each one sent is locked. A release date without a\nprecision means `day`; `release_date: null` makes it unknown."
       },
       "YearInReviewOut": {
         "properties": {

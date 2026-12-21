@@ -29,6 +29,7 @@ from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.hall_of_fame.service import renumber_all_time, renumber_period
 from mediary.imports.links import ImportLink
 from mediary.imports.review import ImportReviewItem
+from mediary.library import locks
 from mediary.library.enums import DatePrecision, Status, Want
 from mediary.library.models import Entry, EntrySession, WorkExternalId
 from mediary.library.service import delete_entry
@@ -85,13 +86,14 @@ def _merge_work(db: Session, source: Entry, target: Entry, report: MergeReport) 
     db.flush()  # the unique (source, value) pairs are free now
     kept.external_ids.extend(WorkExternalId(source=s, value=v) for s, v in moving)
     report.count("external IDs", len(moving))
+    # The kept WORK's locked fields stay as the user edited them (`mediary.library.locks`).
     if kept.polish_title is None and gone.polish_title is not None:
-        kept.polish_title = gone.polish_title
+        locks.write(kept, "polish_title", gone.polish_title)
     if kept.release_precision is DatePrecision.UNKNOWN and gone.release_date is not None:
-        kept.release_date, kept.release_precision = gone.release_date, gone.release_precision
-    if kept.length is None:
-        kept.length = gone.length
-    kept.details = {**gone.details, **kept.details}
+        locks.write(kept, "release_date", (gone.release_date, gone.release_precision))
+    if kept.length is None and gone.length is not None:
+        locks.write(kept, "length", gone.length)
+    kept.details = {**locks.public_details(gone.details), **kept.details}
 
 
 def _merge_entry_fields(source: Entry, target: Entry, report: MergeReport) -> None:

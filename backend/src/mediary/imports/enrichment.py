@@ -18,7 +18,7 @@ matched WORKS are skipped, and repeated searches come from the HTTP cache.
 import logging
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import partial
 from typing import Any
@@ -39,7 +39,14 @@ from mediary.imports.matching import (
     work_with_shared_id,
 )
 from mediary.imports.report import ImportReport
-from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState, queue_review
+from mediary.imports.review import (
+    ImportReviewItem,
+    ReviewKind,
+    ReviewState,
+    queue_review,
+    reopen,
+)
+from mediary.library import locks
 from mediary.library.enums import DatePrecision, Medium
 from mediary.library.media import load_media_settings
 from mediary.library.models import Work, WorkExternalId
@@ -61,6 +68,7 @@ log = logging.getLogger(__name__)
 
 type Progress = Callable[[float, str], None]
 type Runner = Callable[..., ImportReport]
+type Kept = Callable[[str], None]
 
 
 @dataclass(frozen=True)
@@ -204,6 +212,28 @@ class Enricher:
         outcome.length = self.find_length(work, known)
         return outcome
 
+    def refresh(self, work: WorkSnapshot) -> Outcome:
+        """A manual Enrich / refresh: the details of every SOURCE the WORK has an ID for
+        (`lookup`), then a search of the SOURCES it still has no ID from."""
+        outcome = self.lookup(work)
+        known = dict(work.local.external_ids)
+        for candidate in outcome.accepted:
+            for name, value in candidate.external_ids.items():
+                known.setdefault(name, value)
+        rest = [source for source in self.sources if source.name not in known]
+        if rest:
+            local = LocalWork(work.local.title, work.local.year, work.local.polish_title, known)
+            more = Enricher(rest, None, self.settings, self.id_index).search(
+                replace(work, local=local)
+            )
+            outcome.accepted.extend(more.accepted)
+            outcome.reasons.extend(more.reasons)
+            outcome.errors.extend(more.errors)
+            outcome.duplicates.extend(more.duplicates)
+            if not outcome.accepted:
+                outcome.review = more.review
+        return outcome
+
     def accept(
         self,
         work: WorkSnapshot,
@@ -279,42 +309,44 @@ def _store(
     outcome: Outcome,
     settings: MatchSettings,
     index: dict[tuple[str, str], uuid.UUID],
+    *,
+    overwrite: bool = False,
+    kept: Kept | None = None,
 ) -> bool:
-    """Write an outcome's IDs and missing metadata onto `work`. Returns whether it changed."""
+    """Write an outcome's IDs and missing metadata onto `work`. Returns whether it changed.
+    Locked fields keep the user's value (`mediary.library.locks`). `overwrite` (a manual
+    Enrich / refresh) replaces the SOURCE-owned details the SOURCES give, as the A5 refresh
+    does; the Polish title, release date and LENGTH are still only filled (or a year
+    refined), since they may be the user's own (e.g. the sheet's hours)."""
     changed = False
     found = [*outcome.accepted, *([outcome.length] if outcome.length else [])]
-    have = {external.source for external in work.external_ids}
     for candidate in found:
         for source, value in candidate.external_ids.items():
-            if source in have or (source, value) in index:
+            if not locks.may_add_id(work, source) or (source, value) in index:
                 continue
             work.external_ids.append(WorkExternalId(source=source, value=value))
             index[(source, value)] = work.id
-            have.add(source)
             changed = True
-    if work.polish_title is None:
-        polish = next((c.polish_title for c in outcome.accepted if c.polish_title), None)
-        if polish is not None:
-            work.polish_title = polish
-            changed = True
+    polish = next((c.polish_title for c in outcome.accepted if c.polish_title), None)
+    if polish is not None and work.polish_title is None:
+        changed |= locks.write(work, "polish_title", polish, kept)
     release = best_release(outcome.accepted)
     if release is not None and _better_date(work, release):
-        work.release_date = release.release_date
-        work.release_precision = release.release_precision
-        changed = True
+        dated = (release.release_date, release.release_precision)
+        changed |= locks.write(work, "release_date", dated, kept)
     details = dict(work.details)
     for key in settings.detail_keys:
         detail = next((c.details[key] for c in outcome.accepted if c.details.get(key)), None)
-        if key not in details and detail is not None:
+        if detail is not None and (overwrite or key not in details):
             details[key] = detail
     if details != work.details:
         work.details = details
         changed = True
     length_hit = outcome.found_length()
-    if work.length is None and length_hit is not None and length_hit.length_hours:
-        unit = load_media_settings()[work.medium]
-        work.length = length_from_hours(length_hit.length_hours, unit)
-        changed = True
+    hours = length_hit.length_hours if length_hit is not None else None
+    if hours and work.length is None:
+        length = length_from_hours(hours, load_media_settings()[work.medium])
+        changed |= locks.write(work, "length", length, kept)
     db.flush()
     return changed
 
@@ -430,9 +462,15 @@ def enrich_work(
     work_id: uuid.UUID,
     *,
     settings: MatchSettings | None = None,
+    manual: bool = False,
 ) -> ImportReport:
     """Enrich one WORK (after QUICK-ADD). With an ID from a matching SOURCE, those SOURCES'
-    details fill the gaps; without one (a manual entry), it is searched like in a full run."""
+    details fill the gaps; without one (a manual entry), it is searched like in a full run.
+
+    `manual` is the entry page's Enrich / refresh (stage 29): every SOURCE is asked (by ID,
+    then a search of those without one, even after "keep unmatched"), and the details they
+    give replace the stored ones (as the A5 refresh does); titles, dates and LENGTH are filled
+    only when empty, and locked fields stay as edited."""
     settings = settings or load_match_settings()
     report = ImportReport(importer=IMPORTER)
     with sessions() as db:
@@ -453,8 +491,76 @@ def enrich_work(
     report.read = 1
     enricher = Enricher(sources, length_source, settings, index)
     has_id = bool({source.name for source in sources} & work.local.external_ids.keys())
-    _enrich_one(sessions, enricher, work, decision, settings, report, lookup=has_id)
+    if manual:
+        _refresh_one(sessions, enricher, work, decision, settings, report, has_id=has_id)
+    else:
+        _enrich_one(sessions, enricher, work, decision, settings, report, lookup=has_id)
     return report
+
+
+def _refresh_one(
+    sessions: sessionmaker[Session],
+    enricher: Enricher,
+    work: WorkSnapshot,
+    decision: ImportReviewItem | None,
+    settings: MatchSettings,
+    report: ImportReport,
+    *,
+    has_id: bool,
+) -> None:
+    """The manual Enrich / refresh of one WORK (`enrich_work(..., manual=True)`)."""
+    title = work.local.title
+    chosen = decision.choice if decision is not None else None
+    if has_id:
+        outcome = enricher.refresh(work)
+    elif chosen is not None:
+        outcome = enricher.apply_choice(work, chosen)
+    else:
+        outcome = enricher.search(work)
+    for duplicate in outcome.duplicates:
+        report.warn(f"{title!r}: possible duplicate: {duplicate}")
+        report.count("possible duplicates")
+    if not outcome.accepted and outcome.errors:
+        report.warn(f"{title!r}: {'; '.join(outcome.errors)}; nothing changed")
+        report.skipped += 1
+        return
+    with sessions.begin() as db:
+        row = db.get(Work, work.id, options=[selectinload(Work.external_ids)])
+        if row is None:  # deleted while the job ran
+            report.skipped += 1
+            return
+        changed = _store(
+            db, row, outcome, settings, enricher.id_index, overwrite=True, kept=report.count
+        )
+        item = db.scalar(
+            select(ImportReviewItem).where(
+                ImportReviewItem.importer == IMPORTER,
+                ImportReviewItem.source_key == str(work.id),
+            )
+        )
+        if outcome.accepted:
+            report.count("refreshed from sources")
+            if item is not None:
+                db.delete(item)  # answered by this match
+        else:
+            if item is not None and item.state is not ReviewState.OPEN:
+                reopen(item)  # asked again: the user changed something (e.g. the title)
+            queue_review(
+                db,
+                importer=IMPORTER,
+                kind=ReviewKind.MATCH,
+                source_key=str(work.id),
+                title=title,
+                payload=review_payload(work),
+                candidates=[candidate_payload(scored) for scored in outcome.review],
+            )
+            report.count("sent to review")
+            if not outcome.review:
+                report.add_unmatched(str(work.id), title, NO_CANDIDATE)
+    if changed:
+        report.updated += 1
+    else:
+        report.skipped += 1
 
 
 def _enrich_one(

@@ -9,10 +9,13 @@ import {
   type HofConflict,
   type Medium,
 } from '../../shared/api/client.ts';
+import { useJobTask } from '../../shared/api/jobs.ts';
 import {
+  COVERS_KEY,
   DASHBOARDS_KEY,
   ENTRY_KEY,
   HALL_OF_FAME_KEY,
+  IMPORT_REVIEW_KEY,
   LIBRARY_DATA_KEYS,
   LIBRARY_KEY,
   refreshLibraryData,
@@ -215,5 +218,59 @@ export function useHofActions(entry: EntryOut) {
     pending: mutation.isPending,
     error: mutation.error,
     resetError: mutation.reset,
+  };
+}
+
+/** The SOURCES an external ID can be typed for (each has an ID pattern on the server). */
+export function useIdSources() {
+  return useQuery({
+    queryKey: ['works', 'id-sources'],
+    queryFn: ({ signal }) => apiRequest('get', '/api/works/id-sources', { signal }),
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * WORK edits (title, Polish title, release, LENGTH, external IDs, Revert to fetched, stage 29):
+ * the returned entry replaces the cached one; the library, HALL OF FAME, dashboards and IMPORT
+ * REVIEW follow (titles, years and LENGTH show and sort there).
+ */
+export function useWorkWrite(entryId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (task: () => Promise<EntryOut>) => task(),
+    onSuccess: (entry) => {
+      client.setQueryData(entryKey(entryId), entry);
+    },
+    onSettled: () =>
+      refreshLibraryData(client, [
+        LIBRARY_KEY,
+        [HALL_OF_FAME_KEY],
+        [DASHBOARDS_KEY],
+        IMPORT_REVIEW_KEY,
+      ]),
+  });
+}
+
+/** Enrich / refresh: a job asks every SOURCE again; when it ends, every view of the entry follows. */
+export function useEnrich(entryId: string) {
+  const client = useQueryClient();
+  const task = useJobTask(() =>
+    refreshLibraryData(client, [
+      entryKey(entryId),
+      LIBRARY_KEY,
+      [HALL_OF_FAME_KEY],
+      [DASHBOARDS_KEY],
+      IMPORT_REVIEW_KEY,
+      [COVERS_KEY],
+    ]),
+  );
+  return {
+    ...task,
+    start: () => {
+      task.run(() =>
+        apiRequest('post', '/api/entries/{entry_id}/enrich', { params: { entry_id: entryId } }),
+      );
+    },
   };
 }

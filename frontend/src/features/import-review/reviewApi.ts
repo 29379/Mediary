@@ -2,9 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiGet, apiRequest, type Medium, type Resolution } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
-import { LIBRARY_DATA_KEYS, refreshLibraryData } from '../../shared/api/queryKeys.ts';
+import {
+  IMPORT_REVIEW_KEY,
+  LIBRARY_DATA_KEYS,
+  refreshLibraryData,
+} from '../../shared/api/queryKeys.ts';
 
-export const REVIEW_KEY = ['import-review'] as const;
+export const REVIEW_KEY = IMPORT_REVIEW_KEY;
 
 /** The open IMPORT REVIEW items, oldest first. */
 export function useReviewItems() {

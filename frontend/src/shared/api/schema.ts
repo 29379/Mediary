@@ -746,6 +746,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/entries/{entry_id}/enrich': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Enrich Entry
+     * @description Enrich / refresh (stage 29): a job asks every SOURCE of the WORK's MEDIUM again,
+     *     replaces the details they give and fills empty fields (locked fields stay as edited),
+     *     then fetches a cover if there is none. Unsure matches go to IMPORT REVIEW.
+     */
+    post: operations['enrich_entry_api_entries__entry_id__enrich_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/sessions': {
     parameters: {
       query?: never;
@@ -857,6 +879,88 @@ export interface paths {
      */
     put: operations['reorder_pins_api_pins_order_put'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/works/id-sources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Id Sources
+     * @description The SOURCES an external ID can be added for (each has its own ID pattern).
+     */
+    get: operations['list_id_sources_api_works_id_sources_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/works/{work_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Update Work
+     * @description Edit the title, Polish title, release date (+ precision) or LENGTH; each sent field is
+     *     locked against enrichment, the refresh and importers.
+     */
+    patch: operations['update_work_api_works__work_id__patch'];
+    trace?: never;
+  };
+  '/api/works/{work_id}/external-ids': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set External Ids
+     * @description Replace the external IDs (add / change / remove). An ID must match its SOURCE's
+     *     pattern (422); one another WORK has answers 409 with that entry.
+     */
+    put: operations['set_external_ids_api_works__work_id__external_ids_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/works/{work_id}/revert': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Revert Field
+     * @description "Revert to fetched": the field gets its fetched value back and is unlocked.
+     */
+    post: operations['revert_field_api_works__work_id__revert_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2061,6 +2165,16 @@ export interface components {
       /** Url */
       url: string | null;
     };
+    /**
+     * ExternalIdsIn
+     * @description The WORK's external IDs as they should be: source → ID.
+     */
+    ExternalIdsIn: {
+      /** External Ids */
+      external_ids: {
+        [key: string]: string;
+      };
+    };
     /** FavouriteIn */
     FavouriteIn: {
       /**
@@ -2659,6 +2773,15 @@ export interface components {
       fields?: {
         [key: string]: number;
       } | null;
+    };
+    /**
+     * RevertIn
+     * @description A locked field: `original_title`, `polish_title`, `release_date`, `length` or
+     *     `ids:<source>`.
+     */
+    RevertIn: {
+      /** Field */
+      field: string;
     };
     /**
      * ReviewAction
@@ -3699,6 +3822,26 @@ export interface components {
       };
       /** External Ids */
       external_ids: components['schemas']['ExternalIdOut'][];
+      /** Locks */
+      locks: {
+        [key: string]: unknown;
+      };
+    };
+    /**
+     * WorkPatch
+     * @description Only the fields sent change, and each one sent is locked. A release date without a
+     *     precision means `day`; `release_date: null` makes it unknown.
+     */
+    WorkPatch: {
+      /** Original Title */
+      original_title?: string | null;
+      /** Polish Title */
+      polish_title?: string | null;
+      /** Release Date */
+      release_date?: string | null;
+      release_precision?: components['schemas']['DatePrecision'] | null;
+      /** Length */
+      length?: number | null;
     };
     /** YearInReviewOut */
     YearInReviewOut: {
@@ -5167,6 +5310,37 @@ export interface operations {
       };
     };
   };
+  enrich_entry_api_entries__entry_id__enrich_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   add_session_api_entries__entry_id__sessions_post: {
     parameters: {
       query?: never;
@@ -5468,6 +5642,134 @@ export interface operations {
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
         };
+      };
+    };
+  };
+  list_id_sources_api_works_id_sources_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': string[];
+        };
+      };
+    };
+  };
+  update_work_api_works__work_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        work_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description invalid value */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  set_external_ids_api_works__work_id__external_ids_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        work_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExternalIdsIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DuplicateResponse'];
+        };
+      };
+      /** @description invalid ID */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  revert_field_api_works__work_id__revert_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        work_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RevertIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description not a lockable field */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

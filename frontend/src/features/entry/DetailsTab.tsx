@@ -1,9 +1,8 @@
 import { useState } from 'react';
 
 import type { CopyFormat, CopyOut, EntryOut, PlatformOut, Want } from '../../shared/api/client.ts';
-import { NONE, formatNumber } from '../library/index.ts';
 import { creditsFor } from './credits.ts';
-import { formatPreciseDate } from './dates.ts';
+import { EnrichPanel, ExternalIdsEditor, WorkMetadata } from './WorkEditor.tsx';
 
 export interface DetailsActions {
   readonly setWant: (want: Want) => void;
@@ -25,59 +24,6 @@ const WANT_LABELS: Record<Want, string> = {
   physical: 'Physical',
   digital: 'Digital',
 };
-
-/** A label for a metadata key: `release_dates` → "Release dates". */
-function keyLabel(key: string): string {
-  const text = key.replace(/_/g, ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function detailText(value: unknown): string {
-  if (value === null || value === undefined || value === '') {
-    return NONE;
-  }
-  if (Array.isArray(value)) {
-    return value.map(detailText).join(', ');
-  }
-  if (typeof value === 'object') {
-    return JSON.stringify(value);
-  }
-  return String(value as string | number | boolean);
-}
-
-function Metadata({ entry }: { entry: EntryOut }) {
-  const { work } = entry;
-  const release = formatPreciseDate({
-    date: work.release_date,
-    precision: work.release_precision,
-  });
-  const rows: [string, string][] = [
-    ['Original title', work.original_title],
-    ['Polish title', work.polish_title ?? NONE],
-    ['Release', release ?? 'Unknown'],
-    [
-      'Length',
-      work.length === null ? 'Unknown' : `${formatNumber(work.length)} ${work.length_unit}`,
-    ],
-    ...Object.entries(work.details).map(([key, value]): [string, string] => [
-      keyLabel(key),
-      detailText(value),
-    ]),
-  ];
-  return (
-    <section aria-labelledby="details-metadata">
-      <h2 id="details-metadata">Metadata</h2>
-      <dl className="details-list">
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
 
 function ExternalLinks({ entry }: { entry: EntryOut }) {
   const ids = entry.work.external_ids;
@@ -112,6 +58,7 @@ function ExternalLinks({ entry }: { entry: EntryOut }) {
           ))}
         </p>
       )}
+      <ExternalIdsEditor entry={entry} />
     </section>
   );
 }
@@ -287,7 +234,8 @@ export function DetailsTab({
 }) {
   return (
     <div className="details-tab">
-      <Metadata entry={entry} />
+      <WorkMetadata entry={entry} />
+      <EnrichPanel entry={entry} />
       <ExternalLinks entry={entry} />
       <Ownership entry={entry} platforms={platforms} actions={actions} />
     </div>

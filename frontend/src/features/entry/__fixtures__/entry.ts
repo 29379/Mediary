@@ -68,6 +68,7 @@ export function makeEntry(overrides: Partial<EntryOut> = {}): EntryOut {
         { source: 'steam', value: '753640', url: 'https://store.steampowered.com/app/753640' },
         { source: 'rawg', value: 'outer-wilds', url: 'https://rawg.io/games/outer-wilds' },
       ],
+      locks: {},
     },
     priority: 2,
     pin_position: null,

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from mediary.config import Settings
 from mediary.covers.pipeline import CoverPipeline, cover_sources
+from mediary.covers.service import entry_covers
 from mediary.covers.storage import CoverStore
 from mediary.imports.enrichment import enrich_work
 from mediary.library import service
@@ -71,15 +72,29 @@ def complete_entry(
     work_id: uuid.UUID,
     entry_id: uuid.UUID,
     progress: Progress | None = None,
+    *,
+    manual: bool = False,
 ) -> dict[str, Any]:
-    """Enrich the new WORK, then fetch its cover. The result holds both outcomes."""
+    """Enrich the new WORK, then fetch its cover. The result holds both outcomes.
+
+    `manual` is the entry page's Enrich / refresh (stage 29): every SOURCE is asked and
+    its details replace the stored ones (`enrich_work(..., manual=True)`), and a cover is fetched
+    only when the entry has none."""
     if progress is not None:
         progress(0.0, "metadata")
-    report = enrich_work(sessions, sources, length_source, work_id)
+    report = enrich_work(sessions, sources, length_source, work_id, manual=manual)
+    result: dict[str, Any] = {"enrichment": report.as_result(), "cover": None}
+    if manual and _has_cover(sessions, entry_id):
+        return result
     if progress is not None:
         progress(0.5, "cover")
-    cover = pipeline.fetch(entry_id)
-    return {"enrichment": report.as_result(), "cover": cover.as_dict()}
+    result["cover"] = pipeline.fetch(entry_id).as_dict()
+    return result
+
+
+def _has_cover(sessions: sessionmaker[Session], entry_id: uuid.UUID) -> bool:
+    with sessions() as db:
+        return any(c.current and not c.rejected for c in entry_covers(db, entry_id))
 
 
 def run_complete_entry(
@@ -88,6 +103,8 @@ def run_complete_entry(
     work_id: uuid.UUID,
     entry_id: uuid.UUID,
     progress: Progress | None = None,
+    *,
+    manual: bool = False,
 ) -> dict[str, Any]:
     """`complete_entry` with the WORK's MEDIUM's real SOURCES and one HTTP client for both."""
     with sessions() as db:
@@ -108,4 +125,5 @@ def run_complete_entry(
             work_id,
             entry_id,
             progress,
+            manual=manual,
         )

@@ -328,3 +328,37 @@
   gap: 8px;
   align-items: center;
 }
+
+/* Stage 29: WORK editors on the Details tab. */
+.work-edit,
+.id-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 32rem;
+}
+
+.work-edit label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.id-locks .link-button + .link-button {
+  margin-left: 8px;
+}

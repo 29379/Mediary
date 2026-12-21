@@ -33,6 +33,7 @@ from mediary.imports.spreadsheet.mapper import (
     spread_years,
 )
 from mediary.imports.spreadsheet.reader import open_workbook
+from mediary.library import locks
 from mediary.library.enums import DatePrecision, Medium, PeriodKind
 from mediary.library.media import load_media_settings
 from mediary.library.models import Entry, EntrySession, ImportedScore, Period, Platform, Work
@@ -198,13 +199,14 @@ class _Import:
         release_date, precision = release(group.year)
         if _refines_year(work, group.year):
             release_date, precision = work.release_date, work.release_precision
+        # Fields the user edited in the app keep their value (`mediary.library.locks`).
+        kept = self.report.count
         entry_changed = any(
             [
-                _set(work, "original_title", group.latest.title),
-                _set(work, "release_date", release_date),
-                _set(work, "release_precision", precision),
+                locks.write(work, "original_title", group.latest.title, kept),
+                locks.write(work, "release_date", (release_date, precision), kept),
                 # No hours in the sheet keeps a LENGTH found by enrichment.
-                _set(work, "length", group.hours if group.hours is not None else work.length),
+                group.hours is not None and locks.write(work, "length", group.hours, kept),
                 _set(entry, "priority", group.priority),
             ]
         )

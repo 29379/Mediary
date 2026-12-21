@@ -5,7 +5,8 @@ is refreshed in the background when its entry page is opened after that time.
 data was fetched in WORK.details (`fetched_on_key`); a WORK with an ID from such a SOURCE and
 no day, or an older one, is stale. The refresh re-reads the SOURCE's details (its HTTP cache
 expires at the same age, so the request goes out) and overwrites the detail keys it gives;
-titles, dates and LENGTH are only filled when empty, since the user may have edited them.
+titles, dates and LENGTH are only filled when empty, since the user may have edited them, and
+locked fields (`mediary.library.locks`) are never changed.
 """
 
 import uuid
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from mediary.config import Settings
 from mediary.imports.matching import MatchSettings, load_match_settings
 from mediary.imports.report import ImportReport
+from mediary.library import locks
 from mediary.library.media import load_media_settings
 from mediary.library.models import Work
 from mediary.metadata.http import create_http_client
@@ -83,23 +85,31 @@ def refresh_work(
         if work is None:  # deleted while the job ran
             report.skipped = 1
             return report
-        _apply(work, found, settings)
+        _apply(work, found, settings, report.count)
     report.updated = 1
     return report
 
 
-def _apply(work: Work, found: Sequence[WorkCandidate], settings: MatchSettings) -> None:
+def _apply(
+    work: Work,
+    found: Sequence[WorkCandidate],
+    settings: MatchSettings,
+    kept: locks.Kept | None = None,
+) -> None:
+    """Store what the SOURCES said; locked fields keep the user's value."""
     details = dict(work.details)
     for key in settings.detail_keys:
         value = next((c.details[key] for c in found if c.details.get(key)), None)
         if value is not None:
             details[key] = value
     work.details = details
-    if work.polish_title is None:
-        work.polish_title = next((c.polish_title for c in found if c.polish_title), None)
+    polish = next((c.polish_title for c in found if c.polish_title), None)
+    if work.polish_title is None and polish is not None:
+        locks.write(work, "polish_title", polish, kept)
     hours = next((c.length_hours for c in found if c.length_hours), None)
     if work.length is None and hours:
-        work.length = length_from_hours(hours, load_media_settings()[work.medium])
+        length = length_from_hours(hours, load_media_settings()[work.medium])
+        locks.write(work, "length", length, kept)
 
 
 def run_refresh(

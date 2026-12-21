@@ -44,7 +44,7 @@ from mediary.imports.library_match import (
 from mediary.imports.matching import MatchSettings, load_match_settings
 from mediary.imports.report import ImportReport
 from mediary.imports.review import ImportReviewItem, ReviewKind, queue_review
-from mediary.library import service
+from mediary.library import locks, service
 from mediary.library.enums import CopyFormat, Medium, Status
 from mediary.library.models import Copy, Entry, Platform, Work, WorkExternalId
 from mediary.library.quick_add import complete_entry
@@ -299,6 +299,12 @@ class _Run:
                 f"{game.name!r}: the game picked in review already has another Steam ID"
             )
             return own
+        if not locks.may_add_id(target.work, STEAM):
+            self.report.warn(
+                f"{game.name!r}: the Steam ID of the game picked in review was edited by hand; "
+                "merge it by hand"
+            )
+            return own
         if (
             imported is None
             or str(imported.id) != decision.payload.get("entry_id")
@@ -312,10 +318,9 @@ class _Run:
         moved = [(external.source, external.value) for external in imported.work.external_ids]
         service.delete_entry(self.db, imported)
         del self.entries[own]
-        have = {external.source for external in target.work.external_ids}
         for source, value in moved:
             self.id_index.pop((source, value), None)
-            if source not in have:
+            if locks.may_add_id(target.work, source):
                 target.work.external_ids.append(WorkExternalId(source=source, value=value))
                 self.id_index[(source, value)] = target_id
         self.db.flush()
