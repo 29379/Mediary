@@ -1,7 +1,8 @@
 """Preset DASHBOARD widgets (README §6), pure functions over `Facts`.
 
 Every widget takes a `Scope`: the period mode and an optional period.
-- `played`: the unit is a SESSION, counted in its PERIOD; `period_id` keeps one PERIOD.
+- `played`: the unit is a played SESSION (any STATUS but Backlog; a Backlog SESSION has no
+  PERIOD), counted in its PERIOD; `period_id` keeps one PERIOD. The Backlog is counted apart.
 - `release`: the unit is an ENTRY (its latest status, its representative ratings), counted in
   its release year; `year` keeps one release year.
 """
@@ -170,12 +171,22 @@ def make_item(
 def played_sessions(
     facts: Facts, period_id: uuid.UUID | None
 ) -> list[tuple[EntryFact, SessionFact]]:
+    """Every SESSION that isn't Backlog, in the PERIOD when one is given."""
     return [
         (entry, session)
         for entry in facts.entries
         for session in entry.sessions
-        if period_id is None or session.period_id == period_id
+        if session.status is not Status.BACKLOG
+        and (period_id is None or session.period_id == period_id)
     ]
+
+
+def backlog_count(facts: Facts, scope: Scope) -> int | None:
+    """Backlog SESSIONS, shown next to the played counts. None where it doesn't apply: release
+    mode (its rows already hold the Backlog) and a chosen PERIOD (Backlog has none)."""
+    if scope.mode is not PeriodMode.PLAYED or scope.period_id is not None:
+        return None
+    return sum(1 for e in facts.entries for s in e.sessions if s.status is Status.BACKLOG)
 
 
 def released_entries(facts: Facts, year: int | None) -> list[EntryFact]:
@@ -199,7 +210,7 @@ def _count_row(key: str, label: str, statuses: Iterable[Status]) -> CountRow:
 
 
 def counts(facts: Facts, scope: Scope) -> list[CountRow]:
-    """Counts per period and STATUS. Played: SESSIONS per PERIOD (then "No period").
+    """Counts per period and STATUS. Played: played SESSIONS per PERIOD (then "No period").
     Release: ENTRIES by their status per release year (then "Unknown release"). Empty rows
     are left out."""
     rows: list[CountRow] = []

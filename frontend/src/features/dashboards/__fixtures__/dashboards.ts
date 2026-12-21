@@ -66,8 +66,8 @@ export function countsOut(mode: PeriodMode, period: string | null = null): Count
           {
             key: 'p-2026',
             label: '2026',
-            counts: { finished: 3, dropped: 0, in_progress: 2, paused: 0, backlog: 149 },
-            total: 154,
+            counts: { finished: 3, dropped: 0, in_progress: 2, paused: 0, backlog: 0 },
+            total: 5,
           },
         ]
       : [
@@ -90,7 +90,9 @@ export function countsOut(mode: PeriodMode, period: string | null = null): Count
             total: 4,
           },
         ];
-  return { ...base(mode, period), kind: 'counts', rows };
+  // Played mode, all periods: the Backlog is counted apart (it has no PERIOD, stage 30).
+  const backlog = mode === 'played' && period === null ? 149 : null;
+  return { ...base(mode, period), kind: 'counts', rows, backlog };
 }
 
 export function distributionsOut(mode: PeriodMode, period: string | null = null): DistributionsOut {

@@ -312,3 +312,17 @@ def test_pins_lead_their_group_in_order(app_client: TestClient) -> None:
     app_client.delete(f"/api/entries/{b['id']}/pin")
     assert library_titles(app_client)["backlog"] == ["C", "A", "B"]
     assert a["pin_position"] is None
+
+
+def test_going_back_to_backlog_clears_the_period(app_client: TestClient) -> None:
+    """Stage 30 (README §5): a Backlog SESSION has no PERIOD; an emptied yearly one goes."""
+    entry = add_game(app_client, "Celeste")
+    session_id = entry["sessions"][0]["id"]
+    played = app_client.patch(
+        f"/api/sessions/{session_id}", json={"status": "dropped", "finish_date": "2025-06-01"}
+    ).json()
+    assert played["sessions"][0]["period_name"] == "2025"
+
+    back = app_client.patch(f"/api/sessions/{session_id}", json={"status": "backlog"}).json()
+    assert back["sessions"][0]["period_id"] is None
+    assert app_client.get("/api/periods").json() == []  # "2025" was left empty

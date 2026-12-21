@@ -145,13 +145,15 @@ def test_a_backlog_session_cannot_be_a_period_favourite(app_client: TestClient) 
         json={"status": "finished", "finish_date": "2024-05-01"},
     ).raise_for_status()
     [period] = app_client.get("/api/periods").json()
-    app_client.patch(
-        f"/api/sessions/{session_id}", json={"period_id": period["id"]}
-    ).raise_for_status()
+    # Stage 30: a Backlog session has no PERIOD, so one can't be set on it either.
+    no_period = app_client.patch(f"/api/sessions/{session_id}", json={"period_id": period["id"]})
+    assert no_period.status_code == 422
+    assert "Backlog session has no period" in no_period.json()["detail"]
     body = {"session_id": session_id}
     refused = app_client.post("/api/hall-of-fame/period-favourites", json=body)
     assert refused.status_code == 422
-    assert "period favourite" in refused.json()["detail"]
 
-    app_client.patch(f"/api/sessions/{session_id}", json={"status": "in_progress"})
+    app_client.patch(
+        f"/api/sessions/{session_id}", json={"status": "in_progress", "period_id": period["id"]}
+    ).raise_for_status()
     assert app_client.post("/api/hall-of-fame/period-favourites", json=body).status_code == 200

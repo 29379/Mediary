@@ -22,6 +22,7 @@ export function LibraryView({
   selection,
   checks,
   forceOpen,
+  moved,
 }: {
   library: LibraryOut;
   medium: Medium;
@@ -32,6 +33,8 @@ export function LibraryView({
   checks?: RowChecks | undefined;
   /** Group keys shown open whatever the user's toggles say (while searching). */
   forceOpen?: ReadonlySet<string> | undefined;
+  /** Edited rows held out of their sorted place until Re-sort (they get a "moved" marker). */
+  moved?: ReadonlySet<string> | undefined;
 }) {
   const isPhone = useIsPhone();
   const collapse = useCollapsedGroups(medium, forceOpen);
@@ -39,7 +42,7 @@ export function LibraryView({
     return <p className="muted">Nothing here yet.</p>;
   }
   if (layout === 'grid') {
-    return <LibraryGrid groups={library.groups} collapse={collapse} />;
+    return <LibraryGrid groups={library.groups} collapse={collapse} moved={moved} />;
   }
   if (isPhone) {
     return <CompactList medium={medium} groups={library.groups} collapse={collapse} />;
@@ -53,6 +56,7 @@ export function LibraryView({
       actions={actions}
       selection={selection}
       checks={checks}
+      moved={moved}
     />
   );
 }

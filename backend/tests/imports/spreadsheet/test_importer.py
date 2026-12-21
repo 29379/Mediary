@@ -284,3 +284,39 @@ def test_rerun_keeps_split_years_and_dated_periods(
         assert hades.sessions[0].period is not None
         assert hades.sessions[0].period.name == "2023"  # not the sheet's 2025
         assert "2022-2024" not in set(db.scalars(select(Period.name)))
+
+
+def test_backlog_rows_get_no_period_also_on_a_rerun(
+    sessions: sessionmaker[Session], make_xlsx: Any, row: Any
+) -> None:
+    """Stage 30 (README §5): a Backlog SESSION has no PERIOD. A Backlog row's ❤️ still lands in
+    the sheet's PERIOD (only the favourite names it), and a year with only Backlog rows leaves
+    no empty yearly PERIOD behind."""
+    book = make_xlsx(
+        {
+            "2025": [row("Outer Wilds", 2019.0, "PC", "20", 1.0)],
+            "2026": [
+                row("Celeste", 2018.0, "PC", "8", 3.0, finished=True, rating=4.0),
+                row("Hades", 2020.0, "PC", "25", 2.0, favourite="❤️"),
+            ],
+        }
+    )
+    run_import(sessions, book, dry_run=False)
+    with sessions.begin() as db:
+        hades = _work(db, "Hades").entry
+        assert hades is not None
+        assert hades.sessions[0].status is Status.BACKLOG
+        assert hades.sessions[0].period is None
+        hearts = list(db.scalars(select(PeriodFavourite)))
+        assert [(h.session_id, h.period.name) for h in hearts] == [(hades.sessions[0].id, "2026")]
+        assert set(db.scalars(select(Period.name))) == {"2026"}  # no empty "2025"
+        # As an older import left it: a Backlog session with its sheet's PERIOD.
+        hades.sessions[0].period = db.scalars(select(Period).where(Period.name == "2026")).one()
+
+    report = run_import(sessions, book, dry_run=False)
+
+    with sessions() as db:
+        backlog = db.scalars(select(EntrySession).where(EntrySession.status == Status.BACKLOG))
+        assert [s.period_id for s in backlog] == [None, None]
+        assert _count(db, PeriodFavourite) == 1
+    assert report.updated == 1  # Hades lost its PERIOD; the rest is unchanged

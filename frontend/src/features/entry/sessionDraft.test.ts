@@ -4,6 +4,7 @@ import { makeSession } from './__fixtures__/entry.ts';
 import {
   draftFromSession,
   isDated,
+  periodIsPickable,
   newestFirst,
   parseProgress,
   sessionPatch,
@@ -65,6 +66,14 @@ describe('session draft', () => {
       start_precision: 'month',
     });
     expect(isDated({ ...undated, finish: { date: null, precision: 'unknown' } })).toBe(false);
+  });
+
+  it('never sends a period for a Backlog session (stage 30: it has none)', () => {
+    const session = makeSession({ ...UNDATED, status: 'finished' });
+    const draft = { ...draftFromSession(session), status: 'backlog' as const, periodId: null };
+    expect(periodIsPickable(draft)).toBe(false);
+    expect(sessionPatch(session, draft)).toEqual({ confirm_split: false, status: 'backlog' });
+    expect(periodIsPickable({ ...draft, status: 'paused' })).toBe(true);
   });
 
   it('parses PROGRESS: empty = unknown, a comma decimal is fine, negatives are refused', () => {

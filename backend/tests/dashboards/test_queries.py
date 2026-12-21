@@ -9,6 +9,7 @@ from mediary.dashboards.queries import (
     PeriodMode,
     Scope,
     UnknownPeriodError,
+    backlog_count,
     counts,
     distributions,
     hof_tables,
@@ -19,6 +20,7 @@ from mediary.dashboards.queries import (
 )
 from mediary.dashboards.year_in_review import year_in_review
 from mediary.library.enums import Medium, Status
+from mediary.library.models import EntrySession
 from mediary.sorting.policy import HofTier
 from tests.dashboards.library_seed import Seeded, seed_library
 
@@ -54,18 +56,36 @@ def test_resolve_scope(facts: Facts, seeded: Seeded) -> None:
         resolve_scope(facts, PeriodMode.RELEASE, "Childhood")
 
 
-def test_counts_played_by_period_then_no_period(facts: Facts, seeded: Seeded) -> None:
+def test_counts_played_by_period_without_backlog(facts: Facts, seeded: Seeded) -> None:
     rows = counts(facts, PLAYED)
+    # Echo (Backlog) is in no row: per-period counts are played sessions (stage 30).
     assert [(r.label, _nonzero(r.counts), r.total) for r in rows] == [
         ("Childhood", {"finished": 1}, 1),
         ("2025", {"finished": 3, "dropped": 1}, 4),
         ("2026", {"in_progress": 1, "dropped": 1}, 2),
-        ("No period", {"backlog": 1}, 1),
     ]
     assert rows[0].key == str(seeded.periods["Childhood"])
     assert set(rows[0].counts) == set(Status)  # zeros included
     [only] = counts(facts, _played(seeded, "2026"))
     assert only.label == "2026"
+    assert backlog_count(facts, PLAYED) == 1  # shown apart
+    assert backlog_count(facts, _played(seeded, "2026")) is None
+    assert backlog_count(facts, RELEASE) is None
+
+
+def test_a_backlog_session_with_a_period_counts_nowhere(db: Session, seeded: Seeded) -> None:
+    """An imported Backlog SESSION that still has a PERIOD (before migration 0012) is not
+    counted in that PERIOD, nor in its YEAR IN REVIEW."""
+    echo = db.get(EntrySession, seeded.sessions["Echo"])
+    assert echo is not None
+    echo.period_id = seeded.periods["2026"]
+    db.flush()
+    facts = load_facts(db, Medium.GAME)
+    [row] = counts(facts, _played(seeded, "2026"))
+    assert _nonzero(row.counts) == {"in_progress": 1, "dropped": 1}
+    review = year_in_review(facts, seeded.periods["2026"], best=3, gaps=5)
+    assert review.counts[Status.BACKLOG] == 0
+    assert backlog_count(facts, PLAYED) == 1
 
 
 def test_counts_release_by_year_entry_status(facts: Facts) -> None:

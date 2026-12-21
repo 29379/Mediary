@@ -34,7 +34,7 @@ from mediary.imports.spreadsheet.mapper import (
 )
 from mediary.imports.spreadsheet.reader import open_workbook
 from mediary.library import locks
-from mediary.library.enums import DatePrecision, Medium, PeriodKind
+from mediary.library.enums import DatePrecision, Medium, PeriodKind, Status
 from mediary.library.media import load_media_settings
 from mediary.library.models import Entry, EntrySession, ImportedScore, Period, Platform, Work
 from mediary.library.period_settings import load_period_settings
@@ -46,6 +46,7 @@ from mediary.library.rules import (
     queue_replay,
     stars_to_rating,
 )
+from mediary.library.service import prune_empty_yearly_periods
 
 IMPORTER = "spreadsheet"
 MEDIUM = Medium.GAME
@@ -235,7 +236,12 @@ class _Import:
     def session(self, session: EntrySession, row: GameRow, sheet: SheetSpec) -> bool:
         status_changed = _set(session, "status", row.status)
         before = session.period
-        period = self.row_period(session, row, sheet)  # may place a dated session itself
+        backlog = row.status is Status.BACKLOG
+        # A Backlog SESSION has no PERIOD (README §5); only its ❤️ (if any) names the sheet's.
+        heart_period: Period | None = None
+        if not backlog or row.favourite is Favourite.PERIOD:
+            heart_period = self.row_period(session, row, sheet)  # may place a dated session
+        period = None if backlog else heart_period
         changed = any(
             [
                 status_changed,
@@ -246,8 +252,8 @@ class _Import:
                 self.ratings(session, row),
             ]
         )
-        if row.favourite is Favourite.PERIOD:
-            changed |= self.add_favourite(period, session)
+        if row.favourite is Favourite.PERIOD and heart_period is not None:
+            changed |= self.add_favourite(heart_period, session)
         return changed
 
     def ratings(self, session: EntrySession, row: GameRow) -> bool:
@@ -333,6 +339,7 @@ def import_spreadsheet(
     for group in groups:
         run.group(group, sheets)
     db.flush()
+    prune_empty_yearly_periods(db)  # e.g. a year left with only Backlog rows
     run.report_over_cap()
     if covers is not None:
         store = None if dry_run else covers

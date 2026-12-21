@@ -65,7 +65,16 @@ export function CountsWidget({ scope }: { scope: DashboardScope }) {
   const title = scope.mode === 'played' ? 'Sessions per period' : 'Entries per release year';
   return (
     <WidgetCard title={title} query={query} wide>
-      {(data) => <CountsChart rows={data.rows} />}
+      {(data) => (
+        <>
+          {data.backlog !== null && data.backlog !== undefined && (
+            <p className="dash-note muted">
+              Backlog: {formatNumber(data.backlog)} not played yet (no period, so not in the chart)
+            </p>
+          )}
+          <CountsChart rows={data.rows} />
+        </>
+      )}
     </WidgetCard>
   );
 }

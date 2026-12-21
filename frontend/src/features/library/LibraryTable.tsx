@@ -20,6 +20,7 @@ import type { LibraryGroup, LibraryItem, Medium } from '../../shared/api/client.
 import { Cover } from './cells.tsx';
 import { ColumnCell } from './ColumnCell.tsx';
 import { COLUMNS, columnLabel, type ColumnId } from './columns.ts';
+import { MOVED_HINT } from './deferredOrder.ts';
 import { GroupHeader } from './GroupHeader.tsx';
 import type { RowActions } from './libraryApi.ts';
 import { pinnedIds, reorderPins } from './pins.ts';
@@ -38,17 +39,19 @@ export interface RowChecks {
 
 interface RowProps {
   readonly item: LibraryItem;
+  readonly moved: boolean;
   readonly columns: readonly ColumnId[];
   readonly actions: RowActions | undefined;
   readonly selection: RowSelection | undefined;
   readonly checks: RowChecks | undefined;
 }
 
-function rowClass(item: LibraryItem, selection: RowSelection | undefined): string {
-  return selection?.selectedId === item.entry_id ? 'item-row selected' : 'item-row';
+function rowClass(item: LibraryItem, selection: RowSelection | undefined, moved: boolean): string {
+  const selected = selection?.selectedId === item.entry_id ? ' selected' : '';
+  return `item-row${selected}${moved ? ' moved' : ''}`;
 }
 
-function Cells({ item, columns, actions, checks }: Omit<RowProps, 'selection'>) {
+function Cells({ item, columns, actions, checks }: Omit<RowProps, 'selection' | 'moved'>) {
   return (
     <>
       {checks && (
@@ -78,10 +81,11 @@ function Cells({ item, columns, actions, checks }: Omit<RowProps, 'selection'>) 
   );
 }
 
-function PlainRow({ item, columns, actions, selection, checks }: RowProps) {
+function PlainRow({ item, moved, columns, actions, selection, checks }: RowProps) {
   return (
     <tr
-      className={rowClass(item, selection)}
+      className={rowClass(item, selection, moved)}
+      title={moved ? MOVED_HINT : undefined}
       onClick={() => {
         selection?.onSelect?.(item);
       }}
@@ -93,7 +97,7 @@ function PlainRow({ item, columns, actions, selection, checks }: RowProps) {
 }
 
 /** A pinned row: it can be dragged by its handle within its group. */
-function PinnedRow({ item, columns, actions, selection, checks }: RowProps) {
+function PinnedRow({ item, moved, columns, actions, selection, checks }: RowProps) {
   const {
     attributes,
     listeners,
@@ -106,7 +110,8 @@ function PinnedRow({ item, columns, actions, selection, checks }: RowProps) {
   return (
     <tr
       ref={setNodeRef}
-      className={`${rowClass(item, selection)}${isDragging ? ' dragging' : ''}`}
+      className={`${rowClass(item, selection, moved)}${isDragging ? ' dragging' : ''}`}
+      title={moved ? MOVED_HINT : undefined}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onClick={() => {
         selection?.onSelect?.(item);
@@ -172,6 +177,7 @@ export function LibraryTable({
   actions,
   selection,
   checks,
+  moved,
 }: {
   medium: Medium;
   columns: readonly ColumnId[];
@@ -180,6 +186,7 @@ export function LibraryTable({
   actions?: RowActions | undefined;
   selection?: RowSelection | undefined;
   checks?: RowChecks | undefined;
+  moved?: ReadonlySet<string> | undefined;
 }) {
   const span = columns.length + (actions ? 2 : 1) + (checks ? 1 : 0);
   return (
@@ -232,6 +239,7 @@ export function LibraryTable({
                       <Row
                         key={item.entry_id}
                         item={item}
+                        moved={moved?.has(item.entry_id) ?? false}
                         columns={columns}
                         actions={actions}
                         selection={selection}

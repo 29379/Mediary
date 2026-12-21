@@ -1153,8 +1153,8 @@ export interface paths {
     };
     /**
      * Get Widget
-     * @description One preset widget's data. `period_mode=played` counts SESSIONS by the PERIOD they were
-     *     played in; `release` counts ENTRIES by their release year.
+     * @description One preset widget's data. `period_mode=played` counts played SESSIONS by the PERIOD they
+     *     were played in (Backlog apart); `release` counts ENTRIES by their release year.
      */
     get: operations['get_widget_api_dashboards_widgets__kind__get'];
     put?: never;
@@ -1921,6 +1921,8 @@ export interface components {
       kind: 'counts';
       /** Rows */
       rows: components['schemas']['CountRowOut'][];
+      /** Backlog */
+      backlog?: number | null;
     };
     /** CoverFiles */
     CoverFiles: {

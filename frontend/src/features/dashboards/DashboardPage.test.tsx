@@ -54,7 +54,8 @@ describe('DashboardPage', () => {
     const counts = await widget('Sessions per period');
     expect(await within(counts).findByRole('img', { name: /Counts per period/ })).toBeVisible();
     const countsTable = within(counts).getByRole('table');
-    expect(within(countsTable).getByRole('row', { name: /2026 3 0 2 149 154/ })).toBeTruthy();
+    expect(within(countsTable).getByRole('row', { name: /2026 3 0 2 5/ })).toBeTruthy();
+    expect(within(counts).getByText(/Backlog: 149 not played yet/)).toBeVisible();
 
     const distributions = await widget('Rating distributions');
     expect(await within(distributions).findByText(/5 rated · 2 unsplit/)).toBeVisible();

@@ -22,18 +22,17 @@ const tokens = FALLBACK_TOKENS;
 
 describe('countsOption', () => {
   it('stacks one series per present status, each in its own fixed colour', () => {
-    const option = countsOption(countsOut('played').rows, tokens);
-    expect(option.xAxis.data).toEqual(['2025', '2026']);
-    expect(option.series.map((s) => s.name)).toEqual([
-      'Finished',
-      'Dropped',
-      'In progress',
-      'Backlog',
-    ]);
-    // Paused is absent, but Backlog keeps its own slot (colour follows the status, not its rank).
-    expect(option.series[3]?.itemStyle.color).toBe(statusColor(tokens, 'backlog'));
+    // Played mode has no Backlog series: a Backlog session has no PERIOD (stage 30).
+    const played = countsOption(countsOut('played').rows, tokens);
+    expect(played.xAxis.data).toEqual(['2025', '2026']);
+    expect(played.series.map((s) => s.name)).toEqual(['Finished', 'Dropped', 'In progress']);
+    expect(played.series[0]?.data).toEqual([12, 3]);
+    const option = countsOption(countsOut('release').rows, tokens);
+    expect(option.series.map((s) => s.name)).toEqual(['Finished', 'Dropped', 'Backlog']);
+    // Paused and In progress are absent, but Backlog keeps its own slot (colour follows the
+    // status, not its rank).
+    expect(option.series[2]?.itemStyle.color).toBe(statusColor(tokens, 'backlog'));
     expect(statusColor(tokens, 'backlog')).toBe(tokens.series[4]);
-    expect(option.series[0]?.data).toEqual([12, 3]);
     expect(option.series.every((s) => s.stack === 'status')).toBe(true);
   });
 });

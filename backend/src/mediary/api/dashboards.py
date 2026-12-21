@@ -59,6 +59,7 @@ class CountRowOut(BaseModel):
 class CountsOut(WidgetBase):
     kind: Literal["counts"] = "counts"
     rows: list[CountRowOut]
+    backlog: int | None = None  # played mode, all periods: Backlog SESSIONS (they have none)
 
 
 class BucketOut(BaseModel):
@@ -174,7 +175,7 @@ def _widget(kind: WidgetKind, facts: Facts, scope: Scope, base: WidgetBase, n: i
                 CountRowOut(key=r.key, label=r.label, counts=dict(r.counts), total=r.total)
                 for r in queries.counts(facts, scope)
             ]
-            return CountsOut(**common, rows=rows)
+            return CountsOut(**common, rows=rows, backlog=queries.backlog_count(facts, scope))
         case WidgetKind.DISTRIBUTIONS:
             found = queries.distributions(facts, scope)
             buckets = [
@@ -227,8 +228,8 @@ def get_widget(
     ] = None,
     n: Annotated[int | None, Query(ge=1, description="top-by-year: entries per year")] = None,
 ) -> WidgetOut:
-    """One preset widget's data. `period_mode=played` counts SESSIONS by the PERIOD they were
-    played in; `release` counts ENTRIES by their release year."""
+    """One preset widget's data. `period_mode=played` counts played SESSIONS by the PERIOD they
+    were played in (Backlog apart); `release` counts ENTRIES by their release year."""
     settings = load_dashboard_settings()
     facts = load_facts(db, medium)
     scope = _scope(facts, period_mode, period)

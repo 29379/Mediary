@@ -30,8 +30,8 @@ def test_counts_both_modes(app_client: TestClient, seeded: Seeded) -> None:
         ("Childhood", 1),
         ("2025", 4),
         ("2026", 2),
-        ("No period", 1),
     ]
+    assert played["backlog"] == 1  # Backlog apart: it has no PERIOD (stage 30)
     assert played["rows"][1]["counts"] == {
         "backlog": 0,
         "in_progress": 0,
@@ -42,6 +42,7 @@ def test_counts_both_modes(app_client: TestClient, seeded: Seeded) -> None:
     release = _widget(app_client, "counts", period_mode="release", period="2019")
     assert release["period"] == "2019"
     assert [r["key"] for r in release["rows"]] == ["2019"]
+    assert release["backlog"] is None
 
 
 def test_period_by_id_or_name(app_client: TestClient, seeded: Seeded) -> None:

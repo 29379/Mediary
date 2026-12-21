@@ -302,3 +302,100 @@ def test_0011_sets_buckets_and_splits_2022_2024(alembic_config: Config, engine: 
         "0": "2022",
     }
     engine.dispose()
+
+
+def test_0012_clears_backlog_periods_and_keeps_hearts(
+    alembic_config: Config, engine: Engine, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Stage 30: Backlog sessions lose their PERIOD; a ❤️ on one keeps its own and is logged;
+    a yearly period left empty goes, one with a played session stays. Down, then up again."""
+    from sqlalchemy import text
+
+    stamp = "'2026-01-01', '2026-01-01'"
+    command.upgrade(alembic_config, "0011")
+    with engine.begin() as connection:
+        run = connection.execute
+        for period_id, name in [("1" * 32, "2025"), ("2" * 32, "2026"), ("3" * 32, "2024")]:
+            run(
+                text(
+                    "INSERT INTO periods (id, name, kind, created_at, updated_at)"
+                    f" VALUES (:id, :name, 'yearly', {stamp})"
+                ),
+                {"id": period_id, "name": name},
+            )
+        # (letter, status, period): a/b Backlog in 2025 (the only use of 2025, b is a ❤️ of
+        # 2025); c Backlog in 2026, d finished in 2026; e Backlog, the only use of 2024.
+        rows = [("a", "backlog", "1"), ("b", "backlog", "1"), ("c", "backlog", "2")]
+        rows += [("d", "finished", "2"), ("e", "backlog", "3")]
+        for letter, status, period in rows:
+            run(
+                text(
+                    "INSERT INTO works (id, medium, original_title, release_precision, details,"
+                    f" created_at, updated_at) VALUES (:id, 'game', :title, 'unknown', '{{}}',"
+                    f" {stamp})"
+                ),
+                {"id": letter * 32, "title": f"Game {letter}"},
+            )
+            run(
+                text(
+                    "INSERT INTO entries (id, work_id, want, custom_fields, created_at,"
+                    f" updated_at) VALUES (:id, :id, 'no', '{{}}', {stamp})"
+                ),
+                {"id": letter * 32},
+            )
+            run(
+                text(
+                    "INSERT INTO sessions (id, entry_id, sequence, status, start_precision,"
+                    " finish_precision, period_id, unsplit, created_at, updated_at) VALUES"
+                    f" (:id, :id, 1, :status, 'unknown', 'unknown', :period, 0, {stamp})"
+                ),
+                {"id": letter * 32, "status": status, "period": period * 32},
+            )
+        run(
+            text(
+                "INSERT INTO hof_period_favourites (id, period_id, medium, session_id, position,"
+                f" created_at, updated_at) VALUES (:id, :period, 'game', :sid, 0, {stamp})"
+            ),
+            {"id": "9" * 32, "period": "1" * 32, "sid": "b" * 32},
+        )
+
+    with caplog.at_level("INFO", logger="alembic.runtime.migration"):
+        command.upgrade(alembic_config, "0012")
+
+    def state() -> tuple[dict[str, str | None], set[str], set[tuple[str, str]]]:
+        with engine.connect() as connection:
+            placed = dict(
+                connection.execute(
+                    text(
+                        "SELECT substr(s.id, 1, 1), p.name FROM sessions s"
+                        " LEFT JOIN periods p ON p.id = s.period_id"
+                    )
+                ).all()
+            )
+            names = set(connection.execute(text("SELECT name FROM periods")).scalars())
+            hearts = {
+                (sid[0], name)
+                for sid, name in connection.execute(
+                    text(
+                        "SELECT f.session_id, p.name FROM hof_period_favourites f"
+                        " JOIN periods p ON p.id = f.period_id"
+                    )
+                )
+            }
+        return placed, names, hearts
+
+    upgraded = state()
+    assert upgraded == (
+        {"a": None, "b": None, "c": None, "d": "2026", "e": None},
+        {"2016-2021", "2025", "2026"},  # 2025 stays (the ❤️ names it); 2024 went
+        {("b", "2025")},
+    )
+    assert "❤️ Game b is a Backlog session; its favourite keeps 2025" in caplog.text
+    assert "cleared the PERIOD of 4 Backlog sessions" in caplog.text
+    assert "1 empty yearly periods deleted" in caplog.text
+
+    command.downgrade(alembic_config, "0011")
+    assert state() == upgraded  # data only: nothing to restore
+    command.upgrade(alembic_config, "0012")
+    assert state() == upgraded
+    engine.dispose()

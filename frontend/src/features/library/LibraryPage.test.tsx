@@ -298,6 +298,49 @@ describe('LibraryPage', () => {
     ]);
   });
 
+  it('keeps an edited row in place until Re-sort (n)', async () => {
+    stubViewport(1280);
+    let edited = false;
+    const [backlog] = LIBRARY.groups.filter((group) => group.key === 'backlog');
+    const resorted = {
+      ...LIBRARY,
+      groups: LIBRARY.groups.map((group) =>
+        group === backlog ? { ...group, items: [MYSTERY, { ...SILENT_HILL, priority: 9 }] } : group,
+      ),
+    };
+    stubApi({
+      'GET /api/library': () => (edited ? resorted : LIBRARY),
+      'PATCH /api/entries/*': () => {
+        edited = true;
+        return {};
+      },
+    });
+    renderPage();
+    await screen.findByText(/sorted by/);
+    const order = () =>
+      screen
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+        .filter((text) => text === 'Silent Hill' || text === 'Mystery Game');
+    expect(order()).toEqual(['Silent Hill', 'Mystery Game']);
+    expect(screen.queryByRole('button', { name: /Re-sort/ })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Priority of Silent Hill' }), {
+      target: { value: '9' },
+    });
+    const resort = await screen.findByRole('button', { name: 'Re-sort (1)' });
+    // The cell shows the new value, but the row keeps its place, marked as moved.
+    expect(screen.getByRole('combobox', { name: 'Priority of Silent Hill' })).toHaveValue('9');
+    expect(order()).toEqual(['Silent Hill', 'Mystery Game']);
+    expect(
+      screen.getByRole('combobox', { name: 'Priority of Silent Hill' }).closest('tr'),
+    ).toHaveClass('moved');
+
+    fireEvent.click(resort);
+    expect(order()).toEqual(['Mystery Game', 'Silent Hill']);
+    expect(screen.queryByRole('button', { name: /Re-sort/ })).not.toBeInTheDocument();
+  });
+
   it('pins a row', async () => {
     stubViewport(1280);
     const { calls } = stubApi();

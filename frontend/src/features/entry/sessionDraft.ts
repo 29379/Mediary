@@ -47,6 +47,14 @@ export function isDated(draft: Pick<SessionDraft, 'start' | 'finish'>): boolean 
   return known(draft.start) || known(draft.finish);
 }
 
+/** Whether the period can be picked by hand: an undated, played session. A Backlog SESSION
+ * has no PERIOD (README §5, stage 30); the server clears it when a session goes back. */
+export function periodIsPickable(
+  draft: Pick<SessionDraft, 'start' | 'finish' | 'status'>,
+): boolean {
+  return !isDated(draft) && draft.status !== 'backlog';
+}
+
 function sameDate(a: PreciseDate, b: PreciseDate): boolean {
   return a.date === b.date && a.precision === b.precision;
 }
@@ -70,7 +78,7 @@ export function sessionPatch(session: SessionOut, draft: SessionDraft): SessionI
     body.finish_precision = draft.finish.precision;
     changed = true;
   }
-  if (draft.periodId !== base.periodId && !isDated(draft)) {
+  if (draft.periodId !== base.periodId && periodIsPickable(draft)) {
     body.period_id = draft.periodId;
     changed = true;
   }

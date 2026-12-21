@@ -81,6 +81,7 @@ function SessionEditor({
 }) {
   const [draft, setDraft] = useState<SessionDraft>(() => draftFromSession(session));
   const dated = isDated(draft);
+  const backlog = draft.status === 'backlog';
   const set = (changes: Partial<SessionDraft>) => {
     setDraft((old) => ({ ...old, ...changes }));
   };
@@ -134,9 +135,15 @@ function SessionEditor({
       <label>
         Period
         <select
-          value={draft.periodId ?? ''}
-          disabled={dated}
-          title={dated ? 'The period follows the dates' : undefined}
+          value={backlog ? '' : (draft.periodId ?? '')}
+          disabled={dated || backlog}
+          title={
+            backlog
+              ? 'A Backlog session has no period'
+              : dated
+                ? 'The period follows the dates'
+                : undefined
+          }
           onChange={(event) => {
             set({ periodId: event.target.value || null });
           }}
@@ -150,9 +157,11 @@ function SessionEditor({
         </select>
       </label>
       <p className="muted hint">
-        {dated
-          ? 'The period follows the dates (set on save). Clear both dates to pick one by hand.'
-          : 'Without dates, pick the period by hand. A start or finish date sets it for you.'}
+        {backlog
+          ? 'A Backlog session has no period: it gets one once it is played.'
+          : dated
+            ? 'The period follows the dates (set on save). Clear both dates to pick one by hand.'
+            : 'Without dates, pick the period by hand. A start or finish date sets it for you.'}
       </p>
       <label>
         Platform

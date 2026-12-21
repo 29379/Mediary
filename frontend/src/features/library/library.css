@@ -135,6 +135,21 @@
   background: var(--accent-soft);
 }
 
+/* An edited row held out of its sorted place until Re-sort (stage 30): a subtle left bar. */
+.item-row.moved > td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.tile.moved {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+.resort-button {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .col-cover {
   width: 72px;
 }

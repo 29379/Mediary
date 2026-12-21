@@ -324,7 +324,8 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
 
     Editing either rating, or `confirm_split`, clears UNSPLIT. A dated session's PERIOD follows
     its dates (placed again when the dates or the status change); `period_id` sets the PERIOD
-    by hand only while the session has no date.
+    by hand only while the session has no date. A Backlog SESSION has no PERIOD (README §5):
+    going back to Backlog clears it, and one can't be set on it.
     """
     unknown = set(changes) - SESSION_FIELDS
     if unknown:
@@ -346,6 +347,9 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
     dated = start[0] is not None or finish[0] is not None
     if "period_id" in changes and dated:
         raise ValueError("a dated session's period follows its dates; clear them to pick one")
+    backlog = Status(changes.get("status", session.status)) is Status.BACKLOG
+    if backlog and changes.get("period_id") is not None:
+        raise ValueError("a Backlog session has no period")
     if "status" in changes:
         session.status = Status(changes["status"])
     for which, (value, precision) in new_dates.items():
@@ -372,8 +376,11 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
         session.period = None if period_id is None else _get(db, Period, period_id, "period")
     elif dates_changed or "status" in changes:
         assign_period(session, list(db.scalars(select(Period))))
+    cleared = backlog and session.period is not None
+    if cleared:
+        session.period = None
     db.flush()
-    if dates_changed or "status" in changes or "period_id" in changes:
+    if dates_changed or cleared or "status" in changes or "period_id" in changes:
         prune_empty_yearly_periods(db)
     return session
 

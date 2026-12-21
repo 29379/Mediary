@@ -20,6 +20,7 @@ import { ITEM_NOUN, MEDIUM_CHIPS, enabledMedium } from './media.ts';
 import { PolicyEditor } from './PolicyEditor.tsx';
 import { filterGroups } from './librarySearch.ts';
 import { previewItem } from './policyEditor.ts';
+import { holdingActions, useDeferredOrder } from './useDeferredOrder.ts';
 import { useLibrary } from './useLibrary.ts';
 import { ViewSwitcher } from './ViewSwitcher.tsx';
 import { renamedViewBody, useWorkingView, viewBody } from './workingView.ts';
@@ -112,6 +113,10 @@ function MediumLibrary({ medium }: { medium: Medium }) {
     policy: working.policyId ?? undefined,
   });
   const rows = useRowActions();
+  // Edited rows hold their place until Re-sort; another VIEW or policy re-sorts (stage 30).
+  const deferred = useDeferredOrder(library.data, `${view?.id ?? ''}|${working.policyId ?? ''}`);
+  const display = deferred.shown?.library;
+  const actions = holdingActions(rows.actions, deferred.hold);
   const viewTask = useApiTask([viewsKey(medium)]);
   const [editorOpen, setEditorOpen] = useState(false);
   // Ticked rows in tick order: the bulk actions use them, and the policy preview picks one.
@@ -119,8 +124,8 @@ function MediumLibrary({ medium }: { medium: Medium }) {
   const checked = useMemo(() => new Set(tickOrder), [tickOrder]);
   const [query, setQuery] = useState('');
   const shown = useMemo(
-    () => library.data && { ...library.data, groups: filterGroups(library.data.groups, query) },
-    [library.data, query],
+    () => display && { ...display, groups: filterGroups(display.groups, query) },
+    [display, query],
   );
   const searchOpen = useMemo(
     () => (query.trim() && shown ? new Set(shown.groups.map((g) => g.key)) : undefined),
@@ -185,8 +190,8 @@ function MediumLibrary({ medium }: { medium: Medium }) {
   };
 
   const editing = !isPhone && working.layout === 'table';
-  const selectedItem = library.data ? previewItem(library.data.groups, tickOrder) : null;
-  const allIds = library.data?.groups.flatMap((g) => g.items.map((i) => i.entry_id)) ?? [];
+  const selectedItem = display ? previewItem(display.groups, tickOrder) : null;
+  const allIds = display?.groups.flatMap((g) => g.items.map((i) => i.entry_id)) ?? [];
   const toggleChecked = (entryId: string) => {
     setTickOrder((before) =>
       before.includes(entryId) ? before.filter((id) => id !== entryId) : [...before, entryId],
@@ -232,6 +237,16 @@ function MediumLibrary({ medium }: { medium: Medium }) {
               }}
             />
           )}
+          {editing && deferred.outOfPlace > 0 && (
+            <button
+              type="button"
+              className="resort-button"
+              title="Put the edited rows where the sort policy puts them"
+              onClick={deferred.resort}
+            >
+              Re-sort ({deferred.outOfPlace})
+            </button>
+          )}
           {!isPhone && (
             <Link to="/quick-add" className="toolbar-link">
               ＋ Quick-add
@@ -270,7 +285,7 @@ function MediumLibrary({ medium }: { medium: Medium }) {
             Could not load the library: {library.error.message}
           </p>
         )}
-        {library.data && (
+        {library.data && display && (
           <>
             <p className="library-summary muted">
               {countLabel(library.data.total, ITEM_NOUN[medium])} · sorted by{' '}
@@ -297,14 +312,15 @@ function MediumLibrary({ medium }: { medium: Medium }) {
               <p className="muted">No titles match “{query.trim()}”.</p>
             ) : (
               <LibraryView
-                library={shown ?? library.data}
+                library={shown ?? display}
                 forceOpen={searchOpen}
                 medium={medium}
                 layout={working.layout}
                 columns={working.columns}
-                actions={editing ? rows.actions : undefined}
+                actions={editing ? actions : undefined}
                 selection={{ selectedId: selectedItem?.entry_id ?? null }}
                 checks={editing ? { checked, toggle: toggleChecked } : undefined}
+                moved={deferred.shown?.moved}
               />
             )}
           </>
