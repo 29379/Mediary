@@ -13,6 +13,7 @@ def load_metadata() -> MetaData:
     import mediary.jobs.models
     import mediary.library.models
     import mediary.preferences.models
+    import mediary.shopping.models
     import mediary.side_datasets.models
     import mediary.tierlists.models
     import mediary.views.models  # noqa: F401

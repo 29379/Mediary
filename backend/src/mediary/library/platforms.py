@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from mediary.library.enums import CopyFormat, HardwareState, Medium, PlatformKind
 from mediary.library.models import Copy, EntrySession, Platform, WantLine
+from mediary.shopping.models import ShoppingItem
 
 PLATFORM_FIELDS = frozenset({"name", "media", "format", "kind", "drm_free", "hardware_state"})
 
@@ -32,17 +33,19 @@ class PlatformUsage:
     copies: int
     sessions: int
     want_lines: int
+    shopping_items: int = 0  # hardware on the SHOPPING LIST (stage 32)
 
     @property
     def total(self) -> int:
-        return self.copies + self.sessions + self.want_lines
+        return self.copies + self.sessions + self.want_lines + self.shopping_items
 
 
 class PlatformInUseError(ValueError):
     def __init__(self, name: str, usage: PlatformUsage) -> None:
         super().__init__(
             f"{name} is in use ({usage.copies} copies, {usage.sessions} sessions,"
-            f" {usage.want_lines} want lines); move them to another platform first"
+            f" {usage.want_lines} want lines, {usage.shopping_items} shopping items);"
+            " move or remove them first"
         )
         self.usage = usage
 
@@ -55,7 +58,8 @@ def get_platform(db: Session, platform_id: uuid.UUID) -> Platform:
 
 
 def usage_counts(db: Session) -> dict[uuid.UUID, PlatformUsage]:
-    """How many COPIES, SESSIONS and want lines use each PLATFORM (three queries)."""
+    """How many COPIES, SESSIONS, want lines and shopping items use each PLATFORM (four
+    queries)."""
 
     def count(column: Any) -> dict[uuid.UUID, int]:
         query = select(column, func.count()).where(column.is_not(None)).group_by(column)
@@ -64,8 +68,12 @@ def usage_counts(db: Session) -> dict[uuid.UUID, PlatformUsage]:
     copies = count(Copy.platform_id)
     sessions = count(EntrySession.platform_id)
     lines = count(WantLine.platform_id)
-    ids = set(copies) | set(sessions) | set(lines)
-    return {i: PlatformUsage(copies.get(i, 0), sessions.get(i, 0), lines.get(i, 0)) for i in ids}
+    items = count(ShoppingItem.platform_id)
+    ids = set(copies) | set(sessions) | set(lines) | set(items)
+    return {
+        i: PlatformUsage(copies.get(i, 0), sessions.get(i, 0), lines.get(i, 0), items.get(i, 0))
+        for i in ids
+    }
 
 
 def _normalise(values: Mapping[str, Any], kind: PlatformKind) -> dict[str, Any]:
@@ -116,8 +124,13 @@ def update_platform(db: Session, platform: Platform, changes: Mapping[str, Any])
     """Apply the given fields. A new implied format is applied to the PLATFORM's COPIES and
     want lines too (a copy on a Blu-ray is physical). Narrowing `media` leaves existing uses
     as they are (the pickers keep showing a platform an entry already uses). A PLATFORM that
-    COPIES or SESSIONS use can't become "Either" (kind any)."""
+    COPIES or SESSIONS use can't become "Either" (kind any), and hardware on the SHOPPING
+    LIST stays hardware."""
     kind = PlatformKind(changes.get("kind", platform.kind))
+    if platform.kind is PlatformKind.HARDWARE and kind is not PlatformKind.HARDWARE:
+        usage = usage_counts(db).get(platform.id)
+        if usage is not None and usage.shopping_items > 0:
+            raise ValueError(f"{platform.name} is on the shopping list, so it stays hardware")
     if kind is PlatformKind.ANY and platform.kind is not PlatformKind.ANY:
         usage = usage_counts(db).get(platform.id)
         if usage is not None and usage.copies + usage.sessions > 0:

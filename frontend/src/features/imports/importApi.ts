@@ -15,6 +15,7 @@ export type ImportRequest =
       readonly dryRun: boolean;
       readonly covers: boolean;
     }
+  | { readonly kind: 'shopping'; readonly path: string; readonly dryRun: boolean }
   | { readonly kind: 'steam'; readonly dryRun: boolean }
   | {
       readonly kind: 'saved-pages';
@@ -28,6 +29,10 @@ export function startImport(request: ImportRequest): Promise<JobStarted> {
     case 'spreadsheet':
       return apiRequest('post', '/api/imports/spreadsheet', {
         body: { path: request.path, dry_run: request.dryRun, covers: request.covers },
+      });
+    case 'shopping':
+      return apiRequest('post', '/api/imports/shopping', {
+        body: { path: request.path, dry_run: request.dryRun },
       });
     case 'steam':
       return apiRequest('post', '/api/imports/steam', { body: { dry_run: request.dryRun } });

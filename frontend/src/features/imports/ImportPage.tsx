@@ -167,6 +167,28 @@ function SpreadsheetCard() {
   );
 }
 
+/** The SHOPPING LIST from the same workbook's "shoping spree" sheet (stage 32). */
+function ShoppingCard() {
+  const [path, setPath] = useState(() => storedPath('spreadsheet'));
+  return (
+    <ImportCard
+      title="Shopping list"
+      label="Shopping list import"
+      onRun={() => {
+        rememberPath('spreadsheet', path.trim());
+      }}
+      request={(dryRun) => ({ kind: 'shopping', path: path.trim(), dryRun })}
+    >
+      <p className="muted">
+        The tracker's &quot;shoping spree&quot; sheet: shops with budgets, items and their price
+        offers (the counts are offers). Safe to re-run. Items are linked to wanted hardware or to
+        the game of the same title; see them on the <Link to="/shopping">Shopping list</Link>.
+      </p>
+      <PathField label="File" value={path} onChange={setPath} />
+    </ImportCard>
+  );
+}
+
 function SteamCard() {
   return (
     <ImportCard
@@ -250,6 +272,7 @@ export function ImportPage() {
         folder. The boss data is imported from <Link to="/side-datasets">Side datasets</Link>.
       </p>
       <SpreadsheetCard />
+      <ShoppingCard />
       <SteamCard />
       <SavedPagesCard />
     </section>

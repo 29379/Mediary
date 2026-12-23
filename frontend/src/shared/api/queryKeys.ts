@@ -12,14 +12,18 @@ export const COVERS_KEY = 'covers';
 export const WANTED_KEY = 'wanted';
 /** The PLATFORMS list (pickers, the Platforms settings page). */
 export const PLATFORMS_KEY = ['platforms'] as const;
+/** The SHOPPING LIST (stage 32): shops, items, price offers. */
+export const SHOPPING_KEY = 'shopping';
 
-/** Everything derived from entries, sessions, want lines and the HALL OF FAME. */
+/** Everything derived from entries, sessions, want lines and the HALL OF FAME (the SHOPPING
+ * LIST shows want lines and entry titles, so it follows them). */
 export const LIBRARY_DATA_KEYS: readonly (readonly unknown[])[] = [
   LIBRARY_KEY,
   [ENTRY_KEY],
   [HALL_OF_FAME_KEY],
   [DASHBOARDS_KEY],
   [WANTED_KEY],
+  [SHOPPING_KEY],
 ];
 
 /** Marks every view of the library data stale; the ones on screen refetch at once. */

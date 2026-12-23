@@ -16,6 +16,7 @@ from mediary.imports import (
     spreadsheet,
     steam_owned,
 )
+from mediary.imports.spreadsheet.shopping import run_shopping_import
 from mediary.jobs import JobContext
 from mediary.library.enums import Medium
 from mediary.metadata.registry import SOURCE_MEDIA
@@ -61,6 +62,24 @@ def import_spreadsheet(body: SpreadsheetImport, request: Request, jobs: Jobs) ->
         ).as_result()
 
     return JobStarted(job_id=jobs.submit("import:spreadsheet", run))
+
+
+class ShoppingImport(BaseModel):
+    path: str  # the .xlsx file with the "shoping spree" sheet, on the PC running the server
+    dry_run: bool = False
+
+
+@router.post("/shopping", status_code=status.HTTP_202_ACCEPTED)
+def import_shopping(body: ShoppingImport, request: Request, jobs: Jobs) -> JobStarted:
+    """Start a SHOPPING LIST import job (SHOPS, budgets, items, PRICE OFFERS); safe to re-run.
+    Its result is the ImportReport, whose created / updated / skipped count offers."""
+    path = _import_path(body.path, request)
+    sessions = request.app.state.sessions
+
+    def run(_: JobContext) -> dict[str, Any]:
+        return run_shopping_import(sessions, path, dry_run=body.dry_run).as_result()
+
+    return JobStarted(job_id=jobs.submit("import:shopping", run))
 
 
 class Enrichment(BaseModel):

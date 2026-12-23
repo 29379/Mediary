@@ -93,4 +93,30 @@ describe('PlatformsPage (stage 31)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
   });
+
+  it('adds a format with the format it implies (no 422 for a missing format)', async () => {
+    const { calls } = fakeApi({
+      'GET /api/platforms': PLATFORMS,
+      'POST /api/platforms': makePlatform({ id: 'pl-uhd', name: 'UHD', kind: 'format' }),
+    });
+    renderPage();
+    await screen.findByRole('region', { name: 'Platforms' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'New platform name' }), {
+      target: { value: 'UHD' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'New platform kind' }), {
+      target: { value: 'format' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'New platform format' }), {
+      target: { value: 'digital' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+        name: 'UHD',
+        kind: 'format',
+        format: 'digital',
+      });
+    });
+  });
 });

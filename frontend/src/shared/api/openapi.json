@@ -267,6 +267,48 @@
         }
       }
     },
+    "/api/imports/shopping": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Import Shopping",
+        "description": "Start a SHOPPING LIST import job (SHOPS, budgets, items, PRICE OFFERS); safe to re-run.\nIts result is the ImportReport, whose created / updated / skipped count offers.",
+        "operationId": "import_shopping_api_imports_shopping_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/imports/enrichment": {
       "post": {
         "tags": [
@@ -2905,6 +2947,423 @@
                     "$ref": "#/components/schemas/WantedOut"
                   },
                   "title": "Response Get Wanted Api Wanted Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shopping": {
+      "get": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Get Shopping",
+        "description": "The SHOPS with budget, spent and remaining, and the items with their PRICE OFFERS.",
+        "operationId": "get_shopping_api_shopping_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shopping/shops": {
+      "post": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Create Shop",
+        "operationId": "create_shop_api_shopping_shops_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the name is taken, or it is already on the list"
+          },
+          "422": {
+            "description": "the item-target rule or a value rule is broken"
+          }
+        }
+      }
+    },
+    "/api/shopping/shops/{shop_id}": {
+      "patch": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Update Shop",
+        "operationId": "update_shop_api_shopping_shops__shop_id__patch",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the name is taken, or it is already on the list"
+          },
+          "422": {
+            "description": "the item-target rule or a value rule is broken"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Delete Shop",
+        "description": "Delete a SHOP and its offers; the items stay.",
+        "operationId": "delete_shop_api_shopping_shops__shop_id__delete",
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shopping/items": {
+      "post": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Create Item",
+        "description": "Add an item: a want line, a hardware PLATFORM, or a name only; never both targets\n(422), and one item per want line / PLATFORM (409).",
+        "operationId": "create_item_api_shopping_items_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the name is taken, or it is already on the list"
+          },
+          "422": {
+            "description": "the item-target rule or a value rule is broken"
+          }
+        }
+      }
+    },
+    "/api/shopping/items/{item_id}": {
+      "patch": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Update Item",
+        "operationId": "update_item_api_shopping_items__item_id__patch",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the name is taken, or it is already on the list"
+          },
+          "422": {
+            "description": "the item-target rule or a value rule is broken"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Delete Item",
+        "operationId": "delete_item_api_shopping_items__item_id__delete",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shopping/items/{item_id}/offers": {
+      "post": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Add Offer",
+        "operationId": "add_offer_api_shopping_items__item_id__offers_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the name is taken, or it is already on the list"
+          },
+          "422": {
+            "description": "the item-target rule or a value rule is broken"
+          }
+        }
+      }
+    },
+    "/api/shopping/offers/{offer_id}": {
+      "patch": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Update Offer",
+        "operationId": "update_offer_api_shopping_offers__offer_id__patch",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the name is taken, or it is already on the list"
+          },
+          "422": {
+            "description": "the item-target rule or a value rule is broken"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Delete Offer",
+        "operationId": "delete_offer_api_shopping_offers__offer_id__delete",
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingOut"
                 }
               }
             }
@@ -7429,6 +7888,10 @@
           "want_lines": {
             "type": "integer",
             "title": "Want Lines"
+          },
+          "shopping_items": {
+            "type": "integer",
+            "title": "Shopping Items"
           }
         },
         "type": "object",
@@ -7436,7 +7899,8 @@
           "message",
           "copies",
           "sessions",
-          "want_lines"
+          "want_lines",
+          "shopping_items"
         ],
         "title": "InUseOut"
       },
@@ -7516,6 +7980,49 @@
         ],
         "title": "ItemChange",
         "description": "One difference a re-import found between the file and the app (applied on confirm)."
+      },
+      "ItemIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "want_line_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Want Line Id"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
+          }
+        },
+        "type": "object",
+        "title": "ItemIn",
+        "description": "A want line, a hardware PLATFORM or neither (then `name` is required); never both."
       },
       "ItemOut": {
         "properties": {
@@ -7620,6 +8127,49 @@
           "period_name"
         ],
         "title": "ItemOut"
+      },
+      "ItemPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "want_line_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Want Line Id"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
+          }
+        },
+        "type": "object",
+        "title": "ItemPatch"
       },
       "JobOut": {
         "properties": {
@@ -8046,6 +8596,72 @@
         ],
         "title": "MergeOut"
       },
+      "OfferIn": {
+        "properties": {
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price"
+          },
+          "buy": {
+            "type": "boolean",
+            "title": "Buy",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_id",
+          "price"
+        ],
+        "title": "OfferIn"
+      },
+      "OfferPatch": {
+        "properties": {
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "buy": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy"
+          }
+        },
+        "type": "object",
+        "title": "OfferPatch"
+      },
       "PeriodFavouritesOut": {
         "properties": {
           "period_id": {
@@ -8466,6 +9082,10 @@
           "want_lines": {
             "type": "integer",
             "title": "Want Lines"
+          },
+          "shopping_items": {
+            "type": "integer",
+            "title": "Shopping Items"
           }
         },
         "type": "object",
@@ -8479,7 +9099,8 @@
           "hardware_state",
           "copies",
           "sessions",
-          "want_lines"
+          "want_lines",
+          "shopping_items"
         ],
         "title": "PlatformOut"
       },
@@ -8656,6 +9277,36 @@
         "additionalProperties": false,
         "type": "object",
         "title": "Preferences"
+      },
+      "PriceOfferOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "price": {
+            "type": "integer",
+            "title": "Price"
+          },
+          "buy": {
+            "type": "boolean",
+            "title": "Buy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shop_id",
+          "price",
+          "buy"
+        ],
+        "title": "PriceOfferOut"
       },
       "QuickAddIn": {
         "properties": {
@@ -9557,6 +10208,248 @@
           "favourite_in"
         ],
         "title": "SessionOut"
+      },
+      "ShopIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ShopIn"
+      },
+      "ShopOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "spent": {
+            "type": "integer",
+            "title": "Spent"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "budget",
+          "spent",
+          "remaining"
+        ],
+        "title": "ShopOut"
+      },
+      "ShopPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          }
+        },
+        "type": "object",
+        "title": "ShopPatch"
+      },
+      "ShoppingImport": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "ShoppingImport"
+      },
+      "ShoppingItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "want_line_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Want Line Id"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Medium"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Name"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/PriceOfferOut"
+            },
+            "type": "array",
+            "title": "Offers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "label",
+          "want_line_id",
+          "platform_id",
+          "entry_id",
+          "medium",
+          "platform_name",
+          "offers"
+        ],
+        "title": "ShoppingItemOut"
+      },
+      "ShoppingOut": {
+        "properties": {
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/ShopOut"
+            },
+            "type": "array",
+            "title": "Shops"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShoppingItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shops",
+          "items"
+        ],
+        "title": "ShoppingOut"
       },
       "SideChangesIn": {
         "properties": {

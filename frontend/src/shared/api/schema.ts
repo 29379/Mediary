@@ -115,6 +115,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/imports/shopping': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Shopping
+     * @description Start a SHOPPING LIST import job (SHOPS, budgets, items, PRICE OFFERS); safe to re-run.
+     *     Its result is the ImportReport, whose created / updated / skipped count offers.
+     */
+    post: operations['import_shopping_api_imports_shopping_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/imports/enrichment': {
     parameters: {
       query?: never;
@@ -946,6 +967,138 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  '/api/shopping': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Shopping
+     * @description The SHOPS with budget, spent and remaining, and the items with their PRICE OFFERS.
+     */
+    get: operations['get_shopping_api_shopping_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/shopping/shops': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Shop */
+    post: operations['create_shop_api_shopping_shops_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/shopping/shops/{shop_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Shop
+     * @description Delete a SHOP and its offers; the items stay.
+     */
+    delete: operations['delete_shop_api_shopping_shops__shop_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Shop */
+    patch: operations['update_shop_api_shopping_shops__shop_id__patch'];
+    trace?: never;
+  };
+  '/api/shopping/items': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Item
+     * @description Add an item: a want line, a hardware PLATFORM, or a name only; never both targets
+     *     (422), and one item per want line / PLATFORM (409).
+     */
+    post: operations['create_item_api_shopping_items_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/shopping/items/{item_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Item */
+    delete: operations['delete_item_api_shopping_items__item_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Item */
+    patch: operations['update_item_api_shopping_items__item_id__patch'];
+    trace?: never;
+  };
+  '/api/shopping/items/{item_id}/offers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Offer */
+    post: operations['add_offer_api_shopping_items__item_id__offers_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/shopping/offers/{offer_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Offer */
+    delete: operations['delete_offer_api_shopping_offers__offer_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Offer */
+    patch: operations['update_offer_api_shopping_offers__offer_id__patch'];
     trace?: never;
   };
   '/api/pins/order': {
@@ -2463,6 +2616,8 @@ export interface components {
       sessions: number;
       /** Want Lines */
       want_lines: number;
+      /** Shopping Items */
+      shopping_items: number;
     };
     /** InUseResponse */
     InUseResponse: {
@@ -2492,6 +2647,18 @@ export interface components {
       /** New */
       new: string | number | null;
     };
+    /**
+     * ItemIn
+     * @description A want line, a hardware PLATFORM or neither (then `name` is required); never both.
+     */
+    ItemIn: {
+      /** Name */
+      name?: string | null;
+      /** Want Line Id */
+      want_line_id?: string | null;
+      /** Platform Id */
+      platform_id?: string | null;
+    };
     /** ItemOut */
     ItemOut: {
       /**
@@ -2516,6 +2683,15 @@ export interface components {
       tier: components['schemas']['HofTier'] | null;
       /** Period Name */
       period_name: string | null;
+    };
+    /** ItemPatch */
+    ItemPatch: {
+      /** Name */
+      name?: string | null;
+      /** Want Line Id */
+      want_line_id?: string | null;
+      /** Platform Id */
+      platform_id?: string | null;
     };
     /** JobOut */
     JobOut: {
@@ -2653,6 +2829,30 @@ export interface components {
       };
       /** Kept */
       kept: string[];
+    };
+    /** OfferIn */
+    OfferIn: {
+      /**
+       * Shop Id
+       * Format: uuid
+       */
+      shop_id: string;
+      /** Price */
+      price: number;
+      /**
+       * Buy
+       * @default false
+       */
+      buy: boolean;
+    };
+    /** OfferPatch */
+    OfferPatch: {
+      /** Shop Id */
+      shop_id?: string | null;
+      /** Price */
+      price?: number | null;
+      /** Buy */
+      buy?: boolean | null;
     };
     /** PeriodFavouritesOut */
     PeriodFavouritesOut: {
@@ -2815,6 +3015,8 @@ export interface components {
       sessions: number;
       /** Want Lines */
       want_lines: number;
+      /** Shopping Items */
+      shopping_items: number;
     };
     /**
      * PlatformPatch
@@ -2867,6 +3069,23 @@ export interface components {
       hof_caps: {
         [key: string]: components['schemas']['HofCaps'];
       };
+    };
+    /** PriceOfferOut */
+    PriceOfferOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Shop Id
+       * Format: uuid
+       */
+      shop_id: string;
+      /** Price */
+      price: number;
+      /** Buy */
+      buy: boolean;
     };
     /**
      * QuickAddIn
@@ -3156,6 +3375,76 @@ export interface components {
       imported_scores: components['schemas']['ImportedScoreOut'][];
       /** Favourite In */
       favourite_in: string[];
+    };
+    /** ShopIn */
+    ShopIn: {
+      /** Name */
+      name: string;
+      /** Budget */
+      budget?: number | null;
+    };
+    /** ShopOut */
+    ShopOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Budget */
+      budget: number | null;
+      /** Spent */
+      spent: number;
+      /** Remaining */
+      remaining: number | null;
+    };
+    /** ShopPatch */
+    ShopPatch: {
+      /** Name */
+      name?: string | null;
+      /** Budget */
+      budget?: number | null;
+    };
+    /** ShoppingImport */
+    ShoppingImport: {
+      /** Path */
+      path: string;
+      /**
+       * Dry Run
+       * @default false
+       */
+      dry_run: boolean;
+    };
+    /** ShoppingItemOut */
+    ShoppingItemOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Label */
+      label: string;
+      /** Want Line Id */
+      want_line_id: string | null;
+      /** Platform Id */
+      platform_id: string | null;
+      /** Entry Id */
+      entry_id: string | null;
+      medium: components['schemas']['Medium'] | null;
+      /** Platform Name */
+      platform_name: string | null;
+      /** Offers */
+      offers: components['schemas']['PriceOfferOut'][];
+    };
+    /** ShoppingOut */
+    ShoppingOut: {
+      /** Shops */
+      shops: components['schemas']['ShopOut'][];
+      /** Items */
+      items: components['schemas']['ShoppingItemOut'][];
     };
     /** SideChangesIn */
     SideChangesIn: {
@@ -4303,6 +4592,39 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['SpreadsheetImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_shopping_api_imports_shopping_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ShoppingImport'];
       };
     };
     responses: {
@@ -6156,6 +6478,355 @@ export interface operations {
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
         };
+      };
+    };
+  };
+  get_shopping_api_shopping_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+    };
+  };
+  create_shop_api_shopping_shops_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ShopIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description the name is taken, or it is already on the list */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description the item-target rule or a value rule is broken */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  delete_shop_api_shopping_shops__shop_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        shop_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_shop_api_shopping_shops__shop_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        shop_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ShopPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description the name is taken, or it is already on the list */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description the item-target rule or a value rule is broken */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  create_item_api_shopping_items_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ItemIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description the name is taken, or it is already on the list */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description the item-target rule or a value rule is broken */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  delete_item_api_shopping_items__item_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_item_api_shopping_items__item_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ItemPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description the name is taken, or it is already on the list */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description the item-target rule or a value rule is broken */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  add_offer_api_shopping_items__item_id__offers_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OfferIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description the name is taken, or it is already on the list */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description the item-target rule or a value rule is broken */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  delete_offer_api_shopping_offers__offer_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        offer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_offer_api_shopping_offers__offer_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        offer_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OfferPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ShoppingOut'];
+        };
+      };
+      /** @description the name is taken, or it is already on the list */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description the item-target rule or a value rule is broken */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

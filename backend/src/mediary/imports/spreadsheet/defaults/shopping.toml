@@ -1,0 +1,22 @@
+# The "shoping spree" sheet (stage 32, design tree A3): a budget row on top, then a header row
+# and one item per row, with a price and a "buy" checkbox per SHOP. The same item on several
+# rows means several PRICE OFFERS. Amounts are whole currency units in the sheet and are stored
+# in minor units (× minor_units).
+sheet = "shoping spree"
+item_header = "Co"
+medium = "game"  # the MEDIUM whose ENTRIES the item names are matched against
+minor_units = 100
+# Prices the sheet uses for "not sold there": no PRICE OFFER is made for them.
+no_offer_prices = [1000]
+
+[[shops]]
+name = "CEX"
+budget_header = "MAX - CEX"
+price_header = "Za ile - CEX"
+buy_header = "Tak czy nie - CEX"
+
+[[shops]]
+name = "NET"
+budget_header = "MAX - NET"
+price_header = "Za ile - NET"
+buy_header = "Tak czy nie - NET"

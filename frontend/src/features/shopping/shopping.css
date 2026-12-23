@@ -1,0 +1,87 @@
+/* The Shopping list page (stage 32). */
+.shopping-table {
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  margin-bottom: var(--gap);
+}
+
+.shopping-table th,
+.shopping-table td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.shopping-table thead th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.shopping-table tbody th {
+  font-weight: 500;
+}
+
+.shopping-table .numeric {
+  text-align: right;
+}
+
+.shopping-page .remaining-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.shopping-page input.amount {
+  width: 6em;
+  text-align: right;
+}
+
+.shopping-page .shopping-add,
+.shopping-page .shopping-add form,
+.shopping-page .add-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.shopping-page .shopping-add {
+  margin: 12px 0;
+}
+
+.shopping-page .offer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shopping-page .offer-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shopping-page .inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shopping-page .badge {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+
+.shopping-page .link-button {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}

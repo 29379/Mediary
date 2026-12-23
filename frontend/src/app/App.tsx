@@ -10,6 +10,7 @@ import { LibraryPage } from '../features/library/index.ts';
 import { QuickAddPage } from '../features/quick-add/index.ts';
 import { PlatformsPage, SettingsPage } from '../features/settings/index.ts';
 import { TierListPage, TierListsPage } from '../features/tier-lists/index.ts';
+import { ShoppingPage } from '../features/shopping/index.ts';
 import { WantedPage } from '../features/wanted/index.ts';
 import { createQueryClient } from '../shared/api/queryClient.ts';
 import { LazyBoundary } from './LazyBoundary.tsx';
@@ -52,6 +53,7 @@ export function AppRoutes() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/platforms" element={<PlatformsPage />} />
         <Route path="wanted" element={<WantedPage />} />
+        <Route path="shopping" element={<ShoppingPage />} />
         <Route path="tier-lists" element={<TierListsPage />} />
         <Route path="tier-lists/:listId" element={<TierListPage />} />
         <Route

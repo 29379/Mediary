@@ -7,7 +7,10 @@ import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts
 import type { WantedOut } from '../../shared/api/client.ts';
 import { WANTED_KEY, refreshLibraryData } from '../../shared/api/queryKeys.ts';
 import { PLATFORMS, makePlatform } from '../entry/__fixtures__/entry.ts';
+import { makeItem } from '../shopping/__fixtures__/shopping.ts';
 import { WantedPage } from './WantedPage.tsx';
+
+const SHOPPING_ITEM = makeItem({ id: 'i-1', label: 'Elden Ring' });
 
 function row(overrides: Partial<WantedOut> & { line_id: string; title: string }): WantedOut {
   return {
@@ -154,5 +157,30 @@ describe('WantedPage (stage 31)', () => {
     const hardware = await screen.findByRole('region', { name: 'Hardware' });
     expect(within(hardware).getByText('Switch OLED')).toBeInTheDocument();
     expect(within(hardware).queryByText('DualSense')).not.toBeInTheDocument(); // owned
+  });
+
+  it('adds a want line to the shopping list, and links to it once it is there (stage 32)', async () => {
+    const listed = { shops: [], items: [{ ...SHOPPING_ITEM, want_line_id: 'w-2' }] };
+    const { calls } = fakeApi({
+      'GET /api/wanted': [GOG, PS5],
+      'GET /api/platforms': PLATFORMS,
+      'GET /api/shopping': listed,
+      'POST /api/shopping/items': listed,
+    });
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'On the shopping list' })).toHaveAttribute(
+      'href',
+      '/shopping',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add Elden Ring (PS5) to the shopping list' }),
+    );
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ want_line_id: 'w-1' });
+    });
+    expect(screen.getByRole('link', { name: 'Shopping list →' })).toHaveAttribute(
+      'href',
+      '/shopping',
+    );
   });
 });

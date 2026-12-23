@@ -23,9 +23,10 @@ class PlatformOut(BaseModel):
     format: CopyFormat | None  # the format it implies; None only for hardware and Either
     drm_free: bool  # stores only (GOG)
     hardware_state: HardwareState | None  # hardware only: owned / wanted
-    copies: int  # how many COPIES, SESSIONS and want lines use it (in use = no delete)
+    copies: int  # how many COPIES, SESSIONS, want lines and items use it (in use = no delete)
     sessions: int
     want_lines: int
+    shopping_items: int  # hardware on the SHOPPING LIST (stage 32)
 
 
 class PlatformIn(BaseModel):
@@ -53,6 +54,7 @@ class InUseOut(BaseModel):
     copies: int
     sessions: int
     want_lines: int
+    shopping_items: int
 
 
 class InUseResponse(BaseModel):
@@ -72,6 +74,7 @@ def _out(platform: Platform, usage: service.PlatformUsage | None) -> PlatformOut
         copies=used.copies,
         sessions=used.sessions,
         want_lines=used.want_lines,
+        shopping_items=used.shopping_items,
     )
 
 
@@ -138,6 +141,7 @@ def delete_platform(platform_id: uuid.UUID, db: Db) -> Response:
             copies=usage.copies,
             sessions=usage.sessions,
             want_lines=usage.want_lines,
+            shopping_items=usage.shopping_items,
         )
         raise HTTPException(409, detail.model_dump()) from error
     return Response(status_code=204)

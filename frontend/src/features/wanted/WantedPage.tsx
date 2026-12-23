@@ -1,7 +1,8 @@
 // The Wanted page (stage 31, README §5): every want line, filterable by MEDIUM, PLATFORM, format
-// and DRM-free, sorted by PRIORITY or title. Wanted hardware is listed apart.
+// and DRM-free, sorted by PRIORITY or title. Wanted hardware is listed apart. Stage 32: each
+// want line and wanted hardware can go on the SHOPPING LIST.
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -14,6 +15,7 @@ import {
 } from '../../shared/api/client.ts';
 import { PLATFORMS_KEY, WANTED_KEY } from '../../shared/api/queryKeys.ts';
 import { useStoredState } from '../../shared/ui/useStoredState.ts';
+import { onTheList, useShopping, useShoppingWrite } from '../shopping/index.ts';
 import {
   COVER_RATIO,
   EITHER,
@@ -54,7 +56,38 @@ function usePlatformList() {
   });
 }
 
-function WantedRow({ row }: { row: WantedOut }) {
+/** "Add to shopping list", or a link to it once the line / hardware is on it. */
+function ShoppingAction({
+  label,
+  listed,
+  pending,
+  onAdd,
+}: {
+  label: string;
+  listed: boolean;
+  pending: boolean;
+  onAdd: () => void;
+}) {
+  if (listed) {
+    return (
+      <Link to="/shopping" className="muted">
+        On the shopping list
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`Add ${label} to the shopping list`}
+      disabled={pending}
+      onClick={onAdd}
+    >
+      ＋ Shopping list
+    </button>
+  );
+}
+
+function WantedRow({ row, action }: { row: WantedOut; action: ReactNode }) {
   return (
     <tr>
       <td className="col-cover">
@@ -75,6 +108,7 @@ function WantedRow({ row }: { row: WantedOut }) {
       <td>{row.format ? FORMAT_LABELS[row.format] : EITHER}</td>
       <td>{row.drm_free ? 'DRM-free' : ''}</td>
       <td className="numeric">{row.priority ?? NONE}</td>
+      <td>{action}</td>
     </tr>
   );
 }
@@ -161,9 +195,22 @@ export function WantedPage() {
   const wanted = useWanted(scope);
   const platforms = usePlatformList().data ?? EMPTY_PLATFORMS;
   const hardware = wantedHardware(platforms);
+  const listed = onTheList(useShopping().data);
+  const shoppingWrite = useShoppingWrite();
+  const addToList = (body: { want_line_id: string } | { platform_id: string }) => {
+    shoppingWrite.mutate(() => apiRequest('post', '/api/shopping/items', { body }));
+  };
   return (
     <section className="page wanted-page">
       <h1>Wanted</h1>
+      <p>
+        <Link to="/shopping">Shopping list →</Link>
+      </p>
+      {shoppingWrite.error && (
+        <p role="alert" className="error">
+          {shoppingWrite.error.message}
+        </p>
+      )}
       <div className="wanted-toolbar">
         <Filters
           filters={scope}
@@ -214,11 +261,27 @@ export function WantedPage() {
               <th scope="col" className="numeric">
                 Priority
               </th>
+              <th scope="col">
+                <span className="visually-hidden">Shopping list</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {wanted.data.map((row) => (
-              <WantedRow key={row.line_id} row={row} />
+              <WantedRow
+                key={row.line_id}
+                row={row}
+                action={
+                  <ShoppingAction
+                    label={`${row.title} (${row.platform_name})`}
+                    listed={listed.lines.has(row.line_id)}
+                    pending={shoppingWrite.isPending}
+                    onAdd={() => {
+                      addToList({ want_line_id: row.line_id });
+                    }}
+                  />
+                }
+              />
             ))}
           </tbody>
         </table>
@@ -228,7 +291,17 @@ export function WantedPage() {
           <h2 id="wanted-hardware">Hardware</h2>
           <ul>
             {hardware.map((item) => (
-              <li key={item.id}>{item.name}</li>
+              <li key={item.id}>
+                {item.name}{' '}
+                <ShoppingAction
+                  label={item.name}
+                  listed={listed.platforms.has(item.id)}
+                  pending={shoppingWrite.isPending}
+                  onAdd={() => {
+                    addToList({ platform_id: item.id });
+                  }}
+                />
+              </li>
             ))}
           </ul>
           <p className="muted hint">

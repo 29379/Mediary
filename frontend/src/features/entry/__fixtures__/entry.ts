@@ -31,6 +31,7 @@ export function makePlatform(overrides: Partial<PlatformOut> & { id: string; nam
     copies: 0,
     sessions: 0,
     want_lines: 0,
+    shopping_items: 0,
     ...overrides,
   };
   return platform;

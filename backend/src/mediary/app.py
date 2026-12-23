@@ -25,6 +25,7 @@ from mediary.api import (
     platforms,
     quick_add,
     search,
+    shopping,
     side_datasets,
     tierlists,
     views,
@@ -92,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(entries.want_line_router)
     app.include_router(platforms.router)
     app.include_router(wanted.router)
+    app.include_router(shopping.router)
     app.include_router(entries.pin_router)
     app.include_router(works.router)
     app.include_router(hall_of_fame.router)

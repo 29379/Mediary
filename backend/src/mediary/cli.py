@@ -30,6 +30,7 @@ from mediary.imports import (
     steam_owned,
 )
 from mediary.imports.report import ImportReport
+from mediary.imports.spreadsheet.shopping import run_shopping_import
 from mediary.library.enums import Medium
 from mediary.library.seed import seed_periods, seed_platforms
 from mediary.metadata.games import game_sources
@@ -100,6 +101,19 @@ def _import_spreadsheet(args: argparse.Namespace) -> None:
         report = spreadsheet.run_import(
             session_factory(engine), Path(args.path), dry_run=args.dry_run, covers=covers
         )
+    except (NotMigratedError, spreadsheet.SpreadsheetError) as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    _print_report(report)
+
+
+def _import_shopping(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+    try:
+        require_migrated(engine)
+        report = run_shopping_import(session_factory(engine), Path(args.path), dry_run=args.dry_run)
     except (NotMigratedError, spreadsheet.SpreadsheetError) as error:
         sys.exit(f"error: {error}")
     finally:
@@ -303,6 +317,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--covers", action="store_true", help="also import each row's picture as its cover"
     )
     sheet.set_defaults(handler=_import_spreadsheet)
+    shopping = importers.add_parser(
+        "shopping", help="the SHOPPING LIST from the spreadsheet's 'shoping spree' sheet"
+    )
+    shopping.add_argument("path", help="path to the .xlsx file")
+    shopping.add_argument("--dry-run", action="store_true", help="report only, change nothing")
+    shopping.set_defaults(handler=_import_shopping)
     bosses = importers.add_parser(
         "bosses", help="the FromSoftware boss side dataset (.xlsx sheets or a CSV of items)"
     )

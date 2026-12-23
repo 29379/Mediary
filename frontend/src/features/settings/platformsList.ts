@@ -41,7 +41,7 @@ export function groupByKind(
 }
 
 export function inUse(platform: PlatformOut): boolean {
-  return platform.copies + platform.sessions + platform.want_lines > 0;
+  return platform.copies + platform.sessions + platform.want_lines + platform.shopping_items > 0;
 }
 
 function plural(count: number, noun: string): string {
@@ -58,6 +58,7 @@ export function usageText(platform: PlatformOut): string {
     platform.copies > 0 ? copies(platform.copies) : null,
     platform.sessions > 0 ? plural(platform.sessions, 'session') : null,
     platform.want_lines > 0 ? plural(platform.want_lines, 'want line') : null,
+    platform.shopping_items > 0 ? plural(platform.shopping_items, 'shopping item') : null,
   ].filter((part): part is string => part !== null);
   return parts.length === 0 ? 'Unused' : parts.join(', ');
 }
