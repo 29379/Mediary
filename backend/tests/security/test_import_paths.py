@@ -103,6 +103,8 @@ def test_folder_walks_stop_at_the_depth_limit(tmp_path: Path) -> None:
         ("/api/imports/saved-pages", {"site": "hltb"}),
         ("/api/imports/letterboxd", {}),
         ("/api/imports/filmweb", {}),
+        ("/api/imports/rym", {}),
+        ("/api/imports/csv", {"file_id": "x"}),
     ],
 )
 def test_every_import_route_refuses_unc_and_outside_paths_naming_the_roots(

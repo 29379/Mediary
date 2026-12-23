@@ -4,7 +4,16 @@ import { Link } from 'react-router';
 import { useReviewItems } from '../import-review/index.ts';
 import { useImportRun, type ImportRequest } from './importApi.ts';
 import { parseImportReport, totalsLine, type ImportReport } from './importReport.ts';
-import { rememberPath, SAVED_SITES, storedPath, type SavedSite } from './importSetup.ts';
+import {
+  CSV_SCALES,
+  rememberCsvChoice,
+  rememberPath,
+  SAVED_SITES,
+  storedCsvChoice,
+  storedPath,
+  type CsvScale,
+  type SavedSite,
+} from './importSetup.ts';
 import './imports.css';
 
 function Report({ report }: { report: ImportReport }) {
@@ -60,6 +69,7 @@ function ImportCard({
   children,
   request,
   onRun,
+  initialDryRun = false,
 }: {
   title: string;
   /** Accessible name of the form ("Spreadsheet import", …). */
@@ -67,9 +77,11 @@ function ImportCard({
   children?: ReactNode;
   request: (dryRun: boolean) => ImportRequest;
   onRun?: () => void;
+  /** Start with the dry run ticked (the generic CSV: read the report before importing). */
+  initialDryRun?: boolean;
 }) {
   const run = useImportRun();
-  const [dryRun, setDryRun] = useState(false);
+  const [dryRun, setDryRun] = useState(initialDryRun);
   const report = run.result ? parseImportReport(run.result.result) : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -245,6 +257,64 @@ function SavedPagesCard() {
   );
 }
 
+/** Any MEDIUM from a CSV in the generic template (stage 37, `docs/generic_csv.md`). */
+function GenericCsvCard() {
+  const [path, setPath] = useState(() => storedPath('csv'));
+  const [choice, setChoice] = useState(storedCsvChoice);
+  return (
+    <ImportCard
+      title="Generic CSV"
+      label="Generic CSV import"
+      initialDryRun
+      onRun={() => {
+        rememberPath('csv', path.trim());
+        rememberCsvChoice(choice.fileId.trim(), choice.scale);
+      }}
+      request={(dryRun) => ({
+        kind: 'csv',
+        path: path.trim(),
+        fileId: choice.fileId.trim(),
+        scale: choice.scale,
+        dryRun,
+      })}
+    >
+      <p className="muted">
+        Any medium from a site without its own importer, in the template described in{' '}
+        <code>docs/generic_csv.md</code> (an example is next to it). Rows with a mistake are listed
+        by row number and skipped. Run the dry run first and read the report.
+      </p>
+      <PathField label="File" value={path} onChange={setPath} />
+      <label className="import-path">
+        File id{' '}
+        <input
+          required
+          title="Letters, digits, _ . - (re-runs of the same file must use the same id)"
+          placeholder="e.g. goodreads"
+          value={choice.fileId}
+          onChange={(event) => {
+            setChoice({ ...choice, fileId: event.target.value });
+          }}
+        />
+      </label>
+      <label>
+        Rating scale{' '}
+        <select
+          value={choice.scale}
+          onChange={(event) => {
+            setChoice({ ...choice, scale: event.target.value as CsvScale });
+          }}
+        >
+          {CSV_SCALES.map((scale) => (
+            <option key={scale} value={scale}>
+              {scale}
+            </option>
+          ))}
+        </select>
+      </label>
+    </ImportCard>
+  );
+}
+
 function ReviewLink() {
   const items = useReviewItems();
   const open = items.data?.length;
@@ -275,6 +345,7 @@ export function ImportPage() {
       <ShoppingCard />
       <SteamCard />
       <SavedPagesCard />
+      <GenericCsvCard />
     </section>
   );
 }

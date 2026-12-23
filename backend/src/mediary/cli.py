@@ -23,6 +23,7 @@ from mediary.export.backups import backups_dir
 from mediary.imports import (
     enrichment,
     filmweb,
+    generic_csv,
     letterboxd,
     rym,
     saved_pages,
@@ -220,6 +221,33 @@ def _import_films(args: argparse.Namespace) -> None:
         print(f"  to review: {row.title} ({row.reason})")
 
 
+def _import_csv(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+
+    def progress(share: float, title: str) -> None:
+        print(f"[{share:4.0%}] {title}", flush=True)
+
+    try:
+        require_migrated(engine)
+        report = generic_csv.run_csv_import(
+            session_factory(engine),
+            settings,
+            Path(args.path),
+            file_id=args.file_id,
+            scale=args.scale,
+            dry_run=args.dry_run,
+            progress=progress if args.verbose else None,
+        )
+    except (NotMigratedError, generic_csv.GenericCsvError) as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    _print_report(report)
+    for row in report.unmatched:
+        print(f"  unmatched: {row.title} ({row.reason})")
+
+
 def _enrich(args: argparse.Namespace) -> None:
     settings = load_settings()
     engine = create_db_engine(database_url(settings.data_dir))
@@ -358,6 +386,21 @@ def build_parser() -> argparse.ArgumentParser:
         films.add_argument("--dry-run", action="store_true", help="report only, change nothing")
         films.add_argument("--verbose", action="store_true", help="print progress as it goes")
         films.set_defaults(handler=_import_films)
+    generic = importers.add_parser(
+        "csv", help="any MEDIUM from a CSV in the generic template (docs/generic_csv.md)"
+    )
+    generic.add_argument("path", help="the .csv file")
+    generic.add_argument(
+        "--file-id", required=True, help="a stable name for this file (re-runs key on it)"
+    )
+    generic.add_argument(
+        "--scale",
+        choices=generic_csv.load_generic_csv_settings().scales,
+        help="the file's rating scale (default 0.5-5)",
+    )
+    generic.add_argument("--dry-run", action="store_true", help="report only, change nothing")
+    generic.add_argument("--verbose", action="store_true", help="print progress as it goes")
+    generic.set_defaults(handler=_import_csv)
     enrich = commands.add_parser(
         "enrich", help="match unmatched games to metadata sources (unsure ones → import review)"
     )

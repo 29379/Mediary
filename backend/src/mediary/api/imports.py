@@ -10,6 +10,7 @@ from mediary.covers.storage import CoverStore
 from mediary.imports import (
     enrichment,
     filmweb,
+    generic_csv,
     letterboxd,
     rym,
     saved_pages,
@@ -223,3 +224,40 @@ def import_rym(body: FilmImport, request: Request, jobs: Jobs) -> JobStarted:
         return report.as_result()
 
     return JobStarted(job_id=jobs.submit("import:rym", run))
+
+
+class CsvImport(BaseModel):
+    path: str  # the CSV on the PC running the server (docs/generic_csv.md)
+    file_id: str  # the stable name its rows are keyed under, e.g. "goodreads"
+    scale: str | None = None  # the file's rating scale ("1-10"); default generic_csv.toml's
+    dry_run: bool = False
+
+
+@router.post("/csv", status_code=status.HTTP_202_ACCEPTED)
+def import_generic_csv(body: CsvImport, request: Request, jobs: Jobs) -> JobStarted:
+    """Import a file in the generic CSV template, any MEDIUM (a job; its result is the
+    ImportReport). Invalid rows are listed with their row numbers; new entries then get
+    metadata and a cover where their MEDIUM has SOURCES; unsure matches and rating conflicts
+    go to IMPORT REVIEW. 422 for a bad file id or scale."""
+    try:
+        generic_csv.check_file_id(body.file_id)
+        generic_csv.parse_scale(body.scale or generic_csv.load_generic_csv_settings().default_scale)
+    except generic_csv.GenericCsvError as error:
+        raise HTTPException(422, str(error)) from None
+    path = _import_path(body.path, request)
+    sessions = request.app.state.sessions
+    settings = request.app.state.settings
+
+    def run(context: JobContext) -> dict[str, Any]:
+        report = generic_csv.run_csv_import(
+            sessions,
+            settings,
+            path,
+            file_id=body.file_id,
+            scale=body.scale,
+            dry_run=body.dry_run,
+            progress=context.report,
+        )
+        return report.as_result()
+
+    return JobStarted(job_id=jobs.submit("import:csv", run))

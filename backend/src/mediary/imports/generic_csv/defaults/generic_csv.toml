@@ -1,0 +1,51 @@
+# The generic CSV IMPORTER (README §7 "Books and anything else"; stage 37). The template is
+# documented in docs/generic_csv.md, with docs/generic_csv_example.csv next to it.
+# Headers are data: each column lists the header names it may have (the first one present
+# wins; case, surrounding spaces and "_" / " " / "-" differences are ignored).
+
+label = "CSV"
+
+# Rating scales a file may declare (the import's --scale / the Import page's choice), as
+# "<lowest>-<highest>". A rating outside the declared scale skips its row.
+scales = ["0.5-5", "1-5", "1-10", "1-100"]
+default_scale = "0.5-5"
+
+# Caps (stage 28 security): the whole file, its data rows, one text cell, one note, the IDs of
+# one row. A file over the first two is refused; a row over the others is skipped and reported.
+max_file_bytes = 20_000_000
+max_rows = 20000
+max_text_chars = 500
+max_note_chars = 50000
+max_ids = 20
+
+# Columns that must be present.
+required = ["medium", "title"]
+
+[columns]
+key = ["key", "id", "row key"]
+medium = ["medium", "type"]
+title = ["title"]
+original_title = ["original title"]
+polish_title = ["polish title"]
+year = ["year", "release year"]
+creator = ["creator", "author", "artist", "director", "developer"]
+length = ["length", "pages", "runtime"]
+ids = ["ids", "external ids"]
+status = ["status"]
+start = ["start", "started", "start date"]
+start_precision = ["start precision"]
+finish = ["finish", "finished", "finish date"]
+finish_precision = ["finish precision"]
+period = ["period"]
+quality = ["quality", "rating"]
+enjoyment = ["enjoyment"]
+note = ["note", "review", "thoughts"]
+priority = ["priority"]
+
+# STATUS values (README §5), as written in the file (case and spaces / hyphens ignored).
+[statuses]
+backlog = ["backlog", "to do", "want", "planned"]
+in_progress = ["in progress", "playing", "reading", "watching", "listening", "current"]
+paused = ["paused", "on hold"]
+finished = ["finished", "done", "completed", "read", "watched", "played"]
+dropped = ["dropped", "abandoned"]

@@ -1,5 +1,5 @@
 """The shared core of IMPORTERS that bring a user's rated rows of one MEDIUM into the library
-(Letterboxd and Filmweb now; meant for the RYM and generic CSV importers too).
+(Letterboxd, Filmweb, RYM and the generic CSV).
 
 A row names a WORK by title + year (no external ID), and may name its creator (RYM: the
 album's artist; then a WORK or hit whose creators are known must agree). It is matched, in
@@ -83,6 +83,7 @@ class RowWork:
     year: int | None = None
     polish_title: str | None = None
     creator: str | None = None  # its maker as the source credits it (RYM: the artist)
+    aka: str | None = None  # another title it goes by (generic CSV: the site's title)
 
 
 @dataclass(frozen=True)
@@ -274,7 +275,7 @@ class LibraryRows:
     def _exact(self, row: RowWork) -> list[LibraryWork]:
         tolerance = self.match_settings.year_tolerance
         found: dict[uuid.UUID, LibraryWork] = {}
-        for title in (row.title, row.polish_title):
+        for title in (row.title, row.polish_title, row.aka):
             if not title:
                 continue
             for work in self.by_title.get(normalise_title(title), []):
@@ -413,7 +414,7 @@ def source_lookup(
         local = LocalWork(row.title, row.year, row.polish_title)
         creators = [row.creator] if row.creator else []
         wanted = creator_keys(creators)
-        titles = (row.title, row.polish_title)
+        titles = (row.title, row.polish_title, row.aka)
         queries = list(dict.fromkeys(search_query(t, creators, with_creator) for t in titles if t))
         for source in active:
             for query in queries:

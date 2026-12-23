@@ -603,6 +603,48 @@
         }
       }
     },
+    "/api/imports/csv": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Import Generic Csv",
+        "description": "Import a file in the generic CSV template, any MEDIUM (a job; its result is the\nImportReport). Invalid rows are listed with their row numbers; new entries then get\nmetadata and a cover where their MEDIUM has SOURCES; unsure matches and rating conflicts\ngo to IMPORT REVIEW. 422 for a bad file id or scale.",
+        "operationId": "import_generic_csv_api_imports_csv_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CsvImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entries/{entry_id}/cover/fetch": {
       "post": {
         "tags": [
@@ -6828,6 +6870,40 @@
         ],
         "title": "CropMethod",
         "description": "How a COVER's crop box was chosen."
+      },
+      "CsvImport": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "file_id": {
+            "type": "string",
+            "title": "File Id"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "file_id"
+        ],
+        "title": "CsvImport"
       },
       "DatasetParameters": {
         "properties": {

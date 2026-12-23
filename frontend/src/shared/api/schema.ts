@@ -288,6 +288,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/imports/csv': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Generic Csv
+     * @description Import a file in the generic CSV template, any MEDIUM (a job; its result is the
+     *     ImportReport). Invalid rows are listed with their row numbers; new entries then get
+     *     metadata and a cover where their MEDIUM has SOURCES; unsure matches and rating conflicts
+     *     go to IMPORT REVIEW. 422 for a bad file id or scale.
+     */
+    post: operations['import_generic_csv_api_imports_csv_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/cover/fetch': {
     parameters: {
       query?: never;
@@ -2252,6 +2275,20 @@ export interface components {
      * @enum {string}
      */
     CropMethod: 'none' | 'face' | 'saliency' | 'entropy' | 'manual';
+    /** CsvImport */
+    CsvImport: {
+      /** Path */
+      path: string;
+      /** File Id */
+      file_id: string;
+      /** Scale */
+      scale?: string | null;
+      /**
+       * Dry Run
+       * @default false
+       */
+      dry_run: boolean;
+    };
     /** DatasetParameters */
     DatasetParameters: {
       /** Min Valid Rating */
@@ -4880,6 +4917,39 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['FilmImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_generic_csv_api_imports_csv_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CsvImport'];
       };
     };
     responses: {

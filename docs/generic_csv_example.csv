@@ -1,0 +1,7 @@
+key,medium,title,original title,polish title,year,creator,length,ids,status,start,start precision,finish,finish precision,period,quality,enjoyment,note,priority
+,game,Outer Wilds,,,2019,,,steam:753640,finished,2023-03,,2023-04-02,,,5,5,A solar system in a time loop.,
+,book,The Hobbit,,"Hobbit, czyli tam i z powrotem",1937,J.R.R. Tolkien,,openlibrary:OL27482W,finished,,,2021,year,,4,4.5,,
+solaris,book,Solaris,,,1961,Stanisław Lem,204,,backlog,,,,,,,,,3
+,film,The Matrix,,Matrix,1999,,,tmdb_movie:603,finished,,,,,2016-2021,4.5,,,
+,album,OK Computer,,,1997,Radiohead,,musicbrainz_release_group:b1392450-e666-3926-a536-22c65f834433,in_progress,2024-05-10,,,,,,,,
+twin-peaks,tv,Twin Peaks,,Miasteczko Twin Peaks,1990,,,,paused,2024,,,,,,,"Season 2, episode 9.",2

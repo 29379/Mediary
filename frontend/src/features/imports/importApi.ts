@@ -6,7 +6,7 @@ import { apiRequest, type JobStarted } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
 import { REVIEW_KEY } from '../import-review/index.ts';
 import { LIBRARY_DATA_KEYS, refreshLibraryData } from '../../shared/api/queryKeys.ts';
-import type { SavedSite } from './importSetup.ts';
+import type { CsvScale, SavedSite } from './importSetup.ts';
 
 export type ImportRequest =
   | {
@@ -21,6 +21,13 @@ export type ImportRequest =
       readonly kind: 'saved-pages';
       readonly site: SavedSite;
       readonly path: string;
+      readonly dryRun: boolean;
+    }
+  | {
+      readonly kind: 'csv';
+      readonly path: string;
+      readonly fileId: string;
+      readonly scale: CsvScale;
       readonly dryRun: boolean;
     };
 
@@ -39,6 +46,15 @@ export function startImport(request: ImportRequest): Promise<JobStarted> {
     case 'saved-pages':
       return apiRequest('post', '/api/imports/saved-pages', {
         body: { site: request.site, path: request.path, dry_run: request.dryRun },
+      });
+    case 'csv':
+      return apiRequest('post', '/api/imports/csv', {
+        body: {
+          path: request.path,
+          file_id: request.fileId,
+          scale: request.scale,
+          dry_run: request.dryRun,
+        },
       });
   }
 }
