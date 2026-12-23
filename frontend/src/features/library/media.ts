@@ -8,14 +8,14 @@ export interface MediumChip {
   readonly enabled: boolean;
 }
 
-/** Medium chips (README §11). A chip is enabled once its medium has SOURCES (stage 26: films). */
+/** Medium chips (README §11). A chip is enabled once its medium has SOURCES (films: stage 26, albums: 34). */
 export const MEDIUM_CHIPS: readonly MediumChip[] = [
   { key: 'all', label: 'All', enabled: false },
   { key: 'game', label: 'Games', enabled: true },
   { key: 'book', label: 'Books', enabled: false },
   { key: 'film', label: 'Films', enabled: true },
   { key: 'tv', label: 'TV', enabled: false },
-  { key: 'album', label: 'Albums', enabled: false },
+  { key: 'album', label: 'Albums', enabled: true },
 ];
 
 /** The media whose chips are enabled, in chip order (for medium pickers). */

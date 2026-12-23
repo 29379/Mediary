@@ -36,7 +36,7 @@ function renderFilms(width: number) {
 
 describe('film columns (stage 26)', () => {
   it('enables the Films chip', () => {
-    expect(ENABLED_MEDIA).toEqual(['game', 'film']);
+    expect(ENABLED_MEDIA).toEqual(['game', 'film', 'album']);
     expect(enabledMedium('film')).toBe('film');
     expect(enabledMedium('book')).toBeNull();
   });

@@ -58,6 +58,19 @@ class TmdbSettings(_Frozen):
     max_posters: PositiveInt
 
 
+class MusicBrainzSettings(_Frozen):
+    base_url: str
+    release_status: str  # the releases a release group's track count / runtime come from
+    max_releases: PositiveInt
+    max_genres: PositiveInt
+
+
+class CoverArtArchiveSettings(_Frozen):
+    base_url: str
+    cover_size: str  # front-<size>: the cover candidate
+    thumbnail_size: str  # front-<size>: a search hit's picture
+
+
 class HltbSettings(_Frozen):
     minimum_similarity: float
     host: str
@@ -69,6 +82,8 @@ class MetadataSettings(_Frozen):
     rawg: RawgSettings
     wikidata: WikidataSettings
     tmdb: TmdbSettings
+    musicbrainz: MusicBrainzSettings
+    coverartarchive: CoverArtArchiveSettings
     hltb: HltbSettings
     # SOURCE name → days its data may be kept; an entry page opened later refreshes it (A5).
     refresh_days: dict[str, PositiveInt] = {}

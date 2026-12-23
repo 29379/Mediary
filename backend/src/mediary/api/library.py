@@ -62,6 +62,7 @@ class LibraryItemOut(BaseModel):
     want_lines: list[WantBriefOut]  # WANT; empty = not wanted
     tags: list[str]
     creators: list[str]  # film directors, game developers (`creator_detail`, media.toml)
+    parts: int | None  # album tracks (`parts_detail`, media.toml)
     status: Status
     quality: float | None  # the representative session's, in stars
     enjoyment: float | None
@@ -133,6 +134,7 @@ def get_library(
             want_lines=[WantBriefOut(platform=w.platform, format=w.format) for w in row.want_lines],
             tags=list(row.tags),
             creators=list(row.creators),
+            parts=row.parts,
             status=item.status,
             quality=stars(item.quality),
             enjoyment=stars(item.enjoyment),

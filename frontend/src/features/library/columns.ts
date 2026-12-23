@@ -6,6 +6,7 @@ export type ColumnId =
   | 'year'
   | 'platform'
   | 'creator'
+  | 'parts'
   | 'length'
   | 'priority'
   | 'score'
@@ -27,6 +28,7 @@ export const COLUMNS: Record<ColumnId, Column> = {
   year: { id: 'year', label: 'Year', numeric: true },
   platform: { id: 'platform', label: 'Platform', numeric: false },
   creator: { id: 'creator', label: 'Creator', numeric: false },
+  parts: { id: 'parts', label: 'Parts', numeric: true },
   length: { id: 'length', label: 'Length', numeric: true },
   priority: { id: 'priority', label: 'Priority', numeric: true },
   score: { id: 'score', label: 'Score', numeric: true },
@@ -66,16 +68,33 @@ const FILM_COLUMNS: readonly ColumnId[] = [
   'note',
 ];
 
+const ALBUM_COLUMNS: readonly ColumnId[] = [
+  'title',
+  'year',
+  'creator',
+  'parts',
+  'length',
+  'priority',
+  'score',
+  'status',
+  'quality',
+  'enjoyment',
+  'hof',
+  'note',
+];
+
 /** Default columns per medium; media without their own set use the games set until their stage. */
 export const DEFAULT_COLUMNS: Partial<Record<Medium, readonly ColumnId[]>> = {
   game: GAME_COLUMNS,
   film: FILM_COLUMNS,
+  album: ALBUM_COLUMNS,
 };
 
-/** Column names a medium words its own way (the creator is a film's director). */
+/** Column names a medium words its own way (the creator is a film's director, an album's artist). */
 const MEDIUM_LABELS: Partial<Record<Medium, Partial<Record<ColumnId, string>>>> = {
   game: { creator: 'Developer' },
   film: { creator: 'Director', length: 'Runtime' },
+  album: { creator: 'Artist', parts: 'Tracks', length: 'Runtime' },
 };
 
 /** The 3 fields a compact (phone) row shows under the title. */
@@ -83,6 +102,7 @@ export const COMPACT_FIELDS: readonly ColumnId[] = ['status', 'enjoyment', 'scor
 
 const MEDIUM_COMPACT_FIELDS: Partial<Record<Medium, readonly ColumnId[]>> = {
   film: ['status', 'enjoyment', 'creator'],
+  album: ['status', 'enjoyment', 'creator'],
 };
 
 export function compactFields(medium: Medium): readonly ColumnId[] {

@@ -83,6 +83,15 @@ film = [
   "Q93204",      # documentary film
   "Q226730",     # silent film
 ]
+album = [
+  "Q482994",     # album
+  "Q208569",     # studio album
+  "Q209939",     # live album
+  "Q222910",     # compilation album
+  "Q169930",     # extended play (EP)
+  "Q4176708",    # soundtrack album
+  "Q1366112",    # remix album
+]
 
 # TMDB movies (key from data/config.local.toml). The SOURCE name is `tmdb_movie` everywhere:
 # external IDs, Wikidata P4947, the link template and the credit (adding_a_medium.md F4).
@@ -94,6 +103,23 @@ language = "en-US"
 polish_language = "pl"
 image_languages = ["en", "pl", "null"]
 max_posters = 3               # the main poster first, then other posters as COVER CANDIDATES
+
+# MusicBrainz release groups (no key, 1 req/s in sources.toml). The SOURCE name is
+# `musicbrainz_release_group` everywhere: external IDs, Wikidata P436, the link template.
+# A search is one request; details are two: the release group (artist credit, first release
+# date, genres, the Wikidata link) and its releases with their tracks (track count, runtime).
+[musicbrainz]
+base_url = "https://musicbrainz.org/ws/2"
+release_status = "official"   # releases considered for the track count and runtime
+max_releases = 100            # one browse page (MusicBrainz's maximum)
+max_genres = 5
+
+# Cover Art Archive (no key): the front image of a release group, by its MusicBrainz ID. It
+# redirects to archive.org, whose hosts are in covers.toml [pipeline.image_hosts].
+[coverartarchive]
+base_url = "https://coverartarchive.org"
+cover_size = "1200"           # front-1200: the cover candidate (1000x1000 album cover)
+thumbnail_size = "250"        # front-250: the picture on a search hit
 
 # Data a SOURCE's terms let Mediary keep only so long (days). An entry page opened after that
 # refreshes it in the background (design tree A5). TMDB: at most 6 months.

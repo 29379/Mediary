@@ -21,7 +21,7 @@ import {
   type QuickAddState,
   type QuickAddTarget,
 } from './quickAddForm.ts';
-import { WorkSearch } from './WorkSearch.tsx';
+import { HitImage, WorkSearch } from './WorkSearch.tsx';
 import './quick-add.css';
 
 const MEDIA: readonly Medium[] = MEDIUM_CHIPS.flatMap((chip) =>
@@ -76,7 +76,7 @@ function TargetSummary({
     const { hit } = target;
     return (
       <div className="target">
-        {hit.cover_url && <img src={hit.cover_url} alt="" referrerPolicy="no-referrer" />}
+        <HitImage url={hit.cover_url} />
         <span>
           <strong>{hitLabel(hit)}</strong>
           {hit.polish_title && hit.polish_title !== hit.title && (

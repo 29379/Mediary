@@ -30,8 +30,8 @@ from mediary.metadata.http import (
     UnsafeUrlError,
     create_http_client,
 )
-from mediary.metadata.registry import match_sources
-from mediary.metadata.types import CoverCandidate, MetadataSource, SourceError
+from mediary.metadata.registry import cover_only_sources, match_sources
+from mediary.metadata.types import CoverCandidate, MetadataSource, SourceError, id_source
 
 type Progress = Callable[[float, str], None]
 
@@ -102,7 +102,7 @@ def gather_candidates(
     warnings: list[str] = []
     seen: set[str] = set()
     for source in sources:
-        source_id = entry.external_ids.get(source.name)
+        source_id = entry.external_ids.get(id_source(source))
         if source_id is None or source.disabled_reason:
             continue
         try:
@@ -189,7 +189,8 @@ class CoverPipeline:
         return results
 
     def _source_names(self, medium: Medium) -> list[str]:
-        return [source.name for source in self.sources.get(medium, ())]
+        """The external-ID keys the MEDIUM's cover SOURCES read."""
+        return [id_source(source) for source in self.sources.get(medium, ())]
 
     def _download(self, candidate: CoverCandidate, warnings: list[str]) -> bytes | None:
         """The image bytes through the safe download (https, the SOURCE's allowlisted hosts on
@@ -240,11 +241,13 @@ class CoverPipeline:
 
 
 def cover_sources(http: HttpClient, keys: ApiKeys) -> dict[Medium, list[MetadataSource]]:
-    """The SOURCE clients per MEDIUM, in the order covers.toml gives."""
+    """The SOURCE clients per MEDIUM, in the order covers.toml gives: its match SOURCES and
+    its cover-only ones (Cover Art Archive)."""
     order = load_cover_settings().pipeline.sources
     picked: dict[Medium, list[MetadataSource]] = {}
     for medium, names in order.items():
-        by_name = {source.name: source for source in match_sources(medium, http, keys)}
+        clients = [*match_sources(medium, http, keys), *cover_only_sources(medium, http)]
+        by_name = {source.name: source for source in clients}
         picked[medium] = [by_name[name] for name in names if name in by_name]
     return picked
 

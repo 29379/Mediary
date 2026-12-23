@@ -2775,6 +2775,8 @@ export interface components {
       tags: string[];
       /** Creators */
       creators: string[];
+      /** Parts */
+      parts: number | null;
       status: components['schemas']['Status'];
       /** Quality */
       quality: number | null;

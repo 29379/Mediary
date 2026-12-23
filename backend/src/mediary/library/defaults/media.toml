@@ -1,6 +1,8 @@
 # Per-MEDIUM settings. Cover sizes are [width, height] in pixels.
 # length_unit is the unit of Work.length and EntrySession.progress.
 # creator_detail is the WORK.details key with its makers (the library's Creator column).
+# parts_detail is the WORK.details key with its number of parts (the library's Parts column,
+# e.g. an album's tracks).
 
 [game]
 length_unit = "hours"
@@ -36,6 +38,8 @@ hof_period_cap = 10
 
 [album]
 length_unit = "minutes"
+creator_detail = "artists"
+parts_detail = "tracks"
 cover_ratio = [1, 1]
 cover_sizes = { full = [1000, 1000], tile = [240, 240], thumb = [120, 120] }
 hof_all_time_cap = 10

@@ -34,6 +34,9 @@ class MediumSettings(BaseModel):
     # The WORK.details key naming its makers (film directors, game developers), shown as the
     # library's Creator column and on search hits. None = the MEDIUM has none yet.
     creator_detail: str | None = None
+    # The WORK.details key with its number of parts (album tracks), shown as the library's
+    # Parts column. None = the MEDIUM has none.
+    parts_detail: str | None = None
 
 
 def parse_media_settings(values: dict[str, object]) -> dict[Medium, MediumSettings]:

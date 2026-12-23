@@ -45,7 +45,7 @@ def test_film_sources_in_readme_order(http: HttpClient) -> None:
 
 
 def test_registry_lists_games_and_films(http: HttpClient) -> None:
-    assert {Medium.GAME, Medium.FILM} == registry.SOURCE_MEDIA
+    assert {Medium.GAME, Medium.FILM, Medium.ALBUM} == registry.SOURCE_MEDIA
     assert [s.name for s in registry.all_sources(Medium.FILM, http, NO_KEYS)] == [
         "tmdb_movie",
         "wikidata",
@@ -98,6 +98,6 @@ def test_cli_meta_search_film_uses_the_film_sources(
 
 
 def test_cli_offers_only_media_with_sources() -> None:
-    assert cli.MEDIA_WITH_SOURCES == ["game", "film"]
+    assert cli.MEDIA_WITH_SOURCES == ["game", "film", "album"]
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["enrich", "book"])

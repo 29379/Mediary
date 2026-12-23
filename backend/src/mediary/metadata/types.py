@@ -71,6 +71,12 @@ class MetadataSource(Protocol):
     def details(self, source_id: str) -> WorkCandidate | None: ...
 
 
+def id_source(source: MetadataSource) -> str:
+    """The external-ID key a SOURCE looks a WORK up by: its own name, unless it names another
+    SOURCE's in `id_source` (Cover Art Archive reads MusicBrainz release-group IDs)."""
+    return str(getattr(source, "id_source", source.name))
+
+
 def fetched_on_key(source: str) -> str:
     """The WORK.details key holding the day a SOURCE's data was fetched, for SOURCES whose
     terms cap how long it may be kept (`refresh_days` in metadata_sources.toml)."""

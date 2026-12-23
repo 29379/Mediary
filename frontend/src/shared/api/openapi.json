@@ -8382,6 +8382,17 @@
             "type": "array",
             "title": "Creators"
           },
+          "parts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          },
           "status": {
             "$ref": "#/components/schemas/Status"
           },
@@ -8479,6 +8490,7 @@
           "want_lines",
           "tags",
           "creators",
+          "parts",
           "status",
           "quality",
           "enjoyment",

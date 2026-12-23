@@ -36,6 +36,8 @@ export function ColumnCell({
       return wantSummary(item.want_lines);
     case 'creator':
       return item.creators.length > 0 ? item.creators.join(', ') : NONE;
+    case 'parts':
+      return item.parts === null ? NONE : String(item.parts);
     case 'length':
       return item.length === null ? (
         <span

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { Medium, SearchHit } from '../../shared/api/client.ts';
@@ -6,6 +6,37 @@ import { useDebouncedValue } from '../../shared/ui/useDebouncedValue.ts';
 import { COVER_RATIO } from '../library/index.ts';
 import { MIN_QUERY, SEARCH_DEBOUNCE_MS, useSearch } from './quickAddApi.ts';
 import { hitLabel } from './quickAddForm.ts';
+
+/**
+ * A hit's picture. One that fails to load shows `fallback` instead: an album's Cover Art
+ * Archive thumbnail is a guess from its MusicBrainz ID, and a release group without art has none.
+ */
+export function HitImage({
+  url,
+  style,
+  fallback = null,
+}: {
+  url: string | null;
+  style?: CSSProperties;
+  fallback?: ReactNode;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!url || failed === url) {
+    return fallback;
+  }
+  return (
+    <img
+      src={url}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      style={style}
+      onError={() => {
+        setFailed(url);
+      }}
+    />
+  );
+}
 
 function HitCard({
   hit,
@@ -18,17 +49,11 @@ function HitCard({
 }) {
   return (
     <li className="hit">
-      {hit.cover_url ? (
-        <img
-          src={hit.cover_url}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          style={{ aspectRatio: COVER_RATIO[medium] }}
-        />
-      ) : (
-        <span className="hit-no-cover" style={{ aspectRatio: COVER_RATIO[medium] }} />
-      )}
+      <HitImage
+        url={hit.cover_url}
+        style={{ aspectRatio: COVER_RATIO[medium] }}
+        fallback={<span className="hit-no-cover" style={{ aspectRatio: COVER_RATIO[medium] }} />}
+      />
       <span className="hit-text">
         <strong>{hitLabel(hit)}</strong>
         {hit.polish_title && hit.polish_title !== hit.title && (

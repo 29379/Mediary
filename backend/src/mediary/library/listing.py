@@ -62,6 +62,7 @@ class RowInfo:
     want_lines: tuple[WantBrief, ...]  # WANT (stage 31); empty = not wanted
     tags: tuple[str, ...]
     creators: tuple[str, ...]  # the MEDIUM's creator detail (README §6 columns)
+    parts: int | None  # the MEDIUM's parts detail (album tracks)
     platform: str | None  # the latest SESSION's PLATFORM
     unsplit: bool  # the representative SESSION is UNSPLIT
     unreleased: bool
@@ -134,6 +135,13 @@ def creators(work: Work) -> tuple[str, ...]:
     if isinstance(value, list):
         return tuple(str(name) for name in value)
     return (str(value),) if value else ()
+
+
+def parts(work: Work) -> int | None:
+    """The WORK's number of parts (`parts_detail` in media.toml: album tracks)."""
+    key = load_media_settings()[work.medium].parts_detail
+    value = work.details.get(key) if key else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def cover_urls(item: SortItem, key: str | None) -> CoverUrls:
@@ -225,6 +233,7 @@ def load_library(
             ),
             tags=tuple(sorted(tag.name for tag in entry.tags)),
             creators=creators(entry.work),
+            parts=parts(entry.work),
             platform=latest.platform.name if latest.platform else None,
             unsplit=ratings.session.unsplit if ratings else False,
             unreleased=is_unreleased(item, day),

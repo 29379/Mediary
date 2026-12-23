@@ -1,0 +1,102 @@
+"""Album enrichment and the album library columns (stage 34; no network)."""
+
+import uuid
+from datetime import date
+from typing import Any
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
+from mediary.imports.enrichment import run_enrichment
+from mediary.library.enums import DatePrecision, Medium
+from mediary.library.models import Work
+from mediary.library.rules import new_entry
+from mediary.metadata.types import WorkCandidate
+from tests.imports.test_film_enrichment import add_work, load
+
+OK_COMPUTER = "b1392450-e666-3926-a536-22c65f834433"
+MB = "musicbrainz_release_group"
+
+
+class FakeMusicBrainz:
+    name = MB
+    disabled_reason = None
+
+    def __init__(self, albums: list[WorkCandidate]) -> None:
+        self.albums = albums
+
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
+        return [album for album in self.albums if album.title == query][:limit]
+
+    def details(self, source_id: str) -> WorkCandidate | None:
+        return next((album for album in self.albums if album.source_id == source_id), None)
+
+
+def ok_computer() -> WorkCandidate:
+    return WorkCandidate(
+        source=MB,
+        source_id=OK_COMPUTER,
+        title="OK Computer",
+        release_date=date(1997, 5, 21),
+        release_precision=DatePrecision.DAY,
+        external_ids={MB: OK_COMPUTER, "wikidata": "Q202996"},
+        length_hours=53 / 60,
+        details={
+            "artists": ["Radiohead"],
+            "artist_credit": "Radiohead",
+            "kind": "Album",
+            "secondary_types": [],
+            "genres": ["alternative rock"],
+            "tracks": 12,
+            "runtime": 53,
+        },
+    )
+
+
+def test_album_enrichment_stores_artists_tracks_and_runtime(
+    sessions: sessionmaker[Session],
+) -> None:
+    album = add_work(sessions, "OK Computer", Medium.ALBUM, 1997)
+
+    report = run_enrichment(sessions, [FakeMusicBrainz([ok_computer()])], None, medium=Medium.ALBUM)
+
+    assert (report.read, report.updated) == (1, 1)
+    work, ids = load(sessions, album)
+    assert ids == {MB: OK_COMPUTER, "wikidata": "Q202996"}
+    assert work.length == 53  # minutes, the album unit (media.toml)
+    assert work.details == {
+        "artists": ["Radiohead"],
+        "artist_credit": "Radiohead",
+        "genres": ["alternative rock"],
+        "tracks": 12,
+    }
+
+
+def add_album(sessions: sessionmaker[Session], details: dict[str, Any]) -> uuid.UUID:
+    with sessions.begin() as db:
+        work = Work(medium=Medium.ALBUM, original_title="OK Computer", length=53, details=details)
+        entry = new_entry(work)
+        db.add(entry)
+        db.flush()
+        return entry.id
+
+
+def test_library_rows_show_artist_tracks_and_runtime(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    add_album(sessions, {"artists": ["Radiohead"], "tracks": 12})
+    body = app_client.get("/api/library", params={"medium": "album"}).json()
+
+    [item] = [item for group in body["groups"] for item in group["items"]]
+    assert (item["creators"], item["parts"], item["length"]) == (["Radiohead"], 12, 53)
+    games = app_client.get("/api/library", params={"medium": "game"}).json()
+    assert games["total"] == 0
+
+
+def test_a_non_integer_track_count_is_no_parts(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    add_album(sessions, {"tracks": "12"})
+    body = app_client.get("/api/library", params={"medium": "album"}).json()
+    [item] = [item for group in body["groups"] for item in group["items"]]
+    assert item["parts"] is None
