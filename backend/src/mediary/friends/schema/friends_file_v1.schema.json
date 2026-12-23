@@ -1,0 +1,606 @@
+{
+  "$defs": {
+    "CopyFormat": {
+      "enum": [
+        "physical",
+        "digital"
+      ],
+      "title": "CopyFormat",
+      "type": "string"
+    },
+    "DatePrecision": {
+      "description": "How much of a stored date is known. `year` dates are stored as 1 Jan, `month` as day 1.",
+      "enum": [
+        "day",
+        "month",
+        "year",
+        "unknown"
+      ],
+      "title": "DatePrecision",
+      "type": "string"
+    },
+    "FriendAllTime": {
+      "additionalProperties": false,
+      "properties": {
+        "entry_id": {
+          "format": "uuid",
+          "title": "Entry Id",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "medium": {
+          "$ref": "#/$defs/Medium"
+        },
+        "position": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Position",
+          "type": "integer"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "entry_id",
+        "medium",
+        "position",
+        "updated_at"
+      ],
+      "title": "FriendAllTime",
+      "type": "object"
+    },
+    "FriendEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priority"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "work_id": {
+          "format": "uuid",
+          "title": "Work Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "work_id",
+        "updated_at"
+      ],
+      "title": "FriendEntry",
+      "type": "object"
+    },
+    "FriendFavourite": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "medium": {
+          "$ref": "#/$defs/Medium"
+        },
+        "period": {
+          "maxLength": 500,
+          "title": "Period",
+          "type": "string"
+        },
+        "position": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Position",
+          "type": "integer"
+        },
+        "session_id": {
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "session_id",
+        "period",
+        "medium",
+        "position",
+        "updated_at"
+      ],
+      "title": "FriendFavourite",
+      "type": "object"
+    },
+    "FriendOwned": {
+      "additionalProperties": false,
+      "description": "A COPY or a want line: the PLATFORM by name and its format (never a PLATFORM id).",
+      "properties": {
+        "entry_id": {
+          "format": "uuid",
+          "title": "Entry Id",
+          "type": "string"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopyFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "platform": {
+          "maxLength": 500,
+          "title": "Platform",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "entry_id",
+        "platform",
+        "updated_at"
+      ],
+      "title": "FriendOwned",
+      "type": "object"
+    },
+    "FriendPeriod": {
+      "additionalProperties": false,
+      "properties": {
+        "end_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Date"
+        },
+        "name": {
+          "maxLength": 500,
+          "title": "Name",
+          "type": "string"
+        },
+        "start_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Date"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "FriendPeriod",
+      "type": "object"
+    },
+    "FriendSession": {
+      "additionalProperties": false,
+      "properties": {
+        "enjoyment": {
+          "anyOf": [
+            {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enjoyment"
+        },
+        "entry_id": {
+          "format": "uuid",
+          "title": "Entry Id",
+          "type": "string"
+        },
+        "finish_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finish Date"
+        },
+        "finish_precision": {
+          "$ref": "#/$defs/DatePrecision",
+          "default": "unknown"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period"
+        },
+        "quality": {
+          "anyOf": [
+            {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quality"
+        },
+        "sequence": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "start_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Date"
+        },
+        "start_precision": {
+          "$ref": "#/$defs/DatePrecision",
+          "default": "unknown"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "unsplit": {
+          "default": false,
+          "title": "Unsplit",
+          "type": "boolean"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "entry_id",
+        "sequence",
+        "status",
+        "updated_at"
+      ],
+      "title": "FriendSession",
+      "type": "object"
+    },
+    "FriendTombstone": {
+      "additionalProperties": false,
+      "properties": {
+        "deleted_at": {
+          "format": "date-time",
+          "title": "Deleted At",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "entry",
+            "session",
+            "copy",
+            "want_line",
+            "all_time",
+            "period_favourite"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "deleted_at"
+      ],
+      "title": "FriendTombstone",
+      "type": "object"
+    },
+    "FriendWork": {
+      "additionalProperties": false,
+      "properties": {
+        "external_ids": {
+          "additionalProperties": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "default": {},
+          "maxProperties": 30,
+          "propertyNames": {
+            "maxLength": 64
+          },
+          "title": "External Ids",
+          "type": "object"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "length": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length"
+        },
+        "medium": {
+          "$ref": "#/$defs/Medium"
+        },
+        "original_title": {
+          "maxLength": 500,
+          "title": "Original Title",
+          "type": "string"
+        },
+        "polish_title": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Polish Title"
+        },
+        "release_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Release Date"
+        },
+        "release_precision": {
+          "$ref": "#/$defs/DatePrecision",
+          "default": "unknown"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "medium",
+        "original_title",
+        "updated_at"
+      ],
+      "title": "FriendWork",
+      "type": "object"
+    },
+    "Medium": {
+      "enum": [
+        "game",
+        "book",
+        "film",
+        "tv",
+        "album"
+      ],
+      "title": "Medium",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "backlog",
+        "in_progress",
+        "paused",
+        "finished",
+        "dropped"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "all_time": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendAllTime"
+      },
+      "maxItems": 50000,
+      "title": "All Time",
+      "type": "array"
+    },
+    "copies": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendOwned"
+      },
+      "maxItems": 50000,
+      "title": "Copies",
+      "type": "array"
+    },
+    "entries": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendEntry"
+      },
+      "maxItems": 50000,
+      "title": "Entries",
+      "type": "array"
+    },
+    "exported_at": {
+      "format": "date-time",
+      "title": "Exported At",
+      "type": "string"
+    },
+    "format": {
+      "const": "mediary-friends",
+      "default": "mediary-friends",
+      "title": "Format",
+      "type": "string"
+    },
+    "format_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Format Version",
+      "type": "integer"
+    },
+    "install_id": {
+      "format": "uuid",
+      "title": "Install Id",
+      "type": "string"
+    },
+    "period_favourites": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendFavourite"
+      },
+      "maxItems": 50000,
+      "title": "Period Favourites",
+      "type": "array"
+    },
+    "periods": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendPeriod"
+      },
+      "maxItems": 50000,
+      "title": "Periods",
+      "type": "array"
+    },
+    "sessions": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendSession"
+      },
+      "maxItems": 50000,
+      "title": "Sessions",
+      "type": "array"
+    },
+    "tombstones": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendTombstone"
+      },
+      "maxItems": 200000,
+      "title": "Tombstones",
+      "type": "array"
+    },
+    "want_lines": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendOwned"
+      },
+      "maxItems": 50000,
+      "title": "Want Lines",
+      "type": "array"
+    },
+    "works": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FriendWork"
+      },
+      "maxItems": 50000,
+      "title": "Works",
+      "type": "array"
+    }
+  },
+  "required": [
+    "install_id",
+    "exported_at"
+  ],
+  "title": "FriendsFile",
+  "type": "object"
+}

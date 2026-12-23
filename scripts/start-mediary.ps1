@@ -11,9 +11,11 @@ $root = Split-Path -Parent $PSScriptRoot
 $frontend = Join-Path $root 'frontend'
 $backend = Join-Path $root 'backend'
 $builtIndex = Join-Path $frontend 'dist\index.html'
+# The PICK PARTY guest page's own build (stage 44), served by the guest listener.
+$builtGuest = Join-Path $frontend 'dist\guest\guest.html'
 
 function Get-NewestSourceTime {
-    $inputs = @('src', 'public', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json') |
+    $inputs = @('src', 'public', 'index.html', 'guest.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'vite.guest.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json') |
         ForEach-Object { Join-Path $frontend $_ } |
         Where-Object { Test-Path $_ }
     $newest = Get-ChildItem -Path $inputs -Recurse -File |
@@ -23,7 +25,7 @@ function Get-NewestSourceTime {
 }
 
 function Test-BuildStale {
-    if (-not (Test-Path $builtIndex)) { return $true }
+    if (-not (Test-Path $builtIndex) -or -not (Test-Path $builtGuest)) { return $true }
     return (Get-NewestSourceTime) -gt (Get-Item $builtIndex).LastWriteTimeUtc
 }
 

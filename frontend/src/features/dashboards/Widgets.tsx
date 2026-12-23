@@ -13,6 +13,7 @@ import {
   scatterOption,
 } from './chartOptions.ts';
 import { useWidget, type DashboardScope } from './dashboardsApi.ts';
+import { useEntryLinks } from './entryLinks.ts';
 import { ItemTiles } from './ItemTiles.tsx';
 
 /** A titled card that shows the query's loading / error state, then its content. */
@@ -60,11 +61,18 @@ function CountsChart({ rows }: { rows: readonly CountRow[] }) {
   );
 }
 
-export function CountsWidget({ scope }: { scope: DashboardScope }) {
+/** Saved widgets (stage 39) override the preset title and width. */
+export interface WidgetProps {
+  readonly scope: DashboardScope;
+  readonly title?: string | null;
+  readonly wide?: boolean;
+}
+
+export function CountsWidget({ scope, title, wide = true }: WidgetProps) {
   const query = useWidget('counts', scope);
-  const title = scope.mode === 'played' ? 'Sessions per period' : 'Entries per release year';
+  const fallback = scope.mode === 'played' ? 'Sessions per period' : 'Entries per release year';
   return (
-    <WidgetCard title={title} query={query} wide>
+    <WidgetCard title={title ?? fallback} query={query} wide={wide}>
       {(data) => (
         <>
           {data.backlog !== null && data.backlog !== undefined && (
@@ -99,19 +107,20 @@ function DistributionsChart({ data }: { data: DistributionsOut }) {
   );
 }
 
-export function DistributionsWidget({ scope }: { scope: DashboardScope }) {
+export function DistributionsWidget({ scope, title, wide = false }: WidgetProps) {
   const query = useWidget('distributions', scope);
   return (
-    <WidgetCard title="Rating distributions" query={query}>
+    <WidgetCard title={title ?? 'Rating distributions'} query={query} wide={wide}>
       {(data) => <DistributionsChart data={data} />}
     </WidgetCard>
   );
 }
 
-export function ScatterWidget({ scope }: { scope: DashboardScope }) {
+export function ScatterWidget({ scope, title, wide = false }: WidgetProps) {
   const query = useWidget('scatter', scope);
   const tokens = useChartTokens();
   const navigate = useNavigate();
+  const links = useEntryLinks();
   const points = query.data?.points;
   const option = useMemo(() => scatterOption(points ?? [], tokens), [points, tokens]);
   const onEvents = useMemo(
@@ -119,15 +128,15 @@ export function ScatterWidget({ scope }: { scope: DashboardScope }) {
       click: (params: unknown) => {
         const index = (params as { dataIndex?: number }).dataIndex;
         const item = index === undefined ? undefined : points?.[index];
-        if (item) {
+        if (item && links) {
           void navigate(`/entries/${item.entry_id}`);
         }
       },
     }),
-    [points, navigate],
+    [points, navigate, links],
   );
   return (
-    <WidgetCard title="Quality vs enjoyment" query={query}>
+    <WidgetCard title={title ?? 'Quality vs enjoyment'} query={query} wide={wide}>
       {(data) => (
         <>
           {data.excluded_unsplit > 0 && (
@@ -162,10 +171,10 @@ export function ScatterWidget({ scope }: { scope: DashboardScope }) {
   );
 }
 
-export function HallOfFameWidget({ scope }: { scope: DashboardScope }) {
+export function HallOfFameWidget({ scope, title, wide = true }: WidgetProps) {
   const query = useWidget('hall-of-fame', scope);
   return (
-    <WidgetCard title="Hall of fame" query={query} wide>
+    <WidgetCard title={title ?? 'Hall of fame'} query={query} wide={wide}>
       {(data) => (
         <div className="dash-hof">
           <div>
@@ -202,10 +211,10 @@ export function HallOfFameWidget({ scope }: { scope: DashboardScope }) {
   );
 }
 
-export function TopByYearWidget({ scope }: { scope: DashboardScope }) {
+export function TopByYearWidget({ scope, title, wide = true }: WidgetProps) {
   const query = useWidget('top-by-year', scope);
   return (
-    <WidgetCard title="Top per release year" query={query} wide>
+    <WidgetCard title={title ?? 'Top per release year'} query={query} wide={wide}>
       {(data) =>
         data.years.length === 0 ? (
           <p className="muted">Nothing {PLAYED_VERB[scope.medium]} in this scope yet.</p>

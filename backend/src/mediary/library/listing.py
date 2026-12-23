@@ -69,6 +69,7 @@ class RowInfo:
     unsplit: bool  # the representative SESSION is UNSPLIT
     unreleased: bool
     note_excerpt: str | None  # the newest THOUGHTS NOTE, shortened
+    hidden_from_friends: bool  # VISIBILITY (stage 40)
     cover: CoverUrls
 
 
@@ -250,6 +251,7 @@ def load_library(
             unsplit=ratings.session.unsplit if ratings else False,
             unreleased=is_unreleased(item, day),
             note_excerpt=_newest_note(entry.sessions),
+            hidden_from_friends=entry.hidden_from_friends,
             cover=cover_urls(item, covers.get(entry.id)),
         )
 

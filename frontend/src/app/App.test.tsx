@@ -39,6 +39,7 @@ describe('App shell', () => {
       '⚑Covers to check',
       '◫Side datasets',
       '☺Friends',
+      '⚄Pick party',
       '⇩Import',
       '⚙Settings',
     ]);

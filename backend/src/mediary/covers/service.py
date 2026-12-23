@@ -16,6 +16,8 @@ from mediary.covers.enums import CropMethod
 from mediary.covers.models import Cover, set_current
 from mediary.covers.settings import CoverSettings, load_cover_settings
 from mediary.covers.storage import CoverStore, CoverStoreError, DerivativeKind
+from mediary.friends.models import FriendWorkRow
+from mediary.library.enums import Medium
 from mediary.library.media import MediumSettings, load_media_settings
 from mediary.library.models import Entry
 
@@ -289,13 +291,40 @@ def _check_size(data: bytes, settings: CoverSettings) -> None:
         raise CoverStoreError(f"the image is larger than {settings.pipeline.max_image_bytes} bytes")
 
 
-def prune_cover_files(db: Session, store: CoverStore, *, dry_run: bool) -> list[Path]:
-    """Delete the cover files no COVER row uses any more (K.4); returns them. Every row counts,
-    rejected ones too (their originals stay re-croppable). Run by hand (`mediary covers prune`):
-    an older backup restored later may still point at files deleted here."""
+def store_unattached(
+    store: CoverStore, data: bytes, medium: Medium, settings: CoverSettings | None = None
+) -> tuple[str, str]:
+    """Store an image for a WORK that has no ENTRY of mine (a friend's, stage 41): the
+    original and auto-cropped derivatives; returns (original file, derivative key). Raises
+    CoverStoreError for unusable bytes."""
+    settings = settings or load_cover_settings()
+    _check_size(data, settings)
+    original = store.save_original(data)
+    sizes = load_media_settings()[medium]
+    image = store.open_original(original.file_name)
+    decision = decide_crop(image, sizes.cover_ratio, settings.autocrop)
+    return original.file_name, store.write_derivatives(image, decision.box, sizes.cover_sizes)
+
+
+def used_cover_files(db: Session) -> tuple[set[str], set[str]]:
+    """(originals, derivative keys) any COVER row or any friend's WORK uses (stage 41)."""
     rows = db.execute(select(Cover.original_file, Cover.derivative_key)).all()
-    originals = {original for original, _ in rows}
-    keys = {key for _, key in rows if key is not None}
+    friend_rows = db.execute(
+        select(FriendWorkRow.cover_original, FriendWorkRow.cover_key).where(
+            FriendWorkRow.cover_key.is_not(None)
+        )
+    ).all()
+    originals = {o for o, _ in rows} | {o for o, _ in friend_rows if o is not None}
+    keys = {k for _, k in rows if k is not None} | {k for _, k in friend_rows if k is not None}
+    return originals, keys
+
+
+def prune_cover_files(db: Session, store: CoverStore, *, dry_run: bool) -> list[Path]:
+    """Delete the cover files no COVER row and no friend's WORK uses any more (K.4, stage
+    41); returns them. Every row counts, rejected ones too (their originals stay
+    re-croppable). Run by hand (`mediary covers prune`): an older backup restored later may
+    still point at files deleted here."""
+    originals, keys = used_cover_files(db)
     unused = store.unused_files(originals, keys)
     if not dry_run:
         for path in unused:

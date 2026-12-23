@@ -42,6 +42,18 @@ class ExportSettings(_Frozen):
     keep: int = Field(ge=1)
 
 
+class PickPartySettings(_Frozen):
+    """PICK PARTY guest listener (stage 43, ADR-0013)."""
+
+    # The local port of the guest listener; Tailscale Funnel publishes it on :8443.
+    guest_port: int = Field(default=8766, ge=1, le=65535)
+    # The public address guests use, e.g. "https://<pc>.<tailnet>.ts.net:8443"; empty = only
+    # this PC (http://127.0.0.1:<guest_port>). The guest listener answers only its host name.
+    public_url: str = ""
+    # A party nobody touched for this long is forgotten.
+    ttl_hours: float = Field(default=6, gt=0)
+
+
 class ApiKeys(_Frozen):
     rawg: str
     tmdb: str
@@ -62,6 +74,7 @@ class Settings(_Frozen):
     imports: ImportSettings
     keys: ApiKeys
     accounts: Accounts
+    pick_party: PickPartySettings = PickPartySettings()
     data_dir: Path
     frontend_dist: Path
 

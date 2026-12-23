@@ -203,3 +203,41 @@
 .yir-stat span {
   font-size: 0.75rem;
 }
+
+/* Named dashboards (stage 39) */
+.dash-stack {
+  grid-template-columns: 1fr;
+}
+
+.dash-editor {
+  margin-bottom: var(--gap);
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.dash-widget-list {
+  margin: 0 0 12px;
+  padding-left: 1.4em;
+}
+
+.dash-widget-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.dash-widget-list li > span {
+  flex: 1 1 auto;
+}
+
+.dash-add-widget,
+.dash-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}

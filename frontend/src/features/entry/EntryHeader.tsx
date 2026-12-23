@@ -36,6 +36,8 @@ export interface HeaderActions {
   readonly toggleAllTime: () => void;
   readonly askDelete: () => void;
   readonly askMerge: () => void;
+  /** VISIBILITY (stage 40): leave the entry out of the FRIENDS FILE. */
+  readonly setHidden: (hidden: boolean) => void;
   readonly pending: boolean;
 }
 
@@ -130,6 +132,18 @@ export function EntryHeader({ entry, actions }: { entry: EntryOut; actions: Head
             </dd>
           </div>
         </dl>
+        <label className="entry-hidden">
+          <input
+            type="checkbox"
+            checked={entry.hidden_from_friends}
+            disabled={actions.pending}
+            onChange={(event) => {
+              actions.setHidden(event.target.checked);
+            }}
+          />{' '}
+          Hide from friends{' '}
+          <span className="muted">(left out of the file you export for friends)</span>
+        </label>
         <div className="form-actions">
           <button
             type="button"

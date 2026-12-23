@@ -36,6 +36,15 @@ export function HofBadges({ item }: { item: LibraryItem }) {
           ❤️
         </span>
       )}
+      {item.hidden_from_friends && (
+        <span
+          className="badge badge-hidden"
+          title="Hidden from friends"
+          aria-label="Hidden from friends"
+        >
+          🔒
+        </span>
+      )}
     </>
   );
 }

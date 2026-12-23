@@ -58,6 +58,8 @@ export type Preferences = Schemas['Preferences'];
 export type TitleFirst = Schemas['TitleFirst'];
 export type PeriodMode = Schemas['PeriodMode'];
 export type WidgetKind = Schemas['WidgetKind'];
+export type WidgetConfig = Schemas['WidgetConfig'];
+export type SavedDashboard = Schemas['DashboardOut'];
 export type DashItem = Schemas['ItemOut'];
 export type CountsOut = Schemas['CountsOut'];
 export type CountRow = Schemas['CountRowOut'];
@@ -241,3 +243,7 @@ export async function apiUpload<P extends keyof paths>(
   }
   return (await response.json()) as JsonOf<Operation<P, 'post'>>;
 }
+export type FriendOut = Schemas['FriendOut'];
+export type FriendWorkOut = Schemas['FriendWorkOut'];
+export type FriendLibraryItem = Schemas['FriendLibraryItemOut'];
+export type FriendComparison = Schemas['ComparisonOut'];

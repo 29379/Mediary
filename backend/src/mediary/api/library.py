@@ -58,6 +58,7 @@ class LibraryItemOut(BaseModel):
     length: float | None
     priority: int | None
     pin_position: int | None
+    hidden_from_friends: bool = False  # VISIBILITY: left out of the FRIENDS FILE
     owned: bool
     want_lines: list[WantBriefOut]  # WANT; empty = not wanted
     tags: list[str]
@@ -148,6 +149,7 @@ def get_library(
             all_time=item.all_time,
             period_favourite=item.period_favourite,
             note_excerpt=row.note_excerpt,
+            hidden_from_friends=row.hidden_from_friends,
             cover=CoverUrlsOut(
                 thumb=row.cover.thumb, tile=row.cover.tile, generated=row.cover.generated
             ),

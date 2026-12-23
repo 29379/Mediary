@@ -4138,7 +4138,7 @@
           "dashboards"
         ],
         "summary": "Get Widget",
-        "description": "One preset widget's data. `period_mode=played` counts played SESSIONS by the PERIOD they\nwere played in (Backlog apart); `release` counts ENTRIES by their release year.",
+        "description": "One preset widget's data. `period_mode=played` counts played SESSIONS by the PERIOD they\nwere played in (Backlog apart); `release` counts ENTRIES by their release year. With\n`platform_id`, the widget sees only the SESSIONS on that PLATFORM (stage 39).",
         "operationId": "get_widget_api_dashboards_widgets__kind__get",
         "parameters": [
           {
@@ -4203,6 +4203,25 @@
               "title": "N"
             },
             "description": "top-by-year: entries per year"
+          },
+          {
+            "name": "platform_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only SESSIONS played on this PLATFORM, plus those with no PLATFORM of an ENTRY with a COPY on it",
+              "title": "Platform Id"
+            },
+            "description": "only SESSIONS played on this PLATFORM, plus those with no PLATFORM of an ENTRY with a COPY on it"
           }
         ],
         "responses": {
@@ -4293,6 +4312,201 @@
           },
           "404": {
             "description": "unknown period"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboards/saved": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "List Saved",
+        "description": "Every named dashboard, in picker order.",
+        "operationId": "list_saved_api_dashboards_saved_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Saved Api Dashboards Saved Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Create Saved",
+        "operationId": "create_saved_api_dashboards_saved_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "name taken"
+          },
+          "422": {
+            "description": "bad widget"
+          }
+        }
+      }
+    },
+    "/api/dashboards/saved/{dashboard_id}": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Get Saved",
+        "operationId": "get_saved_api_dashboards_saved__dashboard_id__get",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dashboard Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Put Saved",
+        "description": "Replace the name and the whole widget list (the editor saves everything at once).",
+        "operationId": "put_saved_api_dashboards_saved__dashboard_id__put",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dashboard Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found"
+          },
+          "409": {
+            "description": "name taken"
+          },
+          "422": {
+            "description": "bad widget"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Delete Saved",
+        "operationId": "delete_saved_api_dashboards_saved__dashboard_id__delete",
+        "parameters": [
+          {
+            "name": "dashboard_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dashboard Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found"
           },
           "422": {
             "description": "Validation Error",
@@ -4420,6 +4634,537 @@
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/export": {
+      "post": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Export For Friends",
+        "description": "Write a FRIENDS FILE (`data/exports/mediary-friends-<time>.mediary.json.gz`): the\nfixed VISIBILITY rules, Hidden entries as TOMBSTONES, never a note (ADR-0013).",
+        "operationId": "export_for_friends_api_friends_export_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsExportOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/exports": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Get Friends Exports",
+        "description": "FRIENDS FILES in data/exports/, newest first.",
+        "operationId": "get_friends_exports_api_friends_exports_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoredFile"
+                  },
+                  "type": "array",
+                  "title": "Response Get Friends Exports Api Friends Exports Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/exports/{name}": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Download Friends Export",
+        "operationId": "download_friends_export_api_friends_exports__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Get Friends",
+        "operationId": "get_friends_api_friends_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FriendOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Friends Api Friends Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/import": {
+      "post": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Import Friend",
+        "description": "Import a friend's FRIENDS FILE by its path on this PC (a job). Hostile input: a bad file\nfails the job with the reason and changes nothing. Re-importing a newer file of the same\nfriend (install UUID) updates them; TOMBSTONES delete their rows.",
+        "operationId": "import_friend_api_friends_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FriendImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/{friend_id}": {
+      "delete": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Delete Friend",
+        "description": "Remove a friend: all their rows, and the cover files only they used.",
+        "operationId": "delete_friend_api_friends__friend_id__delete",
+        "parameters": [
+          {
+            "name": "friend_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Friend Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/{friend_id}/library": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Get Friend Library",
+        "description": "A friend's library of one MEDIUM, read-only: by STATUS, then title.",
+        "operationId": "get_friend_library_api_friends__friend_id__library_get",
+        "parameters": [
+          {
+            "name": "friend_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Friend Id"
+            }
+          },
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Medium",
+              "default": "game"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendLibraryOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/{friend_id}/periods": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Get Friend Periods",
+        "operationId": "get_friend_periods_api_friends__friend_id__periods_get",
+        "parameters": [
+          {
+            "name": "friend_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Friend Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FriendPeriodOut"
+                  },
+                  "title": "Response Get Friend Periods Api Friends  Friend Id  Periods Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/{friend_id}/widgets/{kind}": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Get Friend Widget",
+        "description": "One preset widget over the friend's data (their PERIODS); same shapes as mine.",
+        "operationId": "get_friend_widget_api_friends__friend_id__widgets__kind__get",
+        "parameters": [
+          {
+            "name": "friend_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Friend Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WidgetKind"
+            }
+          },
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Medium",
+              "default": "game"
+            }
+          },
+          {
+            "name": "period_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PeriodMode",
+              "default": "played"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CountsOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DistributionsOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScatterOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HallOfFameOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TopByYearOut"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "kind",
+                    "mapping": {
+                      "counts": "#/components/schemas/CountsOut",
+                      "distributions": "#/components/schemas/DistributionsOut",
+                      "scatter": "#/components/schemas/ScatterOut",
+                      "hall-of-fame": "#/components/schemas/HallOfFameOut",
+                      "top-by-year": "#/components/schemas/TopByYearOut"
+                    }
+                  },
+                  "title": "Response Get Friend Widget Api Friends  Friend Id  Widgets  Kind  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "unknown friend or period"
+          },
+          "422": {
+            "description": "bad period"
+          }
+        }
+      }
+    },
+    "/api/friends/{friend_id}/compare": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Compare With Friend",
+        "description": "One friend vs me in one MEDIUM: biggest disagreements per rating, overlap and shared\nfavourites, their picks I don't have, and the taste similarity (Pearson on WORKS both\nrated; below `min_shared_rated` it is null: \"not enough overlap\").",
+        "operationId": "compare_with_friend_api_friends__friend_id__compare_get",
+        "parameters": [
+          {
+            "name": "friend_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Friend Id"
+            }
+          },
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Medium",
+              "default": "game"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/friends/{friend_id}/works/{work_id}/add-to-backlog": {
+      "post": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Add To My Backlog",
+        "description": "Add a friend's WORK to my Backlog through the QUICK-ADD path (its validated external\nIDs; metadata and the cover come in a job). 409 with my ENTRY when I already have it.",
+        "operationId": "add_to_my_backlog_api_friends__friend_id__works__work_id__add_to_backlog_post",
+        "parameters": [
+          {
+            "name": "friend_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Friend Id"
+            }
+          },
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Work Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddToBacklogIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddToBacklogOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found"
+          },
+          "409": {
+            "description": "already in my library"
           },
           "422": {
             "description": "Validation Error",
@@ -6287,10 +7032,648 @@
           }
         }
       }
+    },
+    "/api/pick-party/candidates": {
+      "get": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Get Candidates",
+        "description": "The setup list: Backlog + Paused ENTRIES of the MEDIUM, released, pinned first, then\nby PRIORITY SCORE.",
+        "operationId": "get_candidates_api_pick_party_candidates_get",
+        "parameters": [
+          {
+            "name": "medium",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Medium"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartyCandidateOut"
+                  },
+                  "title": "Response Get Candidates Api Pick Party Candidates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party": {
+      "post": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Create Party",
+        "description": "Start a party: the cards are built (new works fetched through the HTTP cache), the\nparty is held in memory, and the guest listener starts.",
+        "operationId": "create_party_api_pick_party_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPartyStateOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "too many parties"
+          },
+          "422": {
+            "description": "bad setup"
+          },
+          "503": {
+            "description": "the guest listener could not start"
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}": {
+      "get": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Get Party",
+        "operationId": "get_party_api_pick_party__party_id__get",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPartyStateOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "End Party",
+        "description": "End the party early: nothing is added, the invite dies.",
+        "operationId": "end_party_api_pick_party__party_id__delete",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}/qr.svg": {
+      "get": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Get Invite Qr",
+        "description": "The guest invite (`guest_url`) as a QR code (SVG, drawn by `segno`).",
+        "operationId": "get_invite_qr_api_pick_party__party_id__qr_svg_get",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}/cards/{item_id}": {
+      "get": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Get Card Image",
+        "operationId": "get_card_image_api_pick_party__party_id__cards__item_id__get",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}/vote": {
+      "post": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Post Vote",
+        "operationId": "post_vote_api_pick_party__party_id__vote_post",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyVoteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPartyStateOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "409": {
+            "description": "not in this phase"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}/tiers": {
+      "post": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Post Tiers",
+        "operationId": "post_tiers_api_pick_party__party_id__tiers_post",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTiersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPartyStateOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "409": {
+            "description": "not in this phase"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}/result.png": {
+      "get": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Get Result Png",
+        "operationId": "get_result_png_api_pick_party__party_id__result_png_get",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "409": {
+            "description": "not in this phase"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}/release-seat": {
+      "post": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Release Seat",
+        "description": "Free the guest seat: the next device to open the invite takes it.",
+        "operationId": "release_seat_api_pick_party__party_id__release_seat_post",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPartyStateOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}/restart": {
+      "post": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Restart",
+        "description": "A new SWIPE after \"no match\": same guest and invite; `body` replaces the setup (the\nowner changed the ticks), else the same set goes round again.",
+        "operationId": "restart_api_pick_party__party_id__restart_post",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PartySetupIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerPartyStateOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "409": {
+            "description": "not in this phase"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pick-party/{party_id}/finish": {
+      "post": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "Finish",
+        "description": "Close a party that has a result (a JOINT TIER LIST, or no match): every\n`add_to_backlog` work becomes a Backlog ENTRY with its PRIORITY (QUICK-ADD path: enrichment\nand cover in a job), `one_time` works leave nothing. The party and its invite end.",
+        "operationId": "finish_api_pick_party__party_id__finish_post",
+        "parameters": [
+          {
+            "name": "party_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Party Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyFinishOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no such party (ended, finished or expired)"
+          },
+          "409": {
+            "description": "not in this phase"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AddToBacklogIn": {
+        "properties": {
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          }
+        },
+        "type": "object",
+        "title": "AddToBacklogIn"
+      },
+      "AddToBacklogOut": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "job_id"
+        ],
+        "title": "AddToBacklogOut"
+      },
       "AllTimeIn": {
         "properties": {
           "entry_id": {
@@ -6493,6 +7876,15 @@
         ],
         "title": "CandidatesOut"
       },
+      "Choice": {
+        "type": "string",
+        "enum": [
+          "one_time",
+          "add_to_backlog"
+        ],
+        "title": "Choice",
+        "description": "What happens to a new work when the party finishes."
+      },
       "ChooseIn": {
         "properties": {
           "url": {
@@ -6522,6 +7914,89 @@
         "type": "object",
         "title": "ChooseIn",
         "description": "A candidate URL (downloaded if new) or an earlier cover of the entry."
+      },
+      "ComparisonOut": {
+        "properties": {
+          "friend_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Friend Id"
+          },
+          "friend_name": {
+            "type": "string",
+            "title": "Friend Name"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "shared": {
+            "type": "integer",
+            "title": "Shared"
+          },
+          "shared_rated": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Shared Rated"
+          },
+          "min_shared": {
+            "type": "integer",
+            "title": "Min Shared"
+          },
+          "similarity": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Similarity"
+          },
+          "disagreements": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/DisagreementOut"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Disagreements"
+          },
+          "shared_favourites": {
+            "items": {
+              "$ref": "#/components/schemas/FriendWorkOut"
+            },
+            "type": "array",
+            "title": "Shared Favourites"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/FriendWorkOut"
+            },
+            "type": "array",
+            "title": "Picks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "friend_id",
+          "friend_name",
+          "medium",
+          "shared",
+          "shared_rated",
+          "min_shared",
+          "similarity",
+          "disagreements",
+          "shared_favourites",
+          "picks"
+        ],
+        "title": "ComparisonOut"
       },
       "CopyFormat": {
         "type": "string",
@@ -6631,6 +8106,18 @@
         "properties": {
           "medium": {
             "$ref": "#/components/schemas/Medium"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
           },
           "period_mode": {
             "$ref": "#/components/schemas/PeriodMode"
@@ -6905,6 +8392,62 @@
         ],
         "title": "CsvImport"
       },
+      "DashboardIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetConfig"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Widgets",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DashboardIn"
+      },
+      "DashboardOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetConfig"
+            },
+            "type": "array",
+            "title": "Widgets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "position",
+          "widgets"
+        ],
+        "title": "DashboardOut"
+      },
       "DatasetParameters": {
         "properties": {
           "min_valid_rating": {
@@ -6969,10 +8512,39 @@
         ],
         "title": "DefaultIn"
       },
+      "DisagreementOut": {
+        "properties": {
+          "work": {
+            "$ref": "#/components/schemas/FriendWorkOut"
+          },
+          "difference": {
+            "type": "number",
+            "title": "Difference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "work",
+          "difference"
+        ],
+        "title": "DisagreementOut"
+      },
       "DistributionsOut": {
         "properties": {
           "medium": {
             "$ref": "#/components/schemas/Medium"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
           },
           "period_mode": {
             "$ref": "#/components/schemas/PeriodMode"
@@ -7264,6 +8836,10 @@
             ],
             "title": "Pin Position"
           },
+          "hidden_from_friends": {
+            "type": "boolean",
+            "title": "Hidden From Friends"
+          },
           "want_lines": {
             "items": {
               "$ref": "#/components/schemas/WantLineOut"
@@ -7346,6 +8922,7 @@
           "work",
           "priority",
           "pin_position",
+          "hidden_from_friends",
           "want_lines",
           "tags",
           "custom_fields",
@@ -7389,6 +8966,17 @@
               }
             ],
             "title": "Tags"
+          },
+          "hidden_from_friends": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden From Friends"
           }
         },
         "type": "object",
@@ -7497,6 +9085,380 @@
           "path"
         ],
         "title": "FilmImport"
+      },
+      "FriendImport": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Path"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "FriendImport"
+      },
+      "FriendLibraryItemOut": {
+        "properties": {
+          "friend_work_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Friend Work Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "thumb": {
+            "type": "string",
+            "title": "Thumb"
+          },
+          "generated": {
+            "type": "boolean",
+            "title": "Generated"
+          },
+          "my_entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Entry Id"
+          },
+          "theirs": {
+            "$ref": "#/components/schemas/SideOut"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/OwnedOut"
+            },
+            "type": "array",
+            "title": "Copies"
+          },
+          "want_lines": {
+            "items": {
+              "$ref": "#/components/schemas/OwnedOut"
+            },
+            "type": "array",
+            "title": "Want Lines"
+          },
+          "all_time": {
+            "type": "boolean",
+            "title": "All Time"
+          },
+          "period_favourite": {
+            "type": "boolean",
+            "title": "Period Favourite"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "friend_work_id",
+          "title",
+          "release_year",
+          "thumb",
+          "generated",
+          "my_entry_id",
+          "theirs",
+          "mine",
+          "status",
+          "priority",
+          "copies",
+          "want_lines",
+          "all_time",
+          "period_favourite",
+          "sessions"
+        ],
+        "title": "FriendLibraryItemOut"
+      },
+      "FriendLibraryOut": {
+        "properties": {
+          "friend_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Friend Id"
+          },
+          "friend_name": {
+            "type": "string",
+            "title": "Friend Name"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FriendLibraryItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "friend_id",
+          "friend_name",
+          "medium",
+          "items"
+        ],
+        "title": "FriendLibraryOut"
+      },
+      "FriendOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "install_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Install Id"
+          },
+          "last_import_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Import At"
+          },
+          "last_exported_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Exported At"
+          },
+          "entries": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Medium"
+            },
+            "type": "object",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "install_id",
+          "last_import_at",
+          "last_exported_at",
+          "entries"
+        ],
+        "title": "FriendOut"
+      },
+      "FriendPeriodOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date"
+        ],
+        "title": "FriendPeriodOut"
+      },
+      "FriendWorkOut": {
+        "properties": {
+          "friend_work_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Friend Work Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "thumb": {
+            "type": "string",
+            "title": "Thumb"
+          },
+          "generated": {
+            "type": "boolean",
+            "title": "Generated"
+          },
+          "my_entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Entry Id"
+          },
+          "theirs": {
+            "$ref": "#/components/schemas/SideOut"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "friend_work_id",
+          "title",
+          "release_year",
+          "thumb",
+          "generated",
+          "my_entry_id",
+          "theirs",
+          "mine"
+        ],
+        "title": "FriendWorkOut"
+      },
+      "FriendsExportOut": {
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/StoredFile"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "path",
+          "counts"
+        ],
+        "title": "FriendsExportOut"
       },
       "GroupOut": {
         "properties": {
@@ -7628,6 +9590,18 @@
         "properties": {
           "medium": {
             "$ref": "#/components/schemas/Medium"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
           },
           "period_mode": {
             "$ref": "#/components/schemas/PeriodMode"
@@ -8475,6 +10449,11 @@
             ],
             "title": "Pin Position"
           },
+          "hidden_from_friends": {
+            "type": "boolean",
+            "title": "Hidden From Friends",
+            "default": false
+          },
           "owned": {
             "type": "boolean",
             "title": "Owned"
@@ -8816,6 +10795,698 @@
         "type": "object",
         "title": "OfferPatch"
       },
+      "OwnedOut": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "format"
+        ],
+        "title": "OwnedOut"
+      },
+      "OwnerPartyStateOut": {
+        "properties": {
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/PartyCardOut"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "survivors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Survivors"
+          },
+          "my_votes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Vote"
+            },
+            "type": "object",
+            "title": "My Votes"
+          },
+          "my_tiers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Tier"
+            },
+            "type": "object",
+            "title": "My Tiers"
+          },
+          "me": {
+            "$ref": "#/components/schemas/PartyProgressOut"
+          },
+          "other": {
+            "$ref": "#/components/schemas/PartyProgressOut"
+          },
+          "guest_joined": {
+            "type": "boolean",
+            "title": "Guest Joined"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PartyResultRowOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "party_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Party Id"
+          },
+          "guest_url": {
+            "type": "string",
+            "title": "Guest Url"
+          },
+          "entry_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Entry Ids"
+          },
+          "new_works": {
+            "items": {
+              "$ref": "#/components/schemas/PartySetupNewWorkOut"
+            },
+            "type": "array",
+            "title": "New Works"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phase",
+          "round",
+          "medium",
+          "cards",
+          "survivors",
+          "my_votes",
+          "my_tiers",
+          "me",
+          "other",
+          "guest_joined",
+          "result",
+          "party_id",
+          "guest_url",
+          "entry_ids",
+          "new_works"
+        ],
+        "title": "OwnerPartyStateOut",
+        "description": "The owner's view: the shared state plus the setup (for \"New set\" with the ticks kept)\nand the guest invite."
+      },
+      "PartyAddedOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "title",
+          "entry_id",
+          "job_id"
+        ],
+        "title": "PartyAddedOut"
+      },
+      "PartyCandidateOut": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "original_title": {
+            "type": "string",
+            "title": "Original Title"
+          },
+          "polish_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polish Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "thumb_url": {
+            "type": "string",
+            "title": "Thumb Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "title",
+          "original_title",
+          "polish_title",
+          "year",
+          "status",
+          "priority",
+          "pinned",
+          "score",
+          "thumb_url"
+        ],
+        "title": "PartyCandidateOut"
+      },
+      "PartyCardOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "polish_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polish Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "length": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length"
+          },
+          "length_unit": {
+            "type": "string",
+            "title": "Length Unit"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Genres"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "polish_title",
+          "year",
+          "length",
+          "length_unit",
+          "genres",
+          "description",
+          "image_url"
+        ],
+        "title": "PartyCardOut"
+      },
+      "PartyCreateIn": {
+        "properties": {
+          "entry_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Entry Ids",
+            "default": []
+          },
+          "new_works": {
+            "items": {
+              "$ref": "#/components/schemas/PartyNewWorkIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Works",
+            "default": []
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medium"
+        ],
+        "title": "PartyCreateIn"
+      },
+      "PartyFinishOut": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/PartyAddedOut"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/PartySkippedOut"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "skipped"
+        ],
+        "title": "PartyFinishOut"
+      },
+      "PartyNewWorkIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "polish_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polish Title"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_precision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatePrecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "External Ids",
+            "default": {}
+          },
+          "choice": {
+            "$ref": "#/components/schemas/Choice"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "choice"
+        ],
+        "title": "PartyNewWorkIn",
+        "description": "A work found by search (a search hit's fields) and what happens to it at the end."
+      },
+      "PartyProgressOut": {
+        "properties": {
+          "swiped": {
+            "type": "integer",
+            "title": "Swiped"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "tiers_placed": {
+            "type": "integer",
+            "title": "Tiers Placed"
+          },
+          "tiers_total": {
+            "type": "integer",
+            "title": "Tiers Total"
+          },
+          "tiers_done": {
+            "type": "boolean",
+            "title": "Tiers Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "swiped",
+          "total",
+          "tiers_placed",
+          "tiers_total",
+          "tiers_done"
+        ],
+        "title": "PartyProgressOut"
+      },
+      "PartyResultRowOut": {
+        "properties": {
+          "tier": {
+            "$ref": "#/components/schemas/Tier"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "items"
+        ],
+        "title": "PartyResultRowOut"
+      },
+      "PartySetupIn": {
+        "properties": {
+          "entry_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Entry Ids",
+            "default": []
+          },
+          "new_works": {
+            "items": {
+              "$ref": "#/components/schemas/PartyNewWorkIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Works",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "PartySetupIn"
+      },
+      "PartySetupNewWorkOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "polish_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polish Title"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "release_precision": {
+            "$ref": "#/components/schemas/DatePrecision"
+          },
+          "external_ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "External Ids"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/Choice"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "title",
+          "polish_title",
+          "release_date",
+          "release_precision",
+          "external_ids",
+          "choice",
+          "priority"
+        ],
+        "title": "PartySetupNewWorkOut"
+      },
+      "PartySkippedOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "title",
+          "reason",
+          "entry_id"
+        ],
+        "title": "PartySkippedOut"
+      },
+      "PartyTiersIn": {
+        "properties": {
+          "tiers": {
+            "patternProperties": {
+              "^[0-9a-f]{12}$": {
+                "$ref": "#/components/schemas/Tier"
+              }
+            },
+            "type": "object",
+            "maxProperties": 200,
+            "title": "Tiers"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "tiers"
+        ],
+        "title": "PartyTiersIn"
+      },
+      "PartyVoteIn": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{12}$",
+            "title": "Item Id"
+          },
+          "vote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Vote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "vote"
+        ],
+        "title": "PartyVoteIn"
+      },
       "PeriodFavouritesOut": {
         "properties": {
           "period_id": {
@@ -8989,6 +11660,16 @@
           "end_date"
         ],
         "title": "PeriodOut"
+      },
+      "Phase": {
+        "type": "string",
+        "enum": [
+          "swipe",
+          "tiers",
+          "result",
+          "no_match"
+        ],
+        "title": "Phase"
       },
       "PinOrderIn": {
         "properties": {
@@ -9827,6 +12508,18 @@
         "properties": {
           "medium": {
             "$ref": "#/components/schemas/Medium"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
           },
           "period_mode": {
             "$ref": "#/components/schemas/PeriodMode"
@@ -11377,6 +14070,43 @@
         ],
         "title": "SideOrderIn"
       },
+      "SideOut": {
+        "properties": {
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "enjoyment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enjoyment"
+          },
+          "favourite": {
+            "type": "boolean",
+            "title": "Favourite"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quality",
+          "enjoyment",
+          "favourite"
+        ],
+        "title": "SideOut"
+      },
       "SidePerspective": {
         "properties": {
           "key": {
@@ -12419,6 +15149,17 @@
         ],
         "title": "StoredFile"
       },
+      "Tier": {
+        "type": "string",
+        "enum": [
+          "S",
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "title": "Tier"
+      },
       "TierIn": {
         "properties": {
           "label": {
@@ -12808,6 +15549,18 @@
           "medium": {
             "$ref": "#/components/schemas/Medium"
           },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
+          },
           "period_mode": {
             "$ref": "#/components/schemas/PeriodMode"
           },
@@ -13066,6 +15819,14 @@
         "title": "Visibility",
         "description": "Who may see a field or dataset (README §9): never leaves the PC, or goes into the\nFRIENDS FILE."
       },
+      "Vote": {
+        "type": "string",
+        "enum": [
+          "yes",
+          "no"
+        ],
+        "title": "Vote"
+      },
       "WantBriefOut": {
         "properties": {
           "platform": {
@@ -13266,6 +16027,57 @@
         ],
         "title": "WantedSort"
       },
+      "WidgetConfig": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WidgetKind"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "width": {
+            "type": "string",
+            "enum": [
+              "half",
+              "full"
+            ],
+            "title": "Width",
+            "default": "half"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "medium"
+        ],
+        "title": "WidgetConfig",
+        "description": "One saved widget. Unknown keys, kinds, MEDIUMS or widths are refused (422)."
+      },
       "WidgetKind": {
         "type": "string",
         "enum": [
@@ -13275,7 +16087,8 @@
           "hall-of-fame",
           "top-by-year"
         ],
-        "title": "WidgetKind"
+        "title": "WidgetKind",
+        "description": "The preset widget kinds; a saved widget is one of them (no new statistics, ADR-0013)."
       },
       "WorkOut": {
         "properties": {

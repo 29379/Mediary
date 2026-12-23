@@ -16,5 +16,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "src/app/serverPaths.ts"]
+  "include": ["vite.config.ts", "vite.guest.config.ts", "src/app/serverPaths.ts"]
 }

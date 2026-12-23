@@ -54,6 +54,25 @@ function conflict(reason: 'full' | 'over_cap', candidates = TOP_TEN) {
 }
 
 describe('EntryPage', () => {
+  it('hides the entry from friends with the checkbox (stage 40)', async () => {
+    const { calls } = stubApi({
+      'PATCH /api/entries/e-1': { ...makeEntry(), hidden_from_friends: true },
+    });
+    renderPage();
+    const box = await screen.findByRole('checkbox', { name: /Hide from friends/ });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() => {
+      expect(writes(calls)).toEqual([
+        expect.objectContaining({
+          method: 'PATCH',
+          path: '/api/entries/e-1',
+          body: { hidden_from_friends: true },
+        }),
+      ]);
+    });
+  });
+
   it('shows the cover header, sessions newest first and the details tab', async () => {
     const entry = makeEntry({
       sessions: [

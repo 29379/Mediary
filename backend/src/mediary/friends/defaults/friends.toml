@@ -1,0 +1,15 @@
+# FRIENDS (stages 41-42). A friend's file is hostile input: every number here is a cap.
+
+[file]
+max_file_bytes = 20_000_000        # the .mediary.json.gz on disk
+max_json_bytes = 150_000_000       # after decompression (a gzip bomb stops here)
+max_depth = 12                     # JSON nesting (the format needs 4)
+future_skew_minutes = 1440         # an updated_at / deleted_at later than now + this refuses the file
+
+[covers]
+max_fetches_per_import = 500       # covers downloaded in one import job (the rest wait for the next)
+
+[comparison]
+min_shared_rated = 5               # below it: "not enough overlap" instead of a similarity
+top_disagreements = 10
+max_picks = 50                     # "their picks I don't have"

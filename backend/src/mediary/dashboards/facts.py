@@ -20,7 +20,7 @@ from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.library.enums import DatePrecision, Medium, Status
 from mediary.library.listing import CoverUrls, title_tile_url
 from mediary.library.media import load_media_settings
-from mediary.library.models import Entry, EntrySession, Period, Work
+from mediary.library.models import Copy, Entry, EntrySession, Period, Work
 from mediary.library.service import period_order
 from mediary.preferences.service import display_title, load_preferences
 from mediary.sorting.score import estimated_hours
@@ -107,7 +107,24 @@ def _cover(key: str | None, title: str, year: int | None, medium: Medium) -> Cov
     )
 
 
-def load_facts(db: Session, medium: Medium) -> Facts:
+def _on_platform(
+    sessions: tuple[SessionFact, ...],
+    platforms: Mapping[uuid.UUID, uuid.UUID | None],
+    owned: bool,
+    platform_id: uuid.UUID,
+) -> tuple[SessionFact, ...]:
+    """The PLATFORM filter (stage 39): a SESSION counts when it was played on the PLATFORM, or
+    when it names no PLATFORM and the ENTRY has a COPY on it."""
+    return tuple(
+        s
+        for s in sessions
+        if platforms.get(s.id) == platform_id or (platforms.get(s.id) is None and owned)
+    )
+
+
+def load_facts(db: Session, medium: Medium, platform_id: uuid.UUID | None = None) -> Facts:
+    """One MEDIUM's facts; with `platform_id`, only the SESSIONS on that PLATFORM (see
+    `_on_platform`) and the ENTRIES that keep at least one."""
     preferences = load_preferences(db)
     settings = load_media_settings()[medium]
     periods = sorted(db.scalars(select(Period)), key=period_order)
@@ -139,6 +156,9 @@ def load_facts(db: Session, medium: Medium) -> Facts:
         .join(EntrySession, EntrySession.id == PeriodFavourite.session_id)
         .where(PeriodFavourite.medium == medium)
     ).all()
+    owned: set[uuid.UUID] = set()
+    if platform_id is not None:
+        owned = set(db.scalars(select(Copy.entry_id).where(Copy.platform_id == platform_id)))
     rank = {period.id: index for index, period in enumerate(periods)}
     favourites = sorted(
         (FavouriteFact(*row) for row in favourite_rows),
@@ -165,6 +185,15 @@ def load_facts(db: Session, medium: Medium) -> Facts:
             )
             for s in sorted(entry.sessions, key=lambda s: s.sequence)
         )
+        if platform_id is not None:
+            sessions = _on_platform(
+                sessions,
+                {s.id: s.platform_id for s in entry.sessions},
+                entry.id in owned,
+                platform_id,
+            )
+            if not sessions:
+                continue
         facts.append(
             EntryFact(
                 id=entry.id,
@@ -175,6 +204,11 @@ def load_facts(db: Session, medium: Medium) -> Facts:
                 sessions=sessions,
             )
         )
+    if platform_id is not None:
+        kept = {f.id for f in facts}
+        kept_sessions = {s.id for f in facts for s in f.sessions}
+        all_time = {e: pos for e, pos in all_time.items() if e in kept}
+        favourites = [f for f in favourites if f.session_id in kept_sessions]
     return Facts(
         medium=medium,
         periods=tuple(PeriodFact(p.id, p.name, p.start_date, p.end_date) for p in periods),

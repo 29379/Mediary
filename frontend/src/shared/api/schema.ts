@@ -1435,7 +1435,8 @@ export interface paths {
     /**
      * Get Widget
      * @description One preset widget's data. `period_mode=played` counts played SESSIONS by the PERIOD they
-     *     were played in (Backlog apart); `release` counts ENTRIES by their release year.
+     *     were played in (Backlog apart); `release` counts ENTRIES by their release year. With
+     *     `platform_id`, the widget sees only the SESSIONS on that PLATFORM (stage 39).
      */
     get: operations['get_widget_api_dashboards_widgets__kind__get'];
     put?: never;
@@ -1462,6 +1463,49 @@ export interface paths {
     put?: never;
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/dashboards/saved': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Saved
+     * @description Every named dashboard, in picker order.
+     */
+    get: operations['list_saved_api_dashboards_saved_get'];
+    put?: never;
+    /** Create Saved */
+    post: operations['create_saved_api_dashboards_saved_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/dashboards/saved/{dashboard_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Saved */
+    get: operations['get_saved_api_dashboards_saved__dashboard_id__get'];
+    /**
+     * Put Saved
+     * @description Replace the name and the whole widget list (the editor saves everything at once).
+     */
+    put: operations['put_saved_api_dashboards_saved__dashboard_id__put'];
+    post?: never;
+    /** Delete Saved */
+    delete: operations['delete_saved_api_dashboards_saved__dashboard_id__delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1527,6 +1571,223 @@ export interface paths {
     get: operations['download_export_api_exports__name__get'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Export For Friends
+     * @description Write a FRIENDS FILE (`data/exports/mediary-friends-<time>.mediary.json.gz`): the
+     *     fixed VISIBILITY rules, Hidden entries as TOMBSTONES, never a note (ADR-0013).
+     */
+    post: operations['export_for_friends_api_friends_export_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/exports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Friends Exports
+     * @description FRIENDS FILES in data/exports/, newest first.
+     */
+    get: operations['get_friends_exports_api_friends_exports_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/exports/{name}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download Friends Export */
+    get: operations['download_friends_export_api_friends_exports__name__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Friends */
+    get: operations['get_friends_api_friends_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/import': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Friend
+     * @description Import a friend's FRIENDS FILE by its path on this PC (a job). Hostile input: a bad file
+     *     fails the job with the reason and changes nothing. Re-importing a newer file of the same
+     *     friend (install UUID) updates them; TOMBSTONES delete their rows.
+     */
+    post: operations['import_friend_api_friends_import_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/{friend_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Friend
+     * @description Remove a friend: all their rows, and the cover files only they used.
+     */
+    delete: operations['delete_friend_api_friends__friend_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/{friend_id}/library': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Friend Library
+     * @description A friend's library of one MEDIUM, read-only: by STATUS, then title.
+     */
+    get: operations['get_friend_library_api_friends__friend_id__library_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/{friend_id}/periods': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Friend Periods */
+    get: operations['get_friend_periods_api_friends__friend_id__periods_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/{friend_id}/widgets/{kind}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Friend Widget
+     * @description One preset widget over the friend's data (their PERIODS); same shapes as mine.
+     */
+    get: operations['get_friend_widget_api_friends__friend_id__widgets__kind__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/{friend_id}/compare': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Compare With Friend
+     * @description One friend vs me in one MEDIUM: biggest disagreements per rating, overlap and shared
+     *     favourites, their picks I don't have, and the taste similarity (Pearson on WORKS both
+     *     rated; below `min_shared_rated` it is null: "not enough overlap").
+     */
+    get: operations['compare_with_friend_api_friends__friend_id__compare_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/friends/{friend_id}/works/{work_id}/add-to-backlog': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add To My Backlog
+     * @description Add a friend's WORK to my Backlog through the QUICK-ADD path (its validated external
+     *     IDs; metadata and the cover come in a job). 409 with my ENTRY when I already have it.
+     */
+    post: operations['add_to_my_backlog_api_friends__friend_id__works__work_id__add_to_backlog_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2054,10 +2315,242 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/pick-party/candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Candidates
+     * @description The setup list: Backlog + Paused ENTRIES of the MEDIUM, released, pinned first, then
+     *     by PRIORITY SCORE.
+     */
+    get: operations['get_candidates_api_pick_party_candidates_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Party
+     * @description Start a party: the cards are built (new works fetched through the HTTP cache), the
+     *     party is held in memory, and the guest listener starts.
+     */
+    post: operations['create_party_api_pick_party_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Party */
+    get: operations['get_party_api_pick_party__party_id__get'];
+    put?: never;
+    post?: never;
+    /**
+     * End Party
+     * @description End the party early: nothing is added, the invite dies.
+     */
+    delete: operations['end_party_api_pick_party__party_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}/qr.svg': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Invite Qr
+     * @description The guest invite (`guest_url`) as a QR code (SVG, drawn by `segno`).
+     */
+    get: operations['get_invite_qr_api_pick_party__party_id__qr_svg_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}/cards/{item_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Card Image */
+    get: operations['get_card_image_api_pick_party__party_id__cards__item_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}/vote': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Post Vote */
+    post: operations['post_vote_api_pick_party__party_id__vote_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}/tiers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Post Tiers */
+    post: operations['post_tiers_api_pick_party__party_id__tiers_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}/result.png': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Result Png */
+    get: operations['get_result_png_api_pick_party__party_id__result_png_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}/release-seat': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Release Seat
+     * @description Free the guest seat: the next device to open the invite takes it.
+     */
+    post: operations['release_seat_api_pick_party__party_id__release_seat_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}/restart': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restart
+     * @description A new SWIPE after "no match": same guest and invite; `body` replaces the setup (the
+     *     owner changed the ticks), else the same set goes round again.
+     */
+    post: operations['restart_api_pick_party__party_id__restart_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/pick-party/{party_id}/finish': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Finish
+     * @description Close a party that has a result (a JOINT TIER LIST, or no match): every
+     *     `add_to_backlog` work becomes a Backlog ENTRY with its PRIORITY (QUICK-ADD path: enrichment
+     *     and cover in a job), `one_time` works leave nothing. The party and its invite end.
+     */
+    post: operations['finish_api_pick_party__party_id__finish_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AddToBacklogIn */
+    AddToBacklogIn: {
+      /** Priority */
+      priority?: number | null;
+    };
+    /** AddToBacklogOut */
+    AddToBacklogOut: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /**
+       * Job Id
+       * Format: uuid
+       */
+      job_id: string;
+    };
     /** AllTimeIn */
     AllTimeIn: {
       /**
@@ -2131,6 +2624,12 @@ export interface components {
       warnings: string[];
     };
     /**
+     * Choice
+     * @description What happens to a new work when the party finishes.
+     * @enum {string}
+     */
+    Choice: 'one_time' | 'add_to_backlog';
+    /**
      * ChooseIn
      * @description A candidate URL (downloaded if new) or an earlier cover of the entry.
      */
@@ -2139,6 +2638,37 @@ export interface components {
       url?: string | null;
       /** Cover Id */
       cover_id?: string | null;
+    };
+    /** ComparisonOut */
+    ComparisonOut: {
+      /**
+       * Friend Id
+       * Format: uuid
+       */
+      friend_id: string;
+      /** Friend Name */
+      friend_name: string;
+      medium: components['schemas']['Medium'];
+      /** Shared */
+      shared: number;
+      /** Shared Rated */
+      shared_rated: {
+        [key: string]: number;
+      };
+      /** Min Shared */
+      min_shared: number;
+      /** Similarity */
+      similarity: {
+        [key: string]: number | null;
+      };
+      /** Disagreements */
+      disagreements: {
+        [key: string]: components['schemas']['DisagreementOut'][];
+      };
+      /** Shared Favourites */
+      shared_favourites: components['schemas']['FriendWorkOut'][];
+      /** Picks */
+      picks: components['schemas']['FriendWorkOut'][];
     };
     /**
      * CopyFormat
@@ -2193,6 +2723,8 @@ export interface components {
     /** CountsOut */
     CountsOut: {
       medium: components['schemas']['Medium'];
+      /** Platform Id */
+      platform_id?: string | null;
       period_mode: components['schemas']['PeriodMode'];
       /** Period */
       period: string | null;
@@ -2289,6 +2821,30 @@ export interface components {
        */
       dry_run: boolean;
     };
+    /** DashboardIn */
+    DashboardIn: {
+      /** Name */
+      name: string;
+      /**
+       * Widgets
+       * @default []
+       */
+      widgets: components['schemas']['WidgetConfig'][];
+    };
+    /** DashboardOut */
+    DashboardOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Position */
+      position: number;
+      /** Widgets */
+      widgets: components['schemas']['WidgetConfig'][];
+    };
     /** DatasetParameters */
     DatasetParameters: {
       /** Min Valid Rating */
@@ -2316,9 +2872,17 @@ export interface components {
        */
       policy_id: string;
     };
+    /** DisagreementOut */
+    DisagreementOut: {
+      work: components['schemas']['FriendWorkOut'];
+      /** Difference */
+      difference: number;
+    };
     /** DistributionsOut */
     DistributionsOut: {
       medium: components['schemas']['Medium'];
+      /** Platform Id */
+      platform_id?: string | null;
       period_mode: components['schemas']['PeriodMode'];
       /** Period */
       period: string | null;
@@ -2420,6 +2984,8 @@ export interface components {
       priority: number | null;
       /** Pin Position */
       pin_position: number | null;
+      /** Hidden From Friends */
+      hidden_from_friends: boolean;
       /** Want Lines */
       want_lines: components['schemas']['WantLineOut'][];
       /** Tags */
@@ -2453,6 +3019,8 @@ export interface components {
       priority?: number | null;
       /** Tags */
       tags?: string[] | null;
+      /** Hidden From Friends */
+      hidden_from_friends?: boolean | null;
     };
     /** ExternalIdOut */
     ExternalIdOut: {
@@ -2495,6 +3063,126 @@ export interface components {
        */
       dry_run: boolean;
     };
+    /** FriendImport */
+    FriendImport: {
+      /** Path */
+      path: string;
+      /** Name */
+      name?: string | null;
+    };
+    /** FriendLibraryItemOut */
+    FriendLibraryItemOut: {
+      /**
+       * Friend Work Id
+       * Format: uuid
+       */
+      friend_work_id: string;
+      /** Title */
+      title: string;
+      /** Release Year */
+      release_year: number | null;
+      /** Thumb */
+      thumb: string;
+      /** Generated */
+      generated: boolean;
+      /** My Entry Id */
+      my_entry_id: string | null;
+      theirs: components['schemas']['SideOut'];
+      mine: components['schemas']['SideOut'] | null;
+      status: components['schemas']['Status'];
+      /** Priority */
+      priority: number | null;
+      /** Copies */
+      copies: components['schemas']['OwnedOut'][];
+      /** Want Lines */
+      want_lines: components['schemas']['OwnedOut'][];
+      /** All Time */
+      all_time: boolean;
+      /** Period Favourite */
+      period_favourite: boolean;
+      /** Sessions */
+      sessions: number;
+    };
+    /** FriendLibraryOut */
+    FriendLibraryOut: {
+      /**
+       * Friend Id
+       * Format: uuid
+       */
+      friend_id: string;
+      /** Friend Name */
+      friend_name: string;
+      medium: components['schemas']['Medium'];
+      /** Items */
+      items: components['schemas']['FriendLibraryItemOut'][];
+    };
+    /** FriendOut */
+    FriendOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Install Id
+       * Format: uuid
+       */
+      install_id: string;
+      /** Last Import At */
+      last_import_at: string | null;
+      /** Last Exported At */
+      last_exported_at: string | null;
+      /** Entries */
+      entries: {
+        [key: string]: number;
+      };
+    };
+    /** FriendPeriodOut */
+    FriendPeriodOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Start Date */
+      start_date: string | null;
+      /** End Date */
+      end_date: string | null;
+    };
+    /** FriendWorkOut */
+    FriendWorkOut: {
+      /**
+       * Friend Work Id
+       * Format: uuid
+       */
+      friend_work_id: string;
+      /** Title */
+      title: string;
+      /** Release Year */
+      release_year: number | null;
+      /** Thumb */
+      thumb: string;
+      /** Generated */
+      generated: boolean;
+      /** My Entry Id */
+      my_entry_id: string | null;
+      theirs: components['schemas']['SideOut'];
+      mine: components['schemas']['SideOut'] | null;
+    };
+    /** FriendsExportOut */
+    FriendsExportOut: {
+      file: components['schemas']['StoredFile'];
+      /** Path */
+      path: string;
+      /** Counts */
+      counts: {
+        [key: string]: number;
+      };
+    };
     /** GroupOut */
     GroupOut: {
       /** Key */
@@ -2533,6 +3221,8 @@ export interface components {
     /** HallOfFameOut */
     HallOfFameOut: {
       medium: components['schemas']['Medium'];
+      /** Platform Id */
+      platform_id?: string | null;
       period_mode: components['schemas']['PeriodMode'];
       /** Period */
       period: string | null;
@@ -2826,6 +3516,11 @@ export interface components {
       priority: number | null;
       /** Pin Position */
       pin_position: number | null;
+      /**
+       * Hidden From Friends
+       * @default false
+       */
+      hidden_from_friends: boolean;
       /** Owned */
       owned: boolean;
       /** Want Lines */
@@ -2919,6 +3614,239 @@ export interface components {
       /** Buy */
       buy?: boolean | null;
     };
+    /** OwnedOut */
+    OwnedOut: {
+      /** Platform */
+      platform: string;
+      format: components['schemas']['CopyFormat'] | null;
+    };
+    /**
+     * OwnerPartyStateOut
+     * @description The owner's view: the shared state plus the setup (for "New set" with the ticks kept)
+     *     and the guest invite.
+     */
+    OwnerPartyStateOut: {
+      phase: components['schemas']['Phase'];
+      /** Round */
+      round: number;
+      medium: components['schemas']['Medium'];
+      /** Cards */
+      cards: components['schemas']['PartyCardOut'][];
+      /** Survivors */
+      survivors: string[];
+      /** My Votes */
+      my_votes: {
+        [key: string]: components['schemas']['Vote'];
+      };
+      /** My Tiers */
+      my_tiers: {
+        [key: string]: components['schemas']['Tier'];
+      };
+      me: components['schemas']['PartyProgressOut'];
+      other: components['schemas']['PartyProgressOut'];
+      /** Guest Joined */
+      guest_joined: boolean;
+      /** Result */
+      result: components['schemas']['PartyResultRowOut'][] | null;
+      /**
+       * Party Id
+       * Format: uuid
+       */
+      party_id: string;
+      /** Guest Url */
+      guest_url: string;
+      /** Entry Ids */
+      entry_ids: string[];
+      /** New Works */
+      new_works: components['schemas']['PartySetupNewWorkOut'][];
+    };
+    /** PartyAddedOut */
+    PartyAddedOut: {
+      /** Item Id */
+      item_id: string;
+      /** Title */
+      title: string;
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /**
+       * Job Id
+       * Format: uuid
+       */
+      job_id: string;
+    };
+    /** PartyCandidateOut */
+    PartyCandidateOut: {
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      /** Title */
+      title: string;
+      /** Original Title */
+      original_title: string;
+      /** Polish Title */
+      polish_title: string | null;
+      /** Year */
+      year: number | null;
+      status: components['schemas']['Status'];
+      /** Priority */
+      priority: number | null;
+      /** Pinned */
+      pinned: boolean;
+      /** Score */
+      score: number;
+      /** Thumb Url */
+      thumb_url: string;
+    };
+    /** PartyCardOut */
+    PartyCardOut: {
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+      /** Polish Title */
+      polish_title: string | null;
+      /** Year */
+      year: number | null;
+      /** Length */
+      length: number | null;
+      /** Length Unit */
+      length_unit: string;
+      /** Genres */
+      genres: string[];
+      /** Description */
+      description: string | null;
+      /** Image Url */
+      image_url: string;
+    };
+    /** PartyCreateIn */
+    PartyCreateIn: {
+      /**
+       * Entry Ids
+       * @default []
+       */
+      entry_ids: string[];
+      /**
+       * New Works
+       * @default []
+       */
+      new_works: components['schemas']['PartyNewWorkIn'][];
+      medium: components['schemas']['Medium'];
+    };
+    /** PartyFinishOut */
+    PartyFinishOut: {
+      /** Added */
+      added: components['schemas']['PartyAddedOut'][];
+      /** Skipped */
+      skipped: components['schemas']['PartySkippedOut'][];
+    };
+    /**
+     * PartyNewWorkIn
+     * @description A work found by search (a search hit's fields) and what happens to it at the end.
+     */
+    PartyNewWorkIn: {
+      /** Title */
+      title: string;
+      /** Polish Title */
+      polish_title?: string | null;
+      /** Release Date */
+      release_date?: string | null;
+      release_precision?: components['schemas']['DatePrecision'] | null;
+      /**
+       * External Ids
+       * @default {}
+       */
+      external_ids: {
+        [key: string]: string;
+      };
+      choice: components['schemas']['Choice'];
+      /** Priority */
+      priority?: number | null;
+    };
+    /** PartyProgressOut */
+    PartyProgressOut: {
+      /** Swiped */
+      swiped: number;
+      /** Total */
+      total: number;
+      /** Tiers Placed */
+      tiers_placed: number;
+      /** Tiers Total */
+      tiers_total: number;
+      /** Tiers Done */
+      tiers_done: boolean;
+    };
+    /** PartyResultRowOut */
+    PartyResultRowOut: {
+      tier: components['schemas']['Tier'];
+      /** Items */
+      items: string[];
+    };
+    /** PartySetupIn */
+    PartySetupIn: {
+      /**
+       * Entry Ids
+       * @default []
+       */
+      entry_ids: string[];
+      /**
+       * New Works
+       * @default []
+       */
+      new_works: components['schemas']['PartyNewWorkIn'][];
+    };
+    /** PartySetupNewWorkOut */
+    PartySetupNewWorkOut: {
+      /** Item Id */
+      item_id: string;
+      /** Title */
+      title: string;
+      /** Polish Title */
+      polish_title: string | null;
+      /** Release Date */
+      release_date: string | null;
+      release_precision: components['schemas']['DatePrecision'];
+      /** External Ids */
+      external_ids: {
+        [key: string]: string;
+      };
+      choice: components['schemas']['Choice'];
+      /** Priority */
+      priority: number | null;
+    };
+    /** PartySkippedOut */
+    PartySkippedOut: {
+      /** Item Id */
+      item_id: string;
+      /** Title */
+      title: string;
+      /** Reason */
+      reason: string;
+      /** Entry Id */
+      entry_id: string | null;
+    };
+    /** PartyTiersIn */
+    PartyTiersIn: {
+      /** Tiers */
+      tiers: {
+        [key: string]: components['schemas']['Tier'];
+      };
+      /**
+       * Done
+       * @default false
+       */
+      done: boolean;
+    };
+    /** PartyVoteIn */
+    PartyVoteIn: {
+      /** Item Id */
+      item_id: string;
+      vote: components['schemas']['Vote'] | null;
+    };
     /** PeriodFavouritesOut */
     PeriodFavouritesOut: {
       /**
@@ -2986,6 +3914,11 @@ export interface components {
       /** End Date */
       end_date: string | null;
     };
+    /**
+     * Phase
+     * @enum {string}
+     */
+    Phase: 'swipe' | 'tiers' | 'result' | 'no_match';
     /** PinOrderIn */
     PinOrderIn: {
       /** Entry Ids */
@@ -3303,6 +4236,8 @@ export interface components {
     /** ScatterOut */
     ScatterOut: {
       medium: components['schemas']['Medium'];
+      /** Platform Id */
+      platform_id?: string | null;
       period_mode: components['schemas']['PeriodMode'];
       /** Period */
       period: string | null;
@@ -3766,6 +4701,15 @@ export interface components {
       /** Item Ids */
       item_ids: string[];
     };
+    /** SideOut */
+    SideOut: {
+      /** Quality */
+      quality: number | null;
+      /** Enjoyment */
+      enjoyment: number | null;
+      /** Favourite */
+      favourite: boolean;
+    };
     /** SidePerspective */
     SidePerspective: {
       /** Key */
@@ -4096,6 +5040,11 @@ export interface components {
        */
       created_at: string;
     };
+    /**
+     * Tier
+     * @enum {string}
+     */
+    Tier: 'S' | 'A' | 'B' | 'C' | 'D';
     /** TierIn */
     TierIn: {
       /** Label */
@@ -4233,6 +5182,8 @@ export interface components {
     /** TopByYearOut */
     TopByYearOut: {
       medium: components['schemas']['Medium'];
+      /** Platform Id */
+      platform_id?: string | null;
       period_mode: components['schemas']['PeriodMode'];
       /** Period */
       period: string | null;
@@ -4326,6 +5277,11 @@ export interface components {
      */
     Visibility: 'private' | 'friends';
     /**
+     * Vote
+     * @enum {string}
+     */
+    Vote: 'yes' | 'no';
+    /**
      * WantBriefOut
      * @description A want line as the table shows it (stage 31).
      */
@@ -4411,7 +5367,26 @@ export interface components {
      */
     WantedSort: 'priority' | 'title';
     /**
+     * WidgetConfig
+     * @description One saved widget. Unknown keys, kinds, MEDIUMS or widths are refused (422).
+     */
+    WidgetConfig: {
+      kind: components['schemas']['WidgetKind'];
+      medium: components['schemas']['Medium'];
+      /** Platform Id */
+      platform_id?: string | null;
+      /** Title */
+      title?: string | null;
+      /**
+       * Width
+       * @default half
+       * @enum {string}
+       */
+      width: 'half' | 'full';
+    };
+    /**
      * WidgetKind
+     * @description The preset widget kinds; a saved widget is one of them (no new statistics, ADR-0013).
      * @enum {string}
      */
     WidgetKind: 'counts' | 'distributions' | 'scatter' | 'hall-of-fame' | 'top-by-year';
@@ -7455,6 +8430,8 @@ export interface operations {
         period?: string | null;
         /** @description top-by-year: entries per year */
         n?: number | null;
+        /** @description only SESSIONS played on this PLATFORM, plus those with no PLATFORM of an ENTRY with a COPY on it */
+        platform_id?: string | null;
       };
       header?: never;
       path: {
@@ -7517,6 +8494,185 @@ export interface operations {
         };
       };
       /** @description unknown period */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_saved_api_dashboards_saved_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DashboardOut'][];
+        };
+      };
+    };
+  };
+  create_saved_api_dashboards_saved_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DashboardIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DashboardOut'];
+        };
+      };
+      /** @description name taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description bad widget */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  get_saved_api_dashboards_saved__dashboard_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dashboard_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DashboardOut'];
+        };
+      };
+      /** @description not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  put_saved_api_dashboards_saved__dashboard_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dashboard_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DashboardIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DashboardOut'];
+        };
+      };
+      /** @description not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description name taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description bad widget */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  delete_saved_api_dashboards_saved__dashboard_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        dashboard_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description not found */
       404: {
         headers: {
           [name: string]: unknown;
@@ -7627,6 +8783,378 @@ export interface operations {
     responses: {
       /** @description Successful Response */
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  export_for_friends_api_friends_export_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FriendsExportOut'];
+        };
+      };
+    };
+  };
+  get_friends_exports_api_friends_exports_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoredFile'][];
+        };
+      };
+    };
+  };
+  download_friends_export_api_friends_exports__name__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_friends_api_friends_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FriendOut'][];
+        };
+      };
+    };
+  };
+  import_friend_api_friends_import_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FriendImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_friend_api_friends__friend_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        friend_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_friend_library_api_friends__friend_id__library_get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'];
+      };
+      header?: never;
+      path: {
+        friend_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FriendLibraryOut'];
+        };
+      };
+      /** @description not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_friend_periods_api_friends__friend_id__periods_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        friend_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FriendPeriodOut'][];
+        };
+      };
+      /** @description not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_friend_widget_api_friends__friend_id__widgets__kind__get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'];
+        period_mode?: components['schemas']['PeriodMode'];
+        period?: string | null;
+      };
+      header?: never;
+      path: {
+        friend_id: string;
+        kind: components['schemas']['WidgetKind'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            | components['schemas']['CountsOut']
+            | components['schemas']['DistributionsOut']
+            | components['schemas']['ScatterOut']
+            | components['schemas']['HallOfFameOut']
+            | components['schemas']['TopByYearOut'];
+        };
+      };
+      /** @description unknown friend or period */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description bad period */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  compare_with_friend_api_friends__friend_id__compare_get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'];
+      };
+      header?: never;
+      path: {
+        friend_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ComparisonOut'];
+        };
+      };
+      /** @description not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_to_my_backlog_api_friends__friend_id__works__work_id__add_to_backlog_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        friend_id: string;
+        work_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AddToBacklogIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AddToBacklogOut'];
+        };
+      };
+      /** @description not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description already in my library */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -8829,6 +10357,508 @@ export interface operations {
         content: {
           'application/json': components['schemas']['JobStarted'];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_candidates_api_pick_party_candidates_get: {
+    parameters: {
+      query: {
+        medium: components['schemas']['Medium'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartyCandidateOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_party_api_pick_party_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PartyCreateIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerPartyStateOut'];
+        };
+      };
+      /** @description too many parties */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description bad setup */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description the guest listener could not start */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  get_party_api_pick_party__party_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerPartyStateOut'];
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  end_party_api_pick_party__party_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_invite_qr_api_pick_party__party_id__qr_svg_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_card_image_api_pick_party__party_id__cards__item_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  post_vote_api_pick_party__party_id__vote_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PartyVoteIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerPartyStateOut'];
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description not in this phase */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  post_tiers_api_pick_party__party_id__tiers_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PartyTiersIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerPartyStateOut'];
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description not in this phase */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_result_png_api_pick_party__party_id__result_png_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description not in this phase */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  release_seat_api_pick_party__party_id__release_seat_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerPartyStateOut'];
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  restart_api_pick_party__party_id__restart_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['PartySetupIn'] | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerPartyStateOut'];
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description not in this phase */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  finish_api_pick_party__party_id__finish_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        party_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PartyFinishOut'];
+        };
+      };
+      /** @description no such party (ended, finished or expired) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description not in this phase */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

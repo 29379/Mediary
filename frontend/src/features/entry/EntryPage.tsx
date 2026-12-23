@@ -95,6 +95,14 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
     askMerge: () => {
       setMerging(true);
     },
+    setHidden: (hidden) => {
+      run(() =>
+        apiRequest('patch', '/api/entries/{entry_id}', {
+          params: entryParams,
+          body: { hidden_from_friends: hidden },
+        }),
+      );
+    },
     pending,
   };
 

@@ -13,6 +13,7 @@ dependencies = [
     "pillow>=11.0",
     "opencv-contrib-python>=4.10",
     "howlongtobeatpy>=1.0.25",
+    "segno>=1.6.6",
 ]
 
 [project.scripts]

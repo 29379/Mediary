@@ -62,6 +62,7 @@ def parse_app(app_id: str, app: dict[str, Any], settings: SteamSettings) -> Work
             "developers": app.get("developers", []),
             "publishers": app.get("publishers", []),
             "genres": [genre["description"] for genre in app.get("genres", [])],
+            "description": _text(app.get("short_description")),
             "platforms": [name for name, on in (app.get("platforms") or {}).items() if on],
         },
     )
@@ -86,3 +87,8 @@ def _covers(
     screenshots = app.get("screenshots", [])[: settings.max_screenshots]
     covers.extend(CoverCandidate(shot["path_full"], SOURCE, "screenshot") for shot in screenshots)
     return tuple(covers)
+
+
+def _text(value: Any) -> str | None:
+    """A plain-text field as given (Steam's short description), or None when empty."""
+    return value.strip() or None if isinstance(value, str) else None

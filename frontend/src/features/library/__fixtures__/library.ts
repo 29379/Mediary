@@ -22,6 +22,7 @@ export function makeItem(overrides: Partial<LibraryItem> = {}): LibraryItem {
     length: 10,
     priority: 3,
     pin_position: null,
+    hidden_from_friends: false,
     owned: false,
     want_lines: [],
     tags: [],

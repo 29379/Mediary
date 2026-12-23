@@ -276,12 +276,15 @@ def _tags(db: Session, names: list[str]) -> list[Tag]:
 
 
 def update_entry(db: Session, entry: Entry, changes: Mapping[str, Any]) -> Entry:
-    """Apply the given fields among priority (None clears it) and tags (names). WANT is its
+    """Apply the given fields among priority (None clears it), tags (names) and the
+    "Hide from friends" flag (stage 40). WANT is its
     own lines (`mediary.library.wanted`, stage 31)."""
     if "priority" in changes:
         entry.priority = changes["priority"]
     if "tags" in changes:
         entry.tags = _tags(db, list(changes["tags"]))
+    if "hidden_from_friends" in changes:
+        entry.hidden_from_friends = bool(changes["hidden_from_friends"])
     db.flush()
     return entry
 

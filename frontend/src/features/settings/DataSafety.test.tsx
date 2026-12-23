@@ -81,6 +81,44 @@ describe('DataSafety', () => {
     expect(within(list).getByRole('link', { name: EXPORT.name })).toHaveAttribute('download');
   });
 
+  it('exports for friends and reports the path and counts (stage 40)', async () => {
+    const { calls } = fakeApi({
+      'GET /api/backups': [],
+      'GET /api/exports': [],
+      'POST /api/friends/export': {
+        file: {
+          name: 'mediary-friends-20261223-200000.mediary.json.gz',
+          size: 2000,
+          created_at: '2026-12-23T20:00:00',
+        },
+        path: 'C:\\Mediary\\data\\exports\\mediary-friends-20261223-200000.mediary.json.gz',
+        counts: {
+          works: 3,
+          entries: 3,
+          sessions: 4,
+          copies: 1,
+          want_lines: 0,
+          all_time: 1,
+          period_favourites: 0,
+          tombstones: 2,
+        },
+      },
+    });
+    renderDataSafety();
+    fireEvent.click(await screen.findByRole('button', { name: 'Export for friends' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('data\\exports');
+    expect(status).toHaveTextContent('3 entries · 4 sessions · 1 copies · 0 want lines');
+    expect(status).toHaveTextContent('2 tombstones');
+    expect(within(status).getByRole('link')).toHaveAttribute(
+      'href',
+      '/api/friends/exports/mediary-friends-20261223-200000.mediary.json.gz',
+    );
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual([
+      '/api/friends/export',
+    ]);
+  });
+
   it('shows a failed backup', async () => {
     fakeApi({
       'GET /api/backups': [],

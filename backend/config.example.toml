@@ -18,6 +18,11 @@ keep = 10
 # Folders import paths (Import page / API) must sit under; the CLI takes any path.
 roots = ["local_files/exports", "local_files", "{data_dir}/imports", "~/Downloads"]
 
+[pick_party]
+guest_port = 8766       # local port of the PICK PARTY guest listener (Funnel -> :8443)
+public_url = ""         # e.g. "https://mypc.tail1234.ts.net:8443"; empty = this PC only
+ttl_hours = 6           # an idle party is forgotten after this long
+
 [keys]
 rawg = ""
 tmdb = ""

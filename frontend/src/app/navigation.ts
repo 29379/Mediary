@@ -13,6 +13,7 @@ export const SIDEBAR_ITEMS: readonly NavItem[] = [
   { to: '/covers/to-check', label: 'Covers to check', icon: '⚑' },
   { to: '/side-datasets', label: 'Side datasets', icon: '◫' },
   { to: '/friends', label: 'Friends', icon: '☺' },
+  { to: '/pick-party', label: 'Pick party', icon: '⚄' },
   { to: '/import', label: 'Import', icon: '⇩' },
   { to: '/settings', label: 'Settings', icon: '⚙' },
 ];
@@ -35,6 +36,4 @@ export const NAV_SECTIONS: readonly NavItem[] = [...SIDEBAR_ITEMS, ...PHONE_TABS
 );
 
 /** Placeholder pages: path → title. */
-export const PLACEHOLDER_PAGES: readonly { path: string; title: string }[] = [
-  { path: 'friends', title: 'Friends' },
-];
+export const PLACEHOLDER_PAGES: readonly { path: string; title: string }[] = [];

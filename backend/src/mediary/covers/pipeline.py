@@ -194,6 +194,26 @@ class CoverPipeline:
                 progress((done + 1) / len(entry_ids), results[-1].message)
         return results
 
+    def first_image(
+        self, medium: Medium, title: str, external_ids: Mapping[str, str]
+    ) -> tuple[CoverCandidate, bytes, list[str]] | None:
+        """The first candidate image of a WORK that downloads (FRIENDS' works, stage 41: no
+        ENTRY, nothing tried before). Same SOURCES, order and safe download as `fetch`."""
+        work = EntrySnapshot(
+            entry_id=uuid.uuid4(),
+            title=title,
+            medium=medium,
+            external_ids=external_ids,
+            tried_urls=frozenset(),
+            tried_hashes=frozenset(),
+        )
+        found, warnings = gather_candidates(work, self.sources.get(medium, ()))
+        for candidate in found:
+            data = self._download(candidate, warnings)
+            if data is not None:
+                return candidate, data, warnings
+        return None
+
     def _source_names(self, medium: Medium) -> list[str]:
         """The external-ID keys the MEDIUM's cover SOURCES read (incl. their `lookup_by`)."""
         return [

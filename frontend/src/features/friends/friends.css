@@ -1,0 +1,89 @@
+.friends-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.friend-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.friend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.friend-name {
+  font-weight: 600;
+}
+
+.friends-import {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+}
+
+.friends-import label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.friend-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.friend-tabs [aria-selected='true'] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.friend-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.friend-table th,
+.friend-table td {
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.friend-work {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.friend-thumb {
+  width: 2rem;
+  height: auto;
+  border-radius: 2px;
+}
+
+.friend-similarity div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.friend-similarity dt {
+  font-weight: 600;
+}
+
+.friend-similarity dd {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .friend-table th:nth-child(5),
+  .friend-table td:nth-child(5) {
+    display: none;
+  }
+}

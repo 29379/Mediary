@@ -14,6 +14,10 @@ export const WANTED_KEY = 'wanted';
 export const PLATFORMS_KEY = ['platforms'] as const;
 /** The SHOPPING LIST (stage 32): shops, items, price offers. */
 export const SHOPPING_KEY = 'shopping';
+/** FRIENDS (stages 41-42): the list, a friend's library, widgets and comparison with me. */
+export const FRIENDS_KEY = 'friends';
+/** PICK PARTY (stage 44): the setup's candidate list (Backlog + Paused entries). */
+export const PICK_PARTY_KEY = 'pick-party';
 
 /** Everything derived from entries, sessions, want lines and the HALL OF FAME (the SHOPPING
  * LIST shows want lines and entry titles, so it follows them). */
@@ -24,6 +28,8 @@ export const LIBRARY_DATA_KEYS: readonly (readonly unknown[])[] = [
   [DASHBOARDS_KEY],
   [WANTED_KEY],
   [SHOPPING_KEY],
+  [FRIENDS_KEY], // the comparison and "in my library" marks follow my data
+  [PICK_PARTY_KEY], // the setup lists Backlog + Paused entries
 ];
 
 /** Marks every view of the library data stale; the ones on screen refetch at once. */

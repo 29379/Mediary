@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiGet, apiRequest } from '../../shared/api/client.ts';
-import { describeFile, exportUrl } from './storedFiles.ts';
+import { describeFile, exportUrl, friendsCounts, friendsExportUrl } from './storedFiles.ts';
 
 const BACKUPS_KEY = ['backups'] as const;
 const EXPORTS_KEY = ['exports'] as const;
@@ -21,6 +21,49 @@ function useFiles(kind: 'backups' | 'exports') {
     onSuccess: () => client.invalidateQueries({ queryKey: [...key] }),
   });
   return { list, create };
+}
+
+const FRIENDS_EXPORTS_KEY = ['friends', 'exports'] as const;
+
+/** Settings → Data safety: the FRIENDS FILE (stage 40) with its path and counts. */
+function FriendsExport() {
+  const client = useQueryClient();
+  const create = useMutation({
+    mutationFn: () => apiRequest('post', '/api/friends/export', {}),
+    onSuccess: () => client.invalidateQueries({ queryKey: [...FRIENDS_EXPORTS_KEY] }),
+  });
+  const made = create.data;
+  return (
+    <div className="data-safety-block">
+      <h3>Export for friends</h3>
+      <p className="muted hint">
+        A <code>.mediary.json.gz</code> file for friends who use Mediary: your library, statuses,
+        sessions, ratings, hall of fame, copies, wants and priorities. Never notes, side datasets,
+        tier lists, pins or the shopping list. Entries marked “Hide from friends” are left out (and
+        removed from a friend's copy).
+      </p>
+      <button type="button" disabled={create.isPending} onClick={() => create.mutate()}>
+        {create.isPending ? 'Exporting…' : 'Export for friends'}
+      </button>
+      {made && (
+        <div role="status">
+          <p>
+            Saved{' '}
+            <a href={friendsExportUrl(made.file.name)} download>
+              {made.file.name}
+            </a>{' '}
+            at <code>{made.path}</code>.
+          </p>
+          <p className="muted">{friendsCounts(made.counts)}</p>
+        </div>
+      )}
+      {create.error && (
+        <p role="alert" className="error">
+          Export failed: {create.error.message}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** Settings → Data safety (README §9): a database backup now, and the FULL EXPORT. */
@@ -101,6 +144,8 @@ export function DataSafety() {
           </ul>
         )}
       </div>
+
+      <FriendsExport />
     </section>
   );
 }

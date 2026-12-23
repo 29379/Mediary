@@ -8,6 +8,7 @@ import { ImportReviewPage } from '../features/import-review/index.ts';
 import { ImportPage } from '../features/imports/index.ts';
 import { LibraryPage } from '../features/library/index.ts';
 import { QuickAddPage } from '../features/quick-add/index.ts';
+import { PickPartyProvider } from '../features/pick-party/PickPartyContext.tsx';
 import { PlatformsPage, SettingsPage } from '../features/settings/index.ts';
 import { TierListPage, TierListsPage } from '../features/tier-lists/index.ts';
 import { ShoppingPage } from '../features/shopping/index.ts';
@@ -25,6 +26,20 @@ const DashboardPage = lazyPage(() =>
 );
 const YearInReviewPage = lazyPage(() =>
   import('../features/dashboards/index.ts').then((m) => ({ default: m.YearInReviewPage })),
+);
+
+// The friend dashboard reuses the ECharts widgets, so the Friends tab loads lazily too.
+const FriendsPage = lazyPage(() =>
+  import('../features/friends/index.ts').then((m) => ({ default: m.FriendsPage })),
+);
+const FriendPage = lazyPage(() =>
+  import('../features/friends/index.ts').then((m) => ({ default: m.FriendPage })),
+);
+
+// PICK PARTY's screens load on first visit; only the provider (the party id) is in the main
+// bundle, so the party survives moving around the app.
+const PickPartyPage = lazyPage(() =>
+  import('../features/pick-party/index.ts').then((m) => ({ default: m.PickPartyPage })),
 );
 
 const SideDatasetsPage = lazyPage(() =>
@@ -88,6 +103,30 @@ export function AppRoutes() {
             </Lazy>
           }
         />
+        <Route
+          path="friends"
+          element={
+            <Lazy>
+              <FriendsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="friends/:friendId"
+          element={
+            <Lazy>
+              <FriendPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="pick-party"
+          element={
+            <Lazy>
+              <PickPartyPage />
+            </Lazy>
+          }
+        />
         {PLACEHOLDER_PAGES.map((page) => (
           <Route
             key={page.path}
@@ -108,7 +147,9 @@ export function App({ queryClient }: { queryClient?: QueryClient }) {
   return (
     <QueryClientProvider client={client}>
       <BrowserRouter>
-        <AppRoutes />
+        <PickPartyProvider>
+          <AppRoutes />
+        </PickPartyProvider>
       </BrowserRouter>
     </QueryClientProvider>
   );

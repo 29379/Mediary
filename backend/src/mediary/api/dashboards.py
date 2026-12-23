@@ -2,31 +2,24 @@
 
 import uuid
 from datetime import date
-from enum import StrEnum
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from mediary.api.deps import Db
 from mediary.api.entries import CoverUrlsOut, stars
-from mediary.dashboards import queries
+from mediary.dashboards import queries, saved
 from mediary.dashboards.facts import Facts, load_facts
+from mediary.dashboards.models import Dashboard
 from mediary.dashboards.queries import Item, PeriodMode, Scope, UnknownPeriodError
+from mediary.dashboards.saved import WidgetConfig, WidgetKind
 from mediary.dashboards.settings import load_dashboard_settings
 from mediary.dashboards.year_in_review import year_in_review
 from mediary.library.enums import Medium, Status
 from mediary.sorting.policy import HofTier
 
 router = APIRouter(prefix="/api/dashboards", tags=["dashboards"])
-
-
-class WidgetKind(StrEnum):
-    COUNTS = "counts"
-    DISTRIBUTIONS = "distributions"
-    SCATTER = "scatter"
-    HALL_OF_FAME = "hall-of-fame"
-    TOP_BY_YEAR = "top-by-year"
 
 
 class ItemOut(BaseModel):
@@ -45,6 +38,7 @@ class ItemOut(BaseModel):
 
 class WidgetBase(BaseModel):
     medium: Medium
+    platform_id: uuid.UUID | None = None
     period_mode: PeriodMode
     period: str | None  # the chosen PERIOD's name or release year; None = all
 
@@ -167,6 +161,14 @@ def _scope(facts: Facts, mode: PeriodMode, period: str | None) -> Scope:
         raise HTTPException(422, str(error)) from error
 
 
+def _check_platform(db: Db, medium: Medium, platform_id: uuid.UUID) -> None:
+    probe = WidgetConfig(kind=WidgetKind.COUNTS, medium=medium, platform_id=platform_id)
+    try:
+        saved.check_widget_platforms(db, [probe])
+    except saved.WidgetPlatformError as error:
+        raise HTTPException(422, str(error).removeprefix("widget 1: ")) from error
+
+
 def _widget(kind: WidgetKind, facts: Facts, scope: Scope, base: WidgetBase, n: int) -> WidgetOut:
     common = base.model_dump()
     match kind:
@@ -227,13 +229,25 @@ def get_widget(
         Query(description="played: a PERIOD id or name; release: a release year. None = all"),
     ] = None,
     n: Annotated[int | None, Query(ge=1, description="top-by-year: entries per year")] = None,
+    platform_id: Annotated[
+        uuid.UUID | None,
+        Query(
+            description="only SESSIONS played on this PLATFORM, plus those with no PLATFORM of "
+            "an ENTRY with a COPY on it"
+        ),
+    ] = None,
 ) -> WidgetOut:
     """One preset widget's data. `period_mode=played` counts played SESSIONS by the PERIOD they
-    were played in (Backlog apart); `release` counts ENTRIES by their release year."""
+    were played in (Backlog apart); `release` counts ENTRIES by their release year. With
+    `platform_id`, the widget sees only the SESSIONS on that PLATFORM (stage 39)."""
     settings = load_dashboard_settings()
-    facts = load_facts(db, medium)
+    if platform_id is not None:
+        _check_platform(db, medium, platform_id)
+    facts = load_facts(db, medium, platform_id)
     scope = _scope(facts, period_mode, period)
-    base = WidgetBase(medium=medium, period_mode=period_mode, period=scope.label)
+    base = WidgetBase(
+        medium=medium, platform_id=platform_id, period_mode=period_mode, period=scope.label
+    )
     return _widget(kind, facts, scope, base, min(n or settings.top_n, settings.max_top_n))
 
 
@@ -265,3 +279,93 @@ def get_year_in_review(period: str, db: Db, medium: Medium = Medium.GAME) -> Yea
         worst=_items(review.worst),
         gaps=_items(review.gaps),
     )
+
+
+# --- Named dashboards (stage 39) -------------------------------------------------------------
+
+
+class DashboardIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    widgets: list[WidgetConfig] = Field(default=[], max_length=saved.MAX_WIDGETS)
+
+
+class DashboardOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    position: int
+    widgets: list[WidgetConfig]
+
+
+def _dashboard_out(dashboard: Dashboard) -> DashboardOut:
+    return DashboardOut(
+        id=dashboard.id,
+        name=dashboard.name,
+        position=dashboard.position,
+        widgets=saved.widgets_of(dashboard),
+    )
+
+
+def _dashboard_or_404(db: Db, dashboard_id: uuid.UUID) -> Dashboard:
+    try:
+        return saved.get_dashboard(db, dashboard_id)
+    except saved.DashboardNotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+def _save_errors(error: Exception) -> HTTPException:
+    if isinstance(error, saved.DashboardNameTakenError):
+        return HTTPException(409, str(error))
+    return HTTPException(422, str(error))
+
+
+@router.get("/saved")
+def list_saved(db: Db) -> list[DashboardOut]:
+    """Every named dashboard, in picker order."""
+    return [_dashboard_out(d) for d in saved.list_dashboards(db)]
+
+
+@router.post(
+    "/saved",
+    status_code=201,
+    responses={409: {"description": "name taken"}, 422: {"description": "bad widget"}},
+)
+def create_saved(body: DashboardIn, db: Db) -> DashboardOut:
+    try:
+        dashboard = saved.create_dashboard(db, body.name, body.widgets)
+    except (saved.DashboardNameTakenError, saved.WidgetPlatformError) as error:
+        raise _save_errors(error) from error
+    db.commit()
+    return _dashboard_out(dashboard)
+
+
+@router.get("/saved/{dashboard_id}", responses={404: {"description": "not found"}})
+def get_saved(dashboard_id: uuid.UUID, db: Db) -> DashboardOut:
+    return _dashboard_out(_dashboard_or_404(db, dashboard_id))
+
+
+@router.put(
+    "/saved/{dashboard_id}",
+    responses={
+        404: {"description": "not found"},
+        409: {"description": "name taken"},
+        422: {"description": "bad widget"},
+    },
+)
+def put_saved(dashboard_id: uuid.UUID, body: DashboardIn, db: Db) -> DashboardOut:
+    """Replace the name and the whole widget list (the editor saves everything at once)."""
+    dashboard = _dashboard_or_404(db, dashboard_id)
+    try:
+        saved.update_dashboard(db, dashboard, body.name, body.widgets)
+    except (saved.DashboardNameTakenError, saved.WidgetPlatformError) as error:
+        raise _save_errors(error) from error
+    db.commit()
+    return _dashboard_out(dashboard)
+
+
+@router.delete(
+    "/saved/{dashboard_id}", status_code=204, responses={404: {"description": "not found"}}
+)
+def delete_saved(dashboard_id: uuid.UUID, db: Db) -> Response:
+    saved.delete_dashboard(db, _dashboard_or_404(db, dashboard_id))
+    db.commit()
+    return Response(status_code=204)

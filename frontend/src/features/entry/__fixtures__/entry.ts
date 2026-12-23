@@ -107,6 +107,7 @@ export function makeEntry(overrides: Partial<EntryOut> = {}): EntryOut {
     },
     priority: 2,
     pin_position: null,
+    hidden_from_friends: false,
     want_lines: [],
     tags: [],
     custom_fields: {},

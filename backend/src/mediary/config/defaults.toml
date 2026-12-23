@@ -27,6 +27,17 @@ keep = 10
 # paths are always refused. The `mediary import` CLI takes any path.
 roots = ["local_files/exports", "local_files", "{data_dir}/imports", "~/Downloads"]
 
+[pick_party]
+# PICK PARTY (README §11): a friend joins from any browser through Tailscale Funnel, which
+# publishes this local port on :8443 (README §4 phone setup, step 8). The guest listener runs
+# only while a party exists.
+guest_port = 8766
+# The address the QR code points at: "https://<pc>.<tailnet>.ts.net:8443". Empty = this PC
+# only (http://127.0.0.1:<guest_port>), for trying it out in a second browser.
+public_url = ""
+# A party nobody touched for this many hours is forgotten (it never touches the database).
+ttl_hours = 6
+
 # API keys stay empty here; put real ones in data/config.local.toml (git-ignored).
 [keys]
 rawg = ""

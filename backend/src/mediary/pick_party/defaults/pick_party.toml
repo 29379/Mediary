@@ -1,0 +1,40 @@
+# PICK PARTY limits (README §11, ADR-0013). The guest listener is the only public code path,
+# so every limit here is deliberately small.
+
+[party]
+# Parties held in memory at once (each holds its cards' images).
+max_parties = 3
+# Cards in one party (ticked entries + new works).
+max_items = 60
+# A card's short description is cut to this many characters.
+description_chars = 300
+# Genres shown on a card.
+max_genres = 4
+# Seconds between sweeps for idle parties while the guest listener runs.
+sweep_seconds = 60
+
+[guest]
+# Largest request body the guest listener reads (bytes); votes and tiers are tiny.
+max_body_bytes = 4096
+# Token buckets: a burst of `burst` requests, refilled at `rate` per second. Per client
+# (the address Funnel forwards) and for the whole listener.
+client_rate = 10.0
+client_burst = 120
+global_rate = 40.0
+global_burst = 400
+# Clients remembered by the rate limiter (the oldest is forgotten past this).
+max_clients = 512
+# The seat cookie's name.
+seat_cookie = "pp_seat"
+
+[result]
+# The JOINT TIER LIST's tiers, top first, with their PNG colours.
+tiers = [
+    { label = "S", colour = "#ff7f7f" },
+    { label = "A", colour = "#ffbf7f" },
+    { label = "B", colour = "#ffdf7f" },
+    { label = "C", colour = "#ffff7f" },
+    { label = "D", colour = "#bfff7f" },
+]
+# The PNG's header text.
+png_title = "Pick party"

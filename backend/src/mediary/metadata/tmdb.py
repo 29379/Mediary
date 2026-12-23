@@ -107,6 +107,7 @@ def parse_movie(
     details: dict[str, Any] = {
         "directors": _directors(movie),
         "genres": [genre["name"] for genre in movie.get("genres") or []],
+        "description": _overview(movie),
         "runtime": runtime,
         "original_language": movie.get("original_language"),
     }
@@ -144,6 +145,7 @@ def parse_show(
             dict.fromkeys(p["name"] for p in show.get("created_by") or [] if p.get("name"))
         ),
         "genres": [genre["name"] for genre in show.get("genres") or []],
+        "description": _overview(show),
         "seasons": _count(show.get("number_of_seasons")),
         "episodes": episodes,
         "episode_runtime": runtime,
@@ -225,3 +227,9 @@ def _posters(
     return tuple(
         CoverCandidate(f"{base}{path}", source, "poster") for path in unique[: settings.max_posters]
     )
+
+
+def _overview(payload: dict[str, Any]) -> str | None:
+    """TMDB's plot overview (English), or None when it has none."""
+    value = payload.get("overview")
+    return value.strip() or None if isinstance(value, str) else None

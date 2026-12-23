@@ -80,6 +80,8 @@ class Entry(Record):
     pin_position: Mapped[int | None]
     # CUSTOM FIELD values keyed by CustomFieldDefinition.key.
     custom_fields: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # VISIBILITY (stage 40, ADR-0013): left out of the FRIENDS FILE, sent as a TOMBSTONE.
+    hidden_from_friends: Mapped[bool] = mapped_column(default=False, server_default=text("0"))
 
     work: Mapped[Work] = relationship(back_populates="entry")
     sessions: Mapped[list[EntrySession]] = relationship(

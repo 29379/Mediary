@@ -18,8 +18,10 @@ export const ALL_LABELS: Record<PeriodMode, string> = {
 };
 
 /** Played: every PERIOD, newest first (yearly periods sort by name; undated ones go last). */
-export function playedChoices(periods: readonly PeriodOut[]): PeriodChoice[] {
-  const sortKey = (p: PeriodOut) => p.start_date ?? '';
+export function playedChoices(
+  periods: readonly Pick<PeriodOut, 'id' | 'name' | 'start_date'>[],
+): PeriodChoice[] {
+  const sortKey = (p: Pick<PeriodOut, 'start_date'>) => p.start_date ?? '';
   return [...periods]
     .sort((a, b) => sortKey(b).localeCompare(sortKey(a)) || a.name.localeCompare(b.name))
     .map((p) => ({ value: p.id, label: p.name }));

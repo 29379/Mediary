@@ -142,6 +142,7 @@ class EntryOut(BaseModel):
     work: WorkOut
     priority: int | None
     pin_position: int | None
+    hidden_from_friends: bool  # VISIBILITY (stage 40): left out of the FRIENDS FILE
     want_lines: list[WantLineOut]  # WANT; empty = not wanted
     tags: list[str]
     custom_fields: dict[str, Any]
@@ -250,6 +251,7 @@ def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
         ),
         priority=entry.priority,
         pin_position=entry.pin_position,
+        hidden_from_friends=entry.hidden_from_friends,
         want_lines=[
             WantLineOut(
                 id=line.id,
@@ -315,6 +317,7 @@ class EntryPatch(BaseModel):
 
     priority: Priority | None = None
     tags: list[str] | None = None
+    hidden_from_friends: bool | None = None  # "Hide from friends" (stage 40)
 
 
 class SessionIn(BaseModel):
@@ -357,7 +360,14 @@ class PinOut(BaseModel):
 
 
 # Fields that cannot be null: a null for them means "leave as is".
-_NOT_NULL = {"status", "start_precision", "finish_precision", "confirm_split", "tags"}
+_NOT_NULL = {
+    "hidden_from_friends",
+    "status",
+    "start_precision",
+    "finish_precision",
+    "confirm_split",
+    "tags",
+}
 
 
 def changes_of(body: BaseModel) -> dict[str, Any]:

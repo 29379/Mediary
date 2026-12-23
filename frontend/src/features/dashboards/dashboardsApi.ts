@@ -20,6 +20,10 @@ export interface DashboardScope {
   readonly mode: PeriodMode;
   /** A PERIOD id (played) or a release year (release); null = all. */
   readonly period: string | null;
+  /** Stage 39: only SESSIONS on this PLATFORM (a saved widget's filter); absent = all. */
+  readonly platformId?: string | null;
+  /** Stage 42: the widget runs over this friend's data instead of mine. */
+  readonly friendId?: string | null;
 }
 
 export interface WidgetData {
@@ -33,16 +37,31 @@ export interface WidgetData {
 export { DASHBOARDS_KEY };
 
 export function widgetKey(kind: WidgetKind, scope: DashboardScope): readonly unknown[] {
-  return [DASHBOARDS_KEY, 'widget', kind, scope.medium, scope.mode, scope.period];
+  const base = [DASHBOARDS_KEY, 'widget', kind, scope.medium, scope.mode, scope.period];
+  const withPlatform = scope.platformId ? [...base, scope.platformId] : base;
+  return scope.friendId ? [...withPlatform, 'friend', scope.friendId] : withPlatform;
 }
 
 export function useWidget<K extends WidgetKind>(kind: K, scope: DashboardScope, enabled = true) {
   return useQuery({
     queryKey: widgetKey(kind, scope),
     queryFn: async ({ signal }) => {
+      if (scope.friendId) {
+        const friendData = await apiRequest('get', '/api/friends/{friend_id}/widgets/{kind}', {
+          params: { friend_id: scope.friendId, kind },
+          query: { medium: scope.medium, period_mode: scope.mode, period: scope.period },
+          signal,
+        });
+        return friendData as WidgetData[K];
+      }
       const data = await apiRequest('get', '/api/dashboards/widgets/{kind}', {
         params: { kind },
-        query: { medium: scope.medium, period_mode: scope.mode, period: scope.period },
+        query: {
+          medium: scope.medium,
+          period_mode: scope.mode,
+          period: scope.period,
+          ...(scope.platformId ? { platform_id: scope.platformId } : {}),
+        },
         signal,
       });
       return data as WidgetData[K];
@@ -73,5 +92,18 @@ export function usePeriods() {
     queryKey: ['periods'],
     queryFn: ({ signal }) => apiRequest('get', '/api/periods', { signal }),
     staleTime: Infinity,
+  });
+}
+
+/** A friend's PERIODS (stage 42), for the period picker of their preset page. */
+export function useFriendPeriods(friendId: string | null) {
+  return useQuery({
+    queryKey: [DASHBOARDS_KEY, 'friend-periods', friendId],
+    queryFn: ({ signal }) =>
+      apiRequest('get', '/api/friends/{friend_id}/periods', {
+        params: { friend_id: friendId ?? '' },
+        signal,
+      }),
+    enabled: friendId !== null,
   });
 }
