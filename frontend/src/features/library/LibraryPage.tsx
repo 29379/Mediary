@@ -18,7 +18,6 @@ import { useApiTask, usePolicies, useRowActions, useViews, viewsKey } from './li
 import { LibraryView } from './LibraryView.tsx';
 import { ITEM_NOUN, MEDIUM_CHIPS, enabledMedium } from './media.ts';
 import { PolicyEditor } from './PolicyEditor.tsx';
-import { QualityShare } from './QualityShare.tsx';
 import { filterGroups } from './librarySearch.ts';
 import { previewItem } from './policyEditor.ts';
 import { holdingActions, useDeferredOrder } from './useDeferredOrder.ts';
@@ -238,9 +237,6 @@ function MediumLibrary({ medium }: { medium: Medium }) {
               }}
             />
           )}
-          <QualityShare
-            policy={policies.data?.find((policy) => policy.id === library.data?.policy_id)}
-          />
           {editing && deferred.outOfPlace > 0 && (
             <span className="resort">
               <button

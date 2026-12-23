@@ -584,6 +584,9 @@ button:disabled {
 .policy-editor {
   position: sticky;
   top: var(--gap);
+  /* Above the table's sticky header (z-index 2): a wide table runs under the editor, and the
+     header row was drawn across it (round 4 retest). Below popovers (20). */
+  z-index: 3;
   max-height: calc(100vh - 2 * var(--gap));
   overflow-y: auto;
   background: var(--surface);

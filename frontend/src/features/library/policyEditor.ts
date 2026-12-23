@@ -26,7 +26,8 @@ export type DraftAction =
   | { readonly type: 'updateSortKey'; readonly index: number; readonly patch: Partial<SortKey> }
   | { readonly type: 'removeSortKey'; readonly index: number }
   | { readonly type: 'moveSortKey'; readonly from: number; readonly to: number }
-  | { readonly type: 'setWeight'; readonly key: keyof ScoreWeights; readonly value: number };
+  | { readonly type: 'setWeight'; readonly key: keyof ScoreWeights; readonly value: number }
+  | { readonly type: 'setQualityShare'; readonly value: number };
 
 /** The group key the engine reserves for unmatched items. */
 export const OTHER_GROUP_KEY = 'other';
@@ -130,6 +131,8 @@ export function draftReducer(draft: PolicyDraft, action: DraftAction): PolicyDra
       return withConfig(draft, { sort: [...move(sort, action.from, action.to)] });
     case 'setWeight':
       return withConfig(draft, { weights: { ...weights, [action.key]: action.value } });
+    case 'setQualityShare':
+      return withConfig(draft, { quality_share: action.value });
   }
 }
 

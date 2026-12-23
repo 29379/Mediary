@@ -44,6 +44,7 @@ import {
   groupLabelFor,
   isDirty,
   previewBreakdown,
+  usesRating,
   type DraftAction,
   type PolicyDraft,
 } from './policyEditor.ts';
@@ -368,6 +369,41 @@ function Weights({ draft, dispatch }: { draft: PolicyDraft; dispatch: Dispatch<D
   );
 }
 
+/**
+ * The quality / enjoyment slider (round 4, S30 notes): how much quality weighs in the RATING
+ * sort key (Finished and Dropped in Library order; 0.5 = equal). Part of the draft, saved with
+ * the policy. Shown only when a sort key of the draft is the rating.
+ */
+function RatingShare({ draft, dispatch }: { draft: PolicyDraft; dispatch: Dispatch<DraftAction> }) {
+  if (!usesRating(draft.config)) {
+    return null;
+  }
+  const percent = Math.round((draft.config.quality_share ?? 0.5) * 100);
+  return (
+    <section className="editor-section" aria-label="Rating">
+      <h3>Rating</h3>
+      <label className="quality-share" title="How Finished and Dropped are ranked by rating">
+        <span>Enjoyment</span>
+        <input
+          type="range"
+          aria-label="Quality share of the rating"
+          min={0}
+          max={100}
+          step={5}
+          value={percent}
+          onChange={(event) => {
+            dispatch({ type: 'setQualityShare', value: Number(event.target.value) / 100 });
+          }}
+        />
+        <span>Quality</span>
+        <output data-testid="quality-share">
+          {percent === 50 ? 'equal' : `${String(percent)} % quality`}
+        </output>
+      </label>
+    </section>
+  );
+}
+
 function Preview({ draft, item }: { draft: PolicyDraft; item: LibraryItem | null }) {
   if (item === null) {
     return (
@@ -496,6 +532,7 @@ function PolicyForm({
       <GroupRules rules={draft.config.groups} dispatch={dispatch} />
       <SortKeys draft={draft} dispatch={dispatch} />
       <Weights draft={draft} dispatch={dispatch} />
+      <RatingShare draft={draft} dispatch={dispatch} />
       <Preview draft={draft} item={selectedItem} />
       {problems.length > 0 && (
         <ul className="error problems">

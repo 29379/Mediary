@@ -341,7 +341,8 @@ describe('LibraryPage', () => {
     expect(screen.queryByRole('button', { name: /Re-sort/ })).not.toBeInTheDocument();
   });
 
-  it('tips the rating sort toward quality with the toolbar slider (round 4, S30)', async () => {
+  it('tips the rating sort toward quality in the sort policy editor (round 4, S30)', async () => {
+    stubViewport(1280);
     const rated = {
       ...POLICY,
       id: 'p-lib',
@@ -369,12 +370,19 @@ describe('LibraryPage', () => {
       'PATCH /api/sort-policies/*': rated,
     });
     renderPage();
-    const slider = await screen.findByRole('slider', { name: 'Quality share of the rating' });
-    expect(screen.getByTestId('quality-share')).toHaveTextContent('equal');
+    await screen.findByText(/sorted by/);
+    // Not on the page itself any more: it lives in the sort policy editor.
+    expect(screen.queryByRole('slider', { name: /Quality share/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort policy' }));
+    const editor = await screen.findByRole('complementary', { name: 'Sort policy editor' });
+    const slider = within(editor).getByRole('slider', { name: 'Quality share of the rating' });
+    expect(within(editor).getByTestId('quality-share')).toHaveTextContent('equal');
 
     fireEvent.change(slider, { target: { value: '70' } });
-    expect(screen.getByTestId('quality-share')).toHaveTextContent('70 % quality');
-    fireEvent.pointerUp(slider);
+    expect(within(editor).getByTestId('quality-share')).toHaveTextContent('70 % quality');
+    expect(writes(calls)).toEqual([]); // saved with the policy, not on its own
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(writes(calls).map((call) => call.path)).toEqual(['/api/sort-policies/p-lib']);
@@ -384,9 +392,12 @@ describe('LibraryPage', () => {
   });
 
   it('hides the rating slider when the policy sorts by no rating', async () => {
+    stubViewport(1280);
     stubApi();
     renderPage();
     await screen.findByText(/sorted by/);
+    fireEvent.click(screen.getByRole('button', { name: 'Sort policy' }));
+    await screen.findByRole('complementary', { name: 'Sort policy editor' });
     expect(screen.queryByRole('slider', { name: /Quality share/ })).not.toBeInTheDocument();
   });
 
