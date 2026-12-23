@@ -16,7 +16,7 @@ import {
   distributionsOut,
   scatterOut,
 } from './__fixtures__/dashboards.ts';
-import { playedChoices, releaseChoices } from './scope.ts';
+import { modeLabel, playedChoices, releaseChoices } from './scope.ts';
 
 const tokens = FALLBACK_TOKENS;
 
@@ -87,6 +87,15 @@ describe('helpers', () => {
     expect(read_tokens.series[1]).toBe(FALLBACK_TOKENS.series[1]);
     expect(read_tokens.surface).toBe(FALLBACK_TOKENS.surface);
     expect(echartsTheme(read_tokens).color).toEqual(read_tokens.series);
+  });
+
+  it('names the played period after the medium (round 4, S26)', () => {
+    expect(modeLabel('played', 'game')).toBe('Period played');
+    expect(modeLabel('played', 'film')).toBe('Period watched');
+    expect(modeLabel('played', 'tv')).toBe('Period watched');
+    expect(modeLabel('played', 'book')).toBe('Period read');
+    expect(modeLabel('played', 'album')).toBe('Period listened');
+    expect(modeLabel('release', 'film')).toBe('Release year');
   });
 
   it('lists periods newest first and release years from the count rows', () => {

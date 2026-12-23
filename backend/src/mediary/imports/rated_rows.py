@@ -342,7 +342,7 @@ def source_lookup(sources: Sequence[MetadataSource], settings: MatchSettings) ->
         for source in active:
             for query in queries:
                 try:
-                    hits = source.search(query, settings.search_limit)
+                    hits = source.search(query, settings.search_limit, year=row.year)
                 except SourceError as error:
                     log.warning("%s search for %r failed: %s", source.name, query, error)
                     continue

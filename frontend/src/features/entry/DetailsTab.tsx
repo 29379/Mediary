@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { CopyFormat, CopyOut, EntryOut, PlatformOut, Want } from '../../shared/api/client.ts';
 import { creditsFor } from './credits.ts';
+import { impliedFormat } from './platforms.ts';
 import { EnrichPanel, ExternalIdsEditor, WorkMetadata } from './WorkEditor.tsx';
 
 export interface DetailsActions {
@@ -94,12 +95,22 @@ function PlatformSelect({
 function FormatSelect({
   label,
   value,
+  implied,
   onChange,
 }: {
   label: string;
   value: CopyFormat;
+  /** The format the PLATFORM decides (a Blu-ray is physical): shown, not picked. */
+  implied: CopyFormat | null;
   onChange: (format: CopyFormat) => void;
 }) {
+  if (implied !== null) {
+    return (
+      <span className="copy-format" aria-label={label}>
+        {FORMAT_LABELS[implied]}
+      </span>
+    );
+  }
   return (
     <select
       aria-label={label}
@@ -135,7 +146,7 @@ function AddCopy({
       aria-label="Add a copy"
       onSubmit={(event) => {
         event.preventDefault();
-        actions.addCopy(platformId, format);
+        actions.addCopy(platformId, impliedFormat(platforms, platformId) ?? format);
       }}
     >
       <PlatformSelect
@@ -144,7 +155,12 @@ function AddCopy({
         platforms={platforms}
         onChange={setPlatformId}
       />
-      <FormatSelect label="New copy format" value={format} onChange={setFormat} />
+      <FormatSelect
+        label="New copy format"
+        value={format}
+        implied={impliedFormat(platforms, platformId)}
+        onChange={setFormat}
+      />
       <button type="submit" disabled={actions.pending || platformId === ''}>
         Add copy
       </button>
@@ -181,6 +197,7 @@ function Ownership({
               <FormatSelect
                 label={`Format of ${copy.platform_name} copy`}
                 value={copy.format}
+                implied={impliedFormat(platforms, copy.platform_id)}
                 onChange={(format) => {
                   actions.updateCopy(copy, { format });
                 }}

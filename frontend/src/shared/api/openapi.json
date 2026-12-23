@@ -1741,18 +1741,47 @@
           "library"
         ],
         "summary": "List Platforms",
+        "description": "Every PLATFORM, or only those for `medium` (round 4: films get film formats).",
         "operationId": "list_platforms_api_platforms_get",
+        "parameters": [
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Medium"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PlatformOut"
                   },
-                  "type": "array",
                   "title": "Response List Platforms Api Platforms Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -6591,6 +6620,20 @@
               }
             ],
             "title": "Pinned"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SortKey"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort"
           }
         },
         "additionalProperties": false,
@@ -7871,12 +7914,31 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/Medium"
+            },
+            "type": "array",
+            "title": "Media"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "id",
-          "name"
+          "name",
+          "media",
+          "format"
         ],
         "title": "PlatformOut"
       },
@@ -10553,7 +10615,10 @@
           "title",
           "release_year",
           "finish_date",
-          "added_date"
+          "added_date",
+          "priority",
+          "hof",
+          "rating"
         ],
         "title": "SortField"
       },
@@ -10593,6 +10658,23 @@
           },
           "weights": {
             "$ref": "#/components/schemas/ScoreWeights"
+          },
+          "medium_weights": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ScoreWeights"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Medium"
+            },
+            "type": "object",
+            "title": "Medium Weights"
+          },
+          "quality_share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Quality Share",
+            "default": 0.5
           }
         },
         "additionalProperties": false,

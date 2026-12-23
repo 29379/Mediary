@@ -99,7 +99,7 @@ def test_polish_label_and_image() -> None:
         ("instance_of", "http://www.wikidata.org/entity/Q7889", None),
         ("released", "2015-05-00T00:00:00Z", "10"),
     ]
-    item = parse_item("Q11", rows, load_metadata_settings().wikidata)
+    item = parse_item("Q11", rows, load_metadata_settings().wikidata, Medium.GAME)
 
     assert item.polish_title == "Wiedźmin 3: Dziki Gon"
     assert (item.release_date, item.release_precision) == (date(2015, 5, 1), DatePrecision.MONTH)
@@ -108,3 +108,28 @@ def test_polish_label_and_image() -> None:
         "https://commons.wikimedia.org/wiki/Special:FilePath/Witcher%203%20logo.png?width=1200"
     )
     assert httpx.URL(image.url).host == "commons.wikimedia.org"
+
+
+def test_keeps_only_the_medium_s_external_ids() -> None:
+    """K.19: a game's item may link its soundtrack's MusicBrainz release group."""
+    rows = [
+        ("label:en", "Super Mario Odyssey", None),
+        ("steam", "123", None),
+        ("musicbrainz_release_group", "6b4f2b55-7f5e-4f0e-9a3c-2a3c1f0e9b11", None),
+        ("tmdb_movie", "999", None),
+        ("instance_of", "http://www.wikidata.org/entity/Q7889", None),
+    ]
+    settings = load_metadata_settings().wikidata
+
+    game = parse_item("Q22", rows, settings, Medium.GAME)
+    album = parse_item("Q22", rows, settings, Medium.ALBUM)
+
+    assert game.external_ids == {"wikidata": "Q22", "steam": "123"}
+    assert set(album.external_ids) == {"wikidata", "musicbrainz_release_group"}
+
+
+def test_every_medium_lists_known_id_keys() -> None:
+    settings = load_metadata_settings().wikidata
+    assert set(settings.medium_ids) == {medium.value for medium in Medium}
+    for keys in settings.medium_ids.values():
+        assert set(keys) <= set(settings.properties)

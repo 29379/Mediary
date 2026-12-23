@@ -223,6 +223,7 @@ class CoverPipeline:
                     source=candidate.source,
                     url=candidate.url,
                     settings=self.settings,
+                    check=candidate.kind in self.settings.pipeline.check_kinds,
                 )
             except CoverStoreError as error:
                 warnings.append(f"unusable image: {error} ({candidate.url})")

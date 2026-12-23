@@ -10,6 +10,7 @@ import {
   newRuleKey,
   previewBreakdown,
   previewItem,
+  usesRating,
   type DraftAction,
   type PolicyDraft,
 } from './policyEditor.ts';
@@ -19,6 +20,36 @@ function apply(draft: PolicyDraft, ...actions: DraftAction[]): PolicyDraft {
 }
 
 const base = draftFromPolicy(POLICY);
+
+describe('rating sort (round 4, S30)', () => {
+  it("knows when a policy sorts by rating, in its own keys or a group's", () => {
+    expect(usesRating(POLICY.config)).toBe(false);
+    const grouped = {
+      ...POLICY.config,
+      groups: [
+        { key: 'done', label: 'Done', sort: [{ key: 'rating' as const, descending: true }] },
+      ],
+    };
+    expect(usesRating(grouped)).toBe(true);
+    expect(usesRating({ ...POLICY.config, sort: [{ key: 'rating', descending: true }] })).toBe(
+      true,
+    );
+  });
+
+  it("keeps a group's own sort and the slider when a rule is edited", () => {
+    const draft: PolicyDraft = {
+      name: 'Library order',
+      config: {
+        ...POLICY.config,
+        groups: [{ key: 'done', label: 'Done', sort: [{ key: 'hof', descending: false }] }],
+        quality_share: 0.3,
+      },
+    };
+    const edited = apply(draft, { type: 'updateRule', index: 0, patch: { label: 'Finished' } });
+    expect(edited.config.groups[0]?.sort).toEqual([{ key: 'hof', descending: false }]);
+    expect(edited.config.quality_share).toBe(0.3);
+  });
+});
 
 describe('policy editor state', () => {
   it('adds, edits, moves and removes group rules', () => {

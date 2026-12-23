@@ -3,26 +3,43 @@
 import tomllib
 from importlib import resources
 
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from mediary.library.enums import PeriodKind
+from mediary.library.enums import CopyFormat, Medium, PeriodKind
 from mediary.library.models import Period, Platform
 from mediary.library.period_settings import load_period_settings
 
 
-def default_platform_names() -> list[str]:
+class DefaultPlatform(BaseModel):
+    """A seeded PLATFORM (defaults/platforms.toml)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(min_length=1)
+    media: tuple[Medium, ...] = ()
+    format: CopyFormat | None = None
+
+
+def default_platforms() -> list[DefaultPlatform]:
     text = resources.files("mediary.library").joinpath("defaults/platforms.toml").read_text("utf-8")
-    names: list[str] = tomllib.loads(text)["names"]
-    return names
+    return [DefaultPlatform.model_validate(row) for row in tomllib.loads(text)["platform"]]
+
+
+def default_platform_names() -> list[str]:
+    return [platform.name for platform in default_platforms()]
 
 
 def seed_platforms(db: Session) -> list[str]:
-    """Add the default PLATFORMS that are missing. Returns the names added."""
+    """Add the default PLATFORMS that are missing (by name; an existing one is left as the user
+    has it). Returns the names added."""
     existing = set(db.scalars(select(Platform.name)))
-    added = [name for name in default_platform_names() if name not in existing]
-    db.add_all(Platform(name=name) for name in added)
-    return added
+    added = [platform for platform in default_platforms() if platform.name not in existing]
+    db.add_all(
+        Platform(name=p.name, media=[m.value for m in p.media], format=p.format) for p in added
+    )
+    return [platform.name for platform in added]
 
 
 def seed_periods(db: Session) -> list[str]:

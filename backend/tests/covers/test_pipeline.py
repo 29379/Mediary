@@ -34,24 +34,27 @@ def png(colour: str, size: tuple[int, int] = (800, 600)) -> bytes:
 class FakeSource:
     """`details` returns a candidate with the given cover URLs; records lookups."""
 
-    def __init__(self, name: str, urls: list[str], *, error: str = "") -> None:
+    def __init__(
+        self, name: str, urls: list[str], *, error: str = "", kind: str = "header"
+    ) -> None:
         self.name = name
         self.urls = urls
         self.error = error
+        self.kind = kind
         self.lookups: list[str] = []
 
     @property
     def disabled_reason(self) -> str | None:
         return None
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
         raise AssertionError("the pipeline never searches")
 
     def details(self, source_id: str) -> WorkCandidate | None:
         self.lookups.append(source_id)
         if self.error:
             raise SourceError(self.name, self.error)
-        covers = tuple(CoverCandidate(f"{CDN}/{url}", self.name, "header") for url in self.urls)
+        covers = tuple(CoverCandidate(f"{CDN}/{url}", self.name, self.kind) for url in self.urls)
         return WorkCandidate(self.name, source_id, "Outer Wilds", covers=covers)
 
 
@@ -403,3 +406,24 @@ def test_a_decompression_bomb_is_skipped_without_failing_the_job(
     assert result.status is FetchStatus.FETCHED
     assert "unusable image" in result.warnings[0]
     assert "pixels" in result.warnings[0]
+
+
+@pytest.mark.parametrize(("kind", "flagged"), [("header", False), ("background", True)])
+def test_a_screenshot_like_kind_always_goes_to_check(
+    sessions: sessionmaker[Session],
+    store: CoverStore,
+    http: HttpClient,
+    cdn: FakeCdn,
+    entry_id: uuid.UUID,
+    kind: str,
+    flagged: bool,
+) -> None:
+    """Round 4 (K.3): a RAWG background is often an in-game shot, even when it crops well."""
+    cdn.files = {"a.png": png("red")}  # already 4:3: only resized, a confident crop
+    result = make_pipeline(sessions, store, http, FakeSource("steam", ["a.png"], kind=kind)).fetch(
+        entry_id
+    )
+
+    assert result.status is FetchStatus.FETCHED
+    (cover,) = covers_of(sessions, entry_id)
+    assert cover.to_check is flagged

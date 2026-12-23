@@ -24,7 +24,7 @@ class RawgClient:
     def disabled_reason(self) -> str | None:
         return None if self._key else NO_KEY
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
         if not self._key:
             return []
         params: Params = {"key": self._key, "search": query, "page_size": limit}

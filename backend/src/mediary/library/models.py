@@ -6,7 +6,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, Table, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Table, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from mediary.db import Base, Record
@@ -161,11 +161,18 @@ class Period(Record):
 
 
 class Platform(Record):
-    """A platform or format (PC, Switch 2, vinyl, ...)."""
+    """A platform or format (PC, Switch 2, vinyl, ...). `media` lists the MEDIUMS it is for
+    (empty = any); `format` is the COPY format it implies (Blu-ray: physical), None when a
+    copy picks it (a PC game can be boxed or digital). Round 4, S26 note 4."""
 
     __tablename__ = "platforms"
 
     name: Mapped[str] = mapped_column(unique=True)
+    media: Mapped[list[str]] = mapped_column(default=list, server_default=text("'[]'"))
+    format: Mapped[CopyFormat | None] = mapped_column(default=None)
+
+    def fits(self, medium: Medium) -> bool:
+        return not self.media or medium.value in self.media
 
 
 class Copy(Record):

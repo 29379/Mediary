@@ -139,7 +139,9 @@ class Enricher:
         hits: dict[str, list[WorkCandidate]] = {}
         for source in self.sources:
             try:
-                hits[source.name] = source.search(work.local.title, self.settings.search_limit)
+                hits[source.name] = source.search(
+                    work.local.title, self.settings.search_limit, year=work.local.year
+                )
             except SourceError as error:
                 outcome.errors.append(str(error))
         known = dict(work.local.external_ids)

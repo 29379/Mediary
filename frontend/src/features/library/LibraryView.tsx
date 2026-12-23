@@ -34,7 +34,7 @@ export function LibraryView({
   /** Group keys shown open whatever the user's toggles say (while searching). */
   forceOpen?: ReadonlySet<string> | undefined;
   /** Edited rows held out of their sorted place until Re-sort (they get a "moved" marker). */
-  moved?: ReadonlySet<string> | undefined;
+  moved?: ReadonlyMap<string, string | null> | undefined;
 }) {
   const isPhone = useIsPhone();
   const collapse = useCollapsedGroups(medium, forceOpen);

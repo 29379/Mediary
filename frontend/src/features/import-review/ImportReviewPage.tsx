@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { Medium, ReviewItem } from '../../shared/api/client.ts';
-import { MediumSelect } from '../library/index.ts';
+import { ENABLED_MEDIA, MediumSelect, mediumLabel } from '../library/index.ts';
 import { WorkSearch, hitLabel } from '../quick-add/index.ts';
 import { enrichmentSummary, useEnrichmentRun, useResolve, useReviewItems } from './reviewApi.ts';
 import {
@@ -9,6 +9,8 @@ import {
   conflictFields,
   hitAsCandidate,
   itemMedium,
+  itemsOfMedium,
+  type MediumFilter,
   payloadYear,
   readConflict,
   readMatch,
@@ -253,24 +255,41 @@ function EnrichmentBar() {
  */
 export function ImportReviewPage() {
   const items = useReviewItems();
+  const [filter, setFilter] = useState<MediumFilter>('all');
+  const shown = items.data ? itemsOfMedium(items.data, filter) : undefined;
   return (
     <section className="page import-review">
       <h1>Import review</h1>
       <EnrichmentBar />
+      <label className="review-filter">
+        Show{' '}
+        <select
+          aria-label="Show medium"
+          value={filter}
+          onChange={(event) => {
+            setFilter(event.target.value as MediumFilter);
+          }}
+        >
+          <option value="all">All media</option>
+          {ENABLED_MEDIA.map((medium) => (
+            <option key={medium} value={medium}>
+              {mediumLabel(medium)}
+            </option>
+          ))}
+        </select>
+      </label>
       {items.isPending && <p className="muted">Loading…</p>}
       {items.isError && (
         <p role="alert" className="error">
           Couldn't load the review queue: {items.error.message}
         </p>
       )}
-      {items.data && (
+      {shown && (
         <p className="muted">
-          {items.data.length === 0
-            ? 'Nothing to review.'
-            : `${String(items.data.length)} to review`}
+          {shown.length === 0 ? 'Nothing to review.' : `${String(shown.length)} to review`}
         </p>
       )}
-      {items.data?.map((item) => (
+      {shown?.map((item) => (
         <ReviewCard key={item.id} item={item} />
       ))}
     </section>

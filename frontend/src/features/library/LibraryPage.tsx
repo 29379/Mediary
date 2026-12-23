@@ -18,6 +18,7 @@ import { useApiTask, usePolicies, useRowActions, useViews, viewsKey } from './li
 import { LibraryView } from './LibraryView.tsx';
 import { ITEM_NOUN, MEDIUM_CHIPS, enabledMedium } from './media.ts';
 import { PolicyEditor } from './PolicyEditor.tsx';
+import { QualityShare } from './QualityShare.tsx';
 import { filterGroups } from './librarySearch.ts';
 import { previewItem } from './policyEditor.ts';
 import { holdingActions, useDeferredOrder } from './useDeferredOrder.ts';
@@ -237,15 +238,24 @@ function MediumLibrary({ medium }: { medium: Medium }) {
               }}
             />
           )}
+          <QualityShare
+            policy={policies.data?.find((policy) => policy.id === library.data?.policy_id)}
+          />
           {editing && deferred.outOfPlace > 0 && (
-            <button
-              type="button"
-              className="resort-button"
-              title="Put the edited rows where the sort policy puts them"
-              onClick={deferred.resort}
-            >
-              Re-sort ({deferred.outOfPlace})
-            </button>
+            <span className="resort">
+              <button
+                type="button"
+                className="resort-button primary"
+                title="Put the edited rows where the sort policy puts them"
+                onClick={deferred.resort}
+              >
+                Re-sort ({deferred.outOfPlace})
+              </button>
+              <span className="muted hint">
+                {deferred.outOfPlace === 1 ? 'An edited row waits' : 'Edited rows wait'} in place
+                (marked); Re-sort moves them
+              </span>
+            </span>
           )}
           {!isPhone && (
             <Link to="/quick-add" className="toolbar-link">

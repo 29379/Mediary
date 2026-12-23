@@ -1,15 +1,16 @@
 // Pure helpers for the dashboard's period selector.
-import type { CountRow, PeriodMode, PeriodOut } from '../../shared/api/client.ts';
+import type { CountRow, Medium, PeriodMode, PeriodOut } from '../../shared/api/client.ts';
+import { PLAYED_VERB } from '../library/index.ts';
 
 export interface PeriodChoice {
   readonly value: string;
   readonly label: string;
 }
 
-export const MODE_LABELS: Record<PeriodMode, string> = {
-  played: 'Period played',
-  release: 'Release year',
-};
+/** The period selector's mode label; "played" follows the medium (round 4: "Period watched"). */
+export function modeLabel(mode: PeriodMode, medium: Medium): string {
+  return mode === 'played' ? `Period ${PLAYED_VERB[medium]}` : 'Release year';
+}
 
 export const ALL_LABELS: Record<PeriodMode, string> = {
   played: 'All periods',

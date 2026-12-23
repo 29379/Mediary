@@ -282,3 +282,93 @@ def test_default_policies_load() -> None:
     assert spreadsheet.default_for == ()
     policy = spreadsheet
     assert policy.weights == ScoreWeights(length=0.05, priority=1.5, owned=0)
+
+
+# Round 4 (S30 notes, 23/12/2026): BASE score per MEDIUM, per-group sort, rating + HoF.
+
+
+def test_library_order_base_score_differs_per_medium() -> None:
+    """Games weigh hours and priority; a film's score is its priority only."""
+    policy = _seeded("Library order")
+    long_film = _item("Long film", medium=Medium.FILM, length=600, priority=2)
+    short_film = _item("Short film", medium=Medium.FILM, length=60, priority=3)
+    long_game = _item("Long game", length=200, priority=2)
+    short_game = _item("Short game", length=2, priority=3)
+
+    films = _sort([short_film, long_film], policy)
+    games = _sort([long_game, short_game], policy)
+
+    assert _titles(films)["backlog"] == ["Long film", "Short film"]  # priority alone
+    assert _titles(games)["backlog"] == ["Short game", "Long game"]  # 200 h outweighs 1 step
+    assert films[0].items[0].breakdown.length_term == 0
+
+
+def test_unreleased_sorts_by_priority_only() -> None:
+    future = date(2027, 6, 1)
+    items = [
+        _item("Long but wanted", release_date=future, length=300, priority=1),
+        _item("Short", release_date=future, length=1, priority=4),
+    ]
+    assert _titles(_sort(items, _seeded("Library order")))["unreleased"] == [
+        "Long but wanted",
+        "Short",
+    ]
+
+
+def test_finished_sorts_hall_of_fame_first_then_by_rating() -> None:
+    done = {"status": Status.FINISHED}
+    items = [
+        _item("Great", quality=10, enjoyment=10, **done),
+        _item("Heart", quality=6, enjoyment=6, period_favourite=True, **done),
+        _item("Trophy", quality=4, enjoyment=4, all_time=True, period_favourite=True, **done),
+        _item("Fine", quality=8, enjoyment=6, **done),
+        _item("Unrated", **done),
+    ]
+    groups = _titles(_sort(items, _seeded("Library order")))
+    assert groups["finished"] == ["Trophy", "Heart", "Great", "Fine", "Unrated"]
+
+
+def test_the_quality_share_tips_the_rating() -> None:
+    done = {"status": Status.DROPPED}
+    items = [
+        _item("Well made", quality=10, enjoyment=2, **done),
+        _item("Fun", quality=4, enjoyment=10, **done),
+    ]
+    library = _seeded("Library order")
+    by_quality = library.model_copy(update={"quality_share": 0.9})
+    by_enjoyment = library.model_copy(update={"quality_share": 0.1})
+
+    assert _titles(_sort(items, by_quality))["dropped"] == ["Well made", "Fun"]
+    assert _titles(_sort(items, by_enjoyment))["dropped"] == ["Fun", "Well made"]
+
+
+def test_a_rating_with_one_half_missing_uses_the_other() -> None:
+    from mediary.sorting.policy import rating_value
+
+    assert rating_value(_item("Q", quality=8), 0.5) == 8
+    assert rating_value(_item("E", enjoyment=6), 0.5) == 6
+    assert rating_value(_item("Both", quality=8, enjoyment=4), 0.25) == 5
+    assert rating_value(_item("None"), 0.5) is None
+
+
+def test_a_group_without_its_own_sort_uses_the_policy_s() -> None:
+    policy = SortPolicyConfig(
+        groups=(
+            GroupRule(key="a", label="A", status=(Status.BACKLOG,)),
+            GroupRule(
+                key="b",
+                label="B",
+                status=(Status.FINISHED,),
+                sort=(SortKey(key=SortField.TITLE, descending=True),),
+            ),
+        ),
+        sort=(SortKey(key=SortField.PRIORITY),),
+        weights=ScoreWeights(length=0.05, priority=1.5, owned=0),
+    )
+    items = [
+        _item("x", priority=2),
+        _item("y", priority=1),
+        _item("p", status=Status.FINISHED),
+        _item("q", status=Status.FINISHED),
+    ]
+    assert _titles(_sort(items, policy)) == {"a": ["y", "x"], "b": ["q", "p"]}

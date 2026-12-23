@@ -349,6 +349,8 @@ describe('EntryPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: 'Details' }));
     await screen.findByRole('option', { name: 'Switch' });
+    // Round 4 (S26 note 4): a game is offered game platforms only.
+    expect(screen.queryByRole('option', { name: 'Blu-ray' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'New copy platform' }), {
       target: { value: 'pl-switch' },
     });

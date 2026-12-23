@@ -177,7 +177,7 @@ class _Import:
             return None
         platform = self.platforms.get(name)
         if platform is None:
-            platform = Platform(name=name)
+            platform = Platform(name=name, media=[Medium.GAME.value])
             self.db.add(platform)
             self.platforms[name] = platform
             self.report.warn(f"platform {name!r} was not in the list; added")

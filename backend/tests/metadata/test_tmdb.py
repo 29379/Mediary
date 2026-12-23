@@ -50,6 +50,24 @@ def test_search_fetches_details_per_hit(tmdb_site: Any, http: HttpClient) -> Non
     assert unknown.external_ids == {SOURCE: "9999001"}
 
 
+def test_search_by_year_puts_that_year_first(site: Any, http: HttpClient) -> None:
+    """Round 4, S27.6: a Polish film under its English title is found by its year."""
+    search = "/3/search/movie"
+    site.json(
+        lambda r: r.url.path == search and r.url.params.get("year") == "2016",
+        {"results": [{"id": 9999001}]},
+    )
+    site.json(lambda r: r.url.path == search, {"results": [{"id": 329865}, {"id": 9999001}]})
+    site.json(lambda r: r.url.path == "/3/movie/329865", "tmdb/movie_329865.json")
+    site.json(lambda r: r.url.path == "/3/movie/9999001", "tmdb/movie_9999001.json")
+    client = TmdbClient(http, KEY)
+
+    assert [c.source_id for c in client.search("Arrival", year=2016)] == ["9999001", "329865"]
+    assert [c.source_id for c in client.search("Arrival", limit=1, year=2016)] == ["9999001"]
+    searches = [r for r in site.requests if r.url.path == search]
+    assert [r.url.params.get("year") for r in searches[:2]] == ["2016", None]
+
+
 def test_details_parse_the_film(tmdb_site: Any, http: HttpClient) -> None:
     film = TmdbClient(http, KEY).details("329865")
 

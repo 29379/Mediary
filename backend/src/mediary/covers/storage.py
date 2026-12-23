@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Self
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps, UnidentifiedImageError
 
 from mediary.covers.autocrop import Box
 from mediary.covers.settings import StorageSettings, load_cover_settings
@@ -86,12 +86,35 @@ def decode_image(data: bytes, settings: StorageSettings) -> tuple[Image.Image, s
     return image.convert("RGB"), image_format
 
 
-def render(image: Image.Image, box: Box, size: tuple[int, int]) -> Image.Image:
-    """Crop to `box`, then resize to exactly `size` (as resizer.resize_and_crop_to_target)."""
-    cropped = image.crop(box)
-    if cropped.size == size:
-        return cropped
-    return cropped.resize(size, Image.Resampling.LANCZOS)
+def render(
+    image: Image.Image,
+    box: Box,
+    size: tuple[int, int],
+    *,
+    blur: float = 0.04,
+    brightness: float = 0.55,
+) -> Image.Image:
+    """Crop to `box`, then resize to exactly `size` (as resizer.resize_and_crop_to_target).
+    A box reaching past the image is padded: the image sits on a blurred, darkened copy of
+    itself that fills `size` (round 4, K.3), drawn straight at `size` to bound the memory."""
+    left, top, right, bottom = box
+    if left >= 0 and top >= 0 and right <= image.width and bottom <= image.height:
+        cropped = image.crop(box)
+        if cropped.size == size:
+            return cropped
+        return cropped.resize(size, Image.Resampling.LANCZOS)
+    scale_x = size[0] / (right - left)
+    scale_y = size[1] / (bottom - top)
+    rgb = image.convert("RGB")
+    backdrop = ImageOps.fit(rgb, size, Image.Resampling.LANCZOS)
+    backdrop = backdrop.filter(ImageFilter.GaussianBlur(max(size) * blur))
+    backdrop = ImageEnhance.Brightness(backdrop).enhance(brightness)
+    placed = rgb.resize(
+        (max(1, round(image.width * scale_x)), max(1, round(image.height * scale_y))),
+        Image.Resampling.LANCZOS,
+    )
+    backdrop.paste(placed, (round(-left * scale_x), round(-top * scale_y)))
+    return backdrop
 
 
 def encode_webp(image: Image.Image, quality: int) -> bytes:
@@ -145,7 +168,16 @@ class CoverStore:
     def write_derivatives(self, image: Image.Image, box: Box, sizes: CoverSizes) -> str:
         """Write full / tile / thumb WebPs of `box` and return their shared key."""
         encoded = {
-            kind: encode_webp(render(image, box, getattr(sizes, kind)), self.settings.webp_quality)
+            kind: encode_webp(
+                render(
+                    image,
+                    box,
+                    getattr(sizes, kind),
+                    blur=self.settings.padding_blur,
+                    brightness=self.settings.padding_brightness,
+                ),
+                self.settings.webp_quality,
+            )
             for kind in DERIVATIVE_KINDS
         }
         key = content_hash(encoded["full"])

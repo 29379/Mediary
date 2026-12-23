@@ -27,13 +27,14 @@ class WikidataClient:
     ) -> None:
         self._http = http
         self._settings = settings or load_metadata_settings().wikidata
+        self._medium = medium
         self._classes = frozenset(self._settings.classes.get(medium.value, ()))
 
     @property
     def disabled_reason(self) -> str | None:
         return None
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
         """Hits from every search language (in order, deduplicated) that are instances of
         the medium's classes. Hits are over-fetched because the class filter drops some."""
         qids: list[str] = []
@@ -66,7 +67,11 @@ class WikidataClient:
         params = {"query": build_query(qids, self._settings), "format": "json"}
         data = fetch_json(self._http, SOURCE, self._settings.sparql_url, params)
         rows = group_rows(data)
-        return [parse_item(qid, rows[qid], self._settings) for qid in qids if rows.get(qid)]
+        return [
+            parse_item(qid, rows[qid], self._settings, self._medium)
+            for qid in qids
+            if rows.get(qid)
+        ]
 
 
 def build_query(qids: list[str], settings: WikidataSettings) -> str:
@@ -97,8 +102,13 @@ def group_rows(data: dict[str, Any]) -> Rows:
 
 
 def parse_item(
-    qid: str, rows: list[tuple[str, str, str | None]], settings: WikidataSettings
+    qid: str,
+    rows: list[tuple[str, str, str | None]],
+    settings: WikidataSettings,
+    medium: Medium,
 ) -> WorkCandidate:
+    """One hit as a candidate. Only the external IDs `medium_ids` allows for `medium` are kept:
+    an item may link related works of another medium (its soundtrack's MusicBrainz ID)."""
     values: dict[str, list[str]] = defaultdict(list)
     dates: list[PartialDate] = []
     for key, value, precision in rows:
@@ -111,7 +121,8 @@ def parse_item(
     title = english or polish or next(iter(_labels(values)), qid)
     released, precision = earliest(dates)
     external_ids = {SOURCE: qid}
-    external_ids.update({key: values[key][0] for key in settings.properties if values.get(key)})
+    id_keys = settings.medium_ids.get(medium.value, ())
+    external_ids.update({key: values[key][0] for key in id_keys if values.get(key)})
     return WorkCandidate(
         source=SOURCE,
         source_id=qid,

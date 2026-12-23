@@ -67,6 +67,15 @@ export const LENGTH_SUFFIX: Record<Medium, string> = {
   album: 'min',
 };
 
+/** What doing a medium is called in labels ("Period watched", "not read yet"). */
+export const PLAYED_VERB: Record<Medium, string> = {
+  game: 'played',
+  book: 'read',
+  film: 'watched',
+  tv: 'watched',
+  album: 'listened',
+};
+
 /** What a medium's items are called in counts. */
 export const ITEM_NOUN: Record<Medium, [string, string]> = {
   game: ['game', 'games'],

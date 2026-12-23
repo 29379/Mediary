@@ -96,10 +96,12 @@ def test_manual_recrop_then_auto_recrop(
 @pytest.mark.parametrize(
     ("box", "message"),
     [
-        ((-1, 0, 799, 600), "inside"),
-        ((900, 0, 1700, 600), "inside"),
+        # Round 4 (K.3): a box may reach past the image (padding), but must overlap it and
+        # stay within 3x its width and height.
+        ((1600, 0, 2400, 600), "overlap"),
+        ((0, -2000, 3200, 400), "at most 3 times"),
         ((0, 0, 600, 600), "4:3"),
-        ((10, 10, 10, 10), "inside"),
+        ((10, 10, 10, 10), "overlap"),
     ],
 )
 def test_invalid_manual_boxes(

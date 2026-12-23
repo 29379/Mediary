@@ -12,13 +12,14 @@ country = "US"
 types = ["game", "dlc"]
 max_screenshots = 3
 
-# Where the store's 460x215 header goes among the COVER CANDIDATES: "first" or "last" (after the
-# images below). "last" (K.2, 20/12/2026): the header is upscaled to 960x720 and looks soft, so
-# the larger art is tried first; a game without it (404) falls through to the next one.
-header_position = "last"
+# The order the cover images are tried in, by kind ("header" = the store's 460x215 header;
+# the others are the [[steam.images]] below); screenshots always come last. Round 4 (K.3,
+# 23/12/2026): the capsule first, because it carries the game's title; the library hero is key
+# art WITHOUT the logo and looked like an in-game screenshot, so it comes after the header.
+# (K.2, 20/12/2026, had put the large hero first.)
+order = ["capsule", "header", "hero"]
 
-# Extra images built from the app id (the store payload only links the header), in the order
-# they are tried. {appid} is replaced; width/height are the published sizes. A hero crop to 4:3
+# Extra images built from the app id (the store payload only links the header). {appid} is replaced; width/height are the published sizes. A hero crop to 4:3
 # drops over 40 % of the image, so it lands in COVERS TO CHECK for a look.
 [[steam.images]]
 kind = "hero"
@@ -54,6 +55,15 @@ musicbrainz_release_group = "P436"
 openlibrary = "P648"
 filmweb = "P5032"
 imdb = "P345"
+
+# The keys above a hit of each MEDIUM may take. A Wikidata item often links IDs of related
+# works (a game's soundtrack on MusicBrainz, K.19, round 4), so the rest are dropped.
+[wikidata.medium_ids]
+game = ["steam", "igdb", "rawg", "hltb", "imdb"]   # IMDb lists video games too
+film = ["tmdb_movie", "imdb", "filmweb"]
+tv = ["tmdb_tv", "imdb", "filmweb"]
+book = ["openlibrary"]
+album = ["musicbrainz_release_group"]
 
 # A search hit counts for a MEDIUM only if it is an instance of one of these classes.
 [wikidata.classes]

@@ -142,6 +142,7 @@ export const POLICY: PolicyOut = {
     ],
     sort: [{ key: 'score', descending: false }],
     weights: { length: 0.05, priority: 1.5, owned: 0 },
+    quality_share: 0.5,
   },
 };
 

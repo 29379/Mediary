@@ -8,29 +8,40 @@
 #   status     = list of STATUS values (the ENTRY's latest session)
 #   unreleased = true | false (future or unknown release date)
 #   pinned     = true | false
+#   sort       = this group's own sort keys (else the policy's `sort`)
 # Items that match no rule go to a trailing "Other" group.
 # sort: keys applied in order (score, quality, enjoyment, title, release_year, finish_date,
-# added_date); ties always break by title, then release year. Missing values sort last.
+# added_date, priority, hof = 🏆 then ❤️ then the rest, rating = quality × quality_share +
+# enjoyment × (1 − quality_share)); ties always break by title, then release year. Missing
+# values sort last.
+# weights: the PRIORITY SCORE weights (the BASE score); medium_weights overrides them for a
+# MEDIUM that scores differently. A new MEDIUM that does gets one line there.
+# quality_share: 0-1, the library toolbar's Quality / Enjoyment slider (0.5 = equal).
 
 [score]
 # The PRIORITY assumed for an entry without one (1 = most wanted), flagged in the breakdown.
 unknown_priority = 10
 
 # The default (manual testing S9.1, 19/12/2026): what is being played first, and no 🏆 / ❤️
-# groups; those are on the dashboards. Migration 0009 adds it to existing databases with the
-# same groups (a test keeps the two equal).
+# groups; those are on the dashboards. Round 4 (S30 notes, 23/12/2026): the BASE score sorts
+# In progress / Paused / Backlog only, per MEDIUM (games and TV: hours + priority; films, books,
+# albums: priority only); Unreleased sorts by priority; Finished and Dropped by 🏆, ❤️, then
+# rating. Migrations 0009 and 0013 give existing databases the same groups (a test keeps them
+# equal).
 [[policy]]
 name = "Library order"
 default_for = ["all", "game", "book", "film", "tv", "album"]
 weights = { length = 0.05, priority = 1.5, owned = 0.0 }
+medium_weights = { film = { length = 0.0, priority = 1.5, owned = 0.0 }, book = { length = 0.0, priority = 1.5, owned = 0.0 }, album = { length = 0.0, priority = 1.5, owned = 0.0 } }
+quality_share = 0.5
 sort = [{ key = "score" }]
 groups = [
     { key = "in_progress", label = "In progress", status = ["in_progress"] },
     { key = "paused", label = "Paused", status = ["paused"] },
     { key = "backlog", label = "Backlog", status = ["backlog"], unreleased = false },
-    { key = "unreleased", label = "Unreleased", status = ["backlog"], unreleased = true },
-    { key = "finished", label = "Finished", status = ["finished"] },
-    { key = "dropped", label = "Dropped", status = ["dropped"] },
+    { key = "unreleased", label = "Unreleased", status = ["backlog"], unreleased = true, sort = [{ key = "priority" }] },
+    { key = "finished", label = "Finished", status = ["finished"], sort = [{ key = "hof" }, { key = "rating", descending = true }] },
+    { key = "dropped", label = "Dropped", status = ["dropped"], sort = [{ key = "hof" }, { key = "rating", descending = true }] },
 ]
 
 # The spreadsheet's order (README §5 before 19/12/2026), still selectable.

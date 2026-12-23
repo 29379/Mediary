@@ -3,7 +3,6 @@
 import tomllib
 from functools import cache
 from importlib import resources
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt
 
@@ -27,8 +26,10 @@ class SteamSettings(_Frozen):
     country: str
     types: tuple[str, ...]
     max_screenshots: NonNegativeInt
-    header_position: Literal["first", "last"] = "first"
     images: tuple[ImageTemplate, ...] = ()
+    # Cover image kinds in the order they are tried ("header" or an `images` kind); a kind not
+    # listed goes after the listed ones, screenshots always last.
+    order: tuple[str, ...] = ()
 
 
 class RawgSettings(_Frozen):
@@ -42,6 +43,8 @@ class WikidataSettings(_Frozen):
     search_languages: tuple[str, ...]
     image_width: PositiveInt
     properties: dict[str, str]
+    # MEDIUM → the external-id keys (of `properties`) a hit of that medium may carry (K.19).
+    medium_ids: dict[str, tuple[str, ...]]
     classes: dict[str, tuple[str, ...]]
 
 

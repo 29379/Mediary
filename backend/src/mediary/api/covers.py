@@ -254,8 +254,14 @@ def recrop_cover(
         cover = service.find_cover(service.entry_covers(db, entry_id), body.cover_id)
         if box is not None:
             entry = service.load_entry(db, entry_id)
-            tolerance = load_cover_settings().pipeline.manual_ratio_tolerance
-            service.validate_box(cover, box, service.medium_settings(entry), tolerance)
+            pipeline = load_cover_settings().pipeline
+            service.validate_box(
+                cover,
+                box,
+                service.medium_settings(entry),
+                pipeline.manual_ratio_tolerance,
+                pipeline.manual_max_zoom_out,
+            )
     except service.NotFoundError as error:
         raise HTTPException(404, str(error)) from error
     except service.InvalidCropError as error:

@@ -48,7 +48,7 @@ class FakeSource:
     def disabled_reason(self) -> str | None:
         return self.off or None
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
         self.searches.append(query)
         if self.error:
             raise SourceError(self.name, self.error)

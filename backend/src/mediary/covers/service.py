@@ -82,8 +82,10 @@ def add_image(
     source: str,
     url: str | None,
     settings: CoverSettings | None = None,
+    check: bool = False,
 ) -> Cover:
     """Store `data` as the entry's new current COVER, auto-cropped to the MEDIUM's ratio.
+    `check` puts it in COVERS TO CHECK whatever the crop decided (a screenshot-like kind).
 
     The same bytes as an earlier cover make that cover current again. `covers` is the entry's
     cover list; the new cover is appended to it. Raises CoverStoreError for unreadable bytes.
@@ -110,7 +112,7 @@ def add_image(
         method=decision.method,
         score=decision.confidence,
         derivative_key=store.write_derivatives(image, decision.box, medium.cover_sizes),
-        to_check=decision.needs_check,
+        to_check=decision.needs_check or check,
     )
     db.add(cover)
     covers.append(cover)
@@ -166,10 +168,19 @@ def add_prepared_image(
     return cover
 
 
-def validate_box(cover: Cover, box: Box, medium: MediumSettings, tolerance: float) -> None:
+def validate_box(
+    cover: Cover, box: Box, medium: MediumSettings, tolerance: float, max_zoom_out: float = 1.0
+) -> None:
+    """A manual box has the MEDIUM's ratio and overlaps the image. It may reach past the image
+    (padding, round 4, K.3), up to `max_zoom_out` times the image's width and height."""
     left, top, right, bottom = box
-    if not (0 <= left < right <= cover.width and 0 <= top < bottom <= cover.height):
-        raise InvalidCropError(f"the box must lie inside the {cover.width}x{cover.height} image")
+    overlaps = left < right and top < bottom and left < cover.width and top < cover.height
+    if not (overlaps and right > 0 and bottom > 0):
+        raise InvalidCropError(f"the box must overlap the {cover.width}x{cover.height} image")
+    if right - left > cover.width * max_zoom_out or bottom - top > cover.height * max_zoom_out:
+        raise InvalidCropError(
+            f"the box may be at most {max_zoom_out:g} times the image's width and height"
+        )
     width, height = medium.cover_ratio
     if not ratio_matches(right - left, bottom - top, width / height, tolerance):
         raise InvalidCropError(f"the box must have the {width}:{height} ratio")
@@ -194,7 +205,10 @@ def recrop(
         cover.score = decision.confidence
         cover.to_check = decision.needs_check
     else:
-        validate_box(cover, box, medium, settings.pipeline.manual_ratio_tolerance)
+        pipeline = settings.pipeline
+        validate_box(
+            cover, box, medium, pipeline.manual_ratio_tolerance, pipeline.manual_max_zoom_out
+        )
         cover.crop_box = list(box)
         cover.method = CropMethod.MANUAL
         cover.score = None

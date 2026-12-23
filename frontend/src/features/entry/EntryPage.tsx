@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import {
@@ -30,6 +30,7 @@ import {
 import './entry.css';
 import { EntryHeader, type HeaderActions } from './EntryHeader.tsx';
 import { HofConflictDialog } from './HofDialogs.tsx';
+import { platformsForEntry } from './platforms.ts';
 import { SessionsTab, type SessionActions } from './SessionsTab.tsx';
 
 type Tab = 'sessions' | 'details' | 'cover' | 'side';
@@ -59,7 +60,8 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   const [tab, setTab] = useState<Tab>('sessions');
   const client = useQueryClient();
   const periods = usePeriods().data ?? EMPTY_PERIODS;
-  const platforms = usePlatforms().data ?? EMPTY_PLATFORMS;
+  const allPlatforms = usePlatforms().data ?? EMPTY_PLATFORMS;
+  const platforms = useMemo(() => platformsForEntry(allPlatforms, entry), [allPlatforms, entry]);
   const write = useEntryWrite(entry.id);
   const hof = useHofActions(entry);
   const deletion = useDeleteEntry(entry);

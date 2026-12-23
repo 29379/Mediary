@@ -6,11 +6,17 @@ import type { LibraryGroup, LibraryItem, LibraryOut } from '../../shared/api/cli
 /** The tooltip of a held row that is out of its sorted place. */
 export const MOVED_HINT = 'Edited: stays here until Re-sort';
 
+/** A held row's tooltip; `target` is the group it goes to on Re-sort when that is another one. */
+export function movedHint(target: string | null): string {
+  return target === null ? MOVED_HINT : `Edited: moves to ${target} on Re-sort`;
+}
+
 export interface DeferredLibrary {
   /** What the table shows: the server's library with the held rows where they were. */
   readonly library: LibraryOut;
-  /** Held rows shown somewhere else than the server would put them (the "moved" marker). */
-  readonly moved: ReadonlySet<string>;
+  /** Held rows shown somewhere else than the server would put them (the "moved" marker), each
+   * with the label of the group Re-sort moves it to, or null when it stays in its group. */
+  readonly moved: ReadonlyMap<string, string | null>;
 }
 
 interface Place {
@@ -56,7 +62,7 @@ export function deferOrder(
   held: ReadonlySet<string>,
 ): DeferredLibrary {
   if (anchor === null || held.size === 0) {
-    return { library: next, moved: new Set() };
+    return { library: next, moved: new Map() };
   }
   const fresh = new Map<string, LibraryItem>();
   for (const group of next.groups) {
@@ -101,14 +107,42 @@ export function deferOrder(
   });
 
   const result: LibraryOut = { ...next, groups };
-  const want = places(next);
-  const have = places(result);
-  const moved = new Set(
-    [...kept].filter((id) => {
-      const a = want.get(id);
-      const b = have.get(id);
-      return a === undefined || b === undefined || a.group !== b.group || a.index !== b.index;
-    }),
-  );
+  const labels = new Map(next.groups.map((group) => [group.key, group.label]));
+  const shownIn = places(result);
+  const wanted = places(next);
+  const moved = new Map<string, string | null>();
+  for (const id of kept) {
+    if (outOfPlace(id, kept, next, result)) {
+      const target = wanted.get(id)?.group;
+      const other = target !== undefined && target !== shownIn.get(id)?.group;
+      moved.set(id, other ? (labels.get(target) ?? target) : null);
+    }
+  }
   return { library: result, moved };
+}
+
+/** Where `id` sits once the other held rows are left out: each held row is judged on its
+ * own, so one displaced row never makes its held neighbours count as moved too (K.20). */
+function placeAmongUnheld(id: string, kept: ReadonlySet<string>, library: LibraryOut) {
+  const without = (group: LibraryGroup): LibraryGroup => ({
+    ...group,
+    items: group.items.filter((item) => item.entry_id === id || !kept.has(item.entry_id)),
+  });
+  return places({ ...library, groups: library.groups.map(without) }).get(id);
+}
+
+function outOfPlace(
+  id: string,
+  kept: ReadonlySet<string>,
+  next: LibraryOut,
+  shown: LibraryOut,
+): boolean {
+  const want = placeAmongUnheld(id, kept, next);
+  const have = placeAmongUnheld(id, kept, shown);
+  return (
+    want === undefined ||
+    have === undefined ||
+    want.group !== have.group ||
+    want.index !== have.index
+  );
 }

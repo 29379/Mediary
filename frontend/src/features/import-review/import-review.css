@@ -38,3 +38,8 @@
   align-items: center;
   gap: var(--gap);
 }
+
+.review-filter {
+  display: block;
+  margin-top: var(--gap);
+}

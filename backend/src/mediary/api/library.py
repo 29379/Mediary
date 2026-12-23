@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from mediary.api.deps import Db
 from mediary.api.entries import CoverUrlsOut, stars
 from mediary.library import service
-from mediary.library.enums import DatePrecision, Medium, PeriodKind, Status, Want
+from mediary.library.enums import CopyFormat, DatePrecision, Medium, PeriodKind, Status, Want
 from mediary.library.listing import PolicyNotFoundError, load_library
 from mediary.preferences.service import (
     Preferences,
@@ -93,6 +93,8 @@ class PeriodOut(BaseModel):
 class PlatformOut(BaseModel):
     id: uuid.UUID
     name: str
+    media: list[Medium]  # the MEDIUMS it is for; empty = any
+    format: CopyFormat | None  # the COPY format it implies; None = the copy picks it
 
 
 @router.get("/library", responses={404: {"description": "unknown view or policy"}})
@@ -183,8 +185,12 @@ def list_periods(db: Db) -> list[PeriodOut]:
 
 
 @router.get("/platforms")
-def list_platforms(db: Db) -> list[PlatformOut]:
-    return [PlatformOut(id=p.id, name=p.name) for p in service.list_platforms(db)]
+def list_platforms(db: Db, medium: Medium | None = None) -> list[PlatformOut]:
+    """Every PLATFORM, or only those for `medium` (round 4: films get film formats)."""
+    return [
+        PlatformOut(id=p.id, name=p.name, media=[Medium(m) for m in p.media], format=p.format)
+        for p in service.list_platforms(db, medium)
+    ]
 
 
 @router.get("/settings")

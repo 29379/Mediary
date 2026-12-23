@@ -6,6 +6,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
+from mediary.library.enums import CopyFormat
 from mediary.library.models import EntrySession, Platform
 
 
@@ -23,9 +24,14 @@ def library_titles(client: TestClient) -> dict[str, list[str]]:
     return {group["key"]: [item["title"] for item in group["items"]] for group in groups}
 
 
-def platform_id(sessions: sessionmaker[Session], name: str = "PC") -> str:
+def platform_id(
+    sessions: sessionmaker[Session],
+    name: str = "PC",
+    media: list[str] | None = None,
+    fmt: CopyFormat | None = None,
+) -> str:
     with sessions.begin() as db:
-        platform = Platform(name=name)
+        platform = Platform(name=name, media=media or [], format=fmt)
         db.add(platform)
         db.flush()
         return str(platform.id)
@@ -292,6 +298,40 @@ def test_copies_crud_and_owned(app_client: TestClient, sessions: sessionmaker[Se
     assert bad.status_code == 422
     assert app_client.delete(f"/api/copies/{copy['id']}").json()["copies"] == []
     assert [p["name"] for p in app_client.get("/api/platforms").json()] == ["PC", "Switch"]
+
+
+def test_platforms_belong_to_a_medium_and_may_imply_the_format(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """Round 4 (S26 note 4): a game takes no Blu-ray; a Blu-ray copy is always physical."""
+    pc = platform_id(sessions, "PC", ["game"])
+    bluray = platform_id(sessions, "Blu-ray", ["film", "tv"], CopyFormat.PHYSICAL)
+    game = add_game(app_client, "Hades")
+    film = add_game(app_client, "Arrival", medium="film")
+
+    wrong = app_client.post(
+        f"/api/entries/{game['id']}/copies", json={"platform_id": bluray, "format": "digital"}
+    )
+    assert wrong.status_code == 422
+    assert "not a platform for games" in wrong.json()["detail"]
+    copy = app_client.post(
+        f"/api/entries/{film['id']}/copies", json={"platform_id": bluray, "format": "digital"}
+    ).json()["copies"][0]
+    assert copy["format"] == "physical"  # the Blu-ray decides
+    patched = app_client.patch(f"/api/copies/{copy['id']}", json={"format": "digital"}).json()
+    assert patched["copies"][0]["format"] == "physical"
+    session_id = game["sessions"][0]["id"]
+    assert (
+        app_client.patch(f"/api/sessions/{session_id}", json={"platform_id": bluray}).status_code
+        == 422
+    )
+
+    films = app_client.get("/api/platforms", params={"medium": "film"}).json()
+    assert [(p["name"], p["media"], p["format"]) for p in films] == [
+        ("Blu-ray", ["film", "tv"], "physical")
+    ]
+    assert [p["name"] for p in app_client.get("/api/platforms").json()] == ["Blu-ray", "PC"]
+    assert pc in {p["id"] for p in app_client.get("/api/platforms?medium=game").json()}
 
 
 def test_pins_lead_their_group_in_order(app_client: TestClient) -> None:

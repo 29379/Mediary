@@ -7,7 +7,18 @@ import {
   type PointerEvent,
 } from 'react';
 
-import { centerBox, dragBox, fitScale, nudgeBox, toDisplay, type Box } from './cropBox.ts';
+import {
+  ZOOM_MAX,
+  ZOOM_MIN,
+  centerBox,
+  dragBox,
+  fitScale,
+  nudgeBox,
+  stageArea,
+  toDisplay,
+  zoomBox,
+  type Box,
+} from './cropBox.ts';
 
 /** Share of the window height the image may take. */
 const MAX_HEIGHT_SHARE = 0.65;
@@ -34,7 +45,9 @@ export interface CropEditorProps {
 
 /**
  * Manual crop (README §8, modelled on the tkinter tool): a fixed-ratio box over the original,
- * centred at the start, dragged (clamped to the image) or nudged with the arrow keys.
+ * centred at the start, dragged (clamped to the image) or nudged with the arrow keys. A zoom
+ * slider resizes it; below 100 % it reaches past the image, which the server pads with a
+ * blurred copy (round 4, K.3).
  */
 export function CropEditor({
   src,
@@ -46,6 +59,7 @@ export function CropEditor({
   onCancel,
 }: CropEditorProps) {
   const [box, setBox] = useState<Box>(() => centerBox(width, height, ratio));
+  const [zoom, setZoom] = useState(1);
   const [available, setAvailable] = useState({ width: 0, height: 0 });
   const frame = useRef<HTMLDivElement | null>(null);
   const drag = useRef<Drag | null>(null);
@@ -73,8 +87,19 @@ export function CropEditor({
     };
   }, [measure]);
 
-  const scale = fitScale(available.width, available.height, width, height);
-  const rect = toDisplay(box, scale);
+  const area = stageArea(box, width, height);
+  const scale = fitScale(available.width, available.height, area.width, area.height);
+  const [boxLeft, boxTop, boxRight, boxBottom] = box;
+  const rect = toDisplay(
+    [
+      boxLeft + area.offsetX,
+      boxTop + area.offsetY,
+      boxRight + area.offsetX,
+      boxBottom + area.offsetY,
+    ],
+    scale,
+  );
+  const padded = boxLeft < 0 || boxTop < 0 || boxRight > width || boxBottom > height;
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -122,17 +147,46 @@ export function CropEditor({
       >
         <h2 id="crop-title">Crop the cover</h2>
         <p className="hint muted">
-          Drag the box, or focus it and use the arrow keys (Shift for bigger steps).
+          Drag the box, or focus it and use the arrow keys (Shift for bigger steps). Zoom out below
+          100 % to fit the whole image: the margin is filled with a blurred copy.
         </p>
+        <label className="crop-zoom">
+          Zoom{' '}
+          <input
+            type="range"
+            aria-label="Zoom"
+            min={Math.round(ZOOM_MIN * 100)}
+            max={ZOOM_MAX * 100}
+            step={1}
+            value={Math.round(zoom * 100)}
+            onChange={(event) => {
+              const next = Number(event.target.value) / 100;
+              setZoom(next);
+              setBox((current) => zoomBox(current, next, width, height, ratio));
+            }}
+          />{' '}
+          <span data-testid="crop-zoom">{Math.round(zoom * 100)} %</span>
+        </label>
         <div className="crop-frame" ref={frameRef}>
           <div
-            className="crop-stage"
+            className={padded ? 'crop-stage padded' : 'crop-stage'}
             style={{
-              width: Math.round(width * scale),
-              height: Math.round(height * scale),
+              width: Math.round(area.width * scale),
+              height: Math.round(area.height * scale),
             }}
           >
-            <img src={src} alt="Original image" draggable={false} onLoad={measure} />
+            <img
+              src={src}
+              alt="Original image"
+              draggable={false}
+              onLoad={measure}
+              style={{
+                left: Math.round(area.offsetX * scale),
+                top: Math.round(area.offsetY * scale),
+                width: Math.round(width * scale),
+                height: Math.round(height * scale),
+              }}
+            />
             <div
               className="crop-box"
               role="group"

@@ -212,9 +212,20 @@
 }
 
 .crop-stage img {
+  position: absolute;
   display: block;
-  width: 100%;
-  height: 100%;
+}
+
+/* Zoomed out past the image: the margin the server fills with a blurred copy (round 4, K.3). */
+.crop-stage.padded {
+  background: repeating-conic-gradient(rgb(128 128 128 / 25%) 0 25%, transparent 0 50%) 0 0 / 16px
+    16px;
+}
+
+.crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
 }
 
 .crop-box {

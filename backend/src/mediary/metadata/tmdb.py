@@ -33,20 +33,30 @@ class TmdbClient:
     def disabled_reason(self) -> str | None:
         return None if self._key else NO_KEY
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
-        """Search hits, each completed with its details (one request per hit, cached)."""
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
+        """Search hits, each completed with its details (one request per hit, cached). With a
+        `year`, the hits released that year come first, then the title-only ones: a film known
+        here by another title (Letterboxd's English name of a Polish film) is often past the
+        first few title-only hits (round 4, S27.6)."""
         if not self._key:
             return []
+        ids = self._search_ids(query, year) if year is not None else []
+        ids += [movie_id for movie_id in self._search_ids(query, None) if movie_id not in ids]
+        candidates = (self.details(movie_id) for movie_id in ids[:limit])
+        return [candidate for candidate in candidates if candidate is not None]
+
+    def _search_ids(self, query: str, year: int | None) -> list[str]:
+        # `year`: any release that year, in any country (not only the primary one).
+        year_param: Params = {} if year is None else {"year": year}
         params: Params = {
             "api_key": self._key,
             "query": query,
             "language": self._settings.language,
             "include_adult": "false",
+            **year_param,
         }
         data = fetch_json(self._http, SOURCE, f"{self._settings.base_url}/search/movie", params)
-        ids = [str(movie["id"]) for movie in (data or {}).get("results", []) if "id" in movie]
-        candidates = (self.details(movie_id) for movie_id in ids[:limit])
-        return [candidate for candidate in candidates if candidate is not None]
+        return [str(movie["id"]) for movie in (data or {}).get("results", []) if "id" in movie]
 
     def details(self, source_id: str) -> WorkCandidate | None:
         if not self._key or not source_id.isdigit():

@@ -20,7 +20,7 @@ import type { LibraryGroup, LibraryItem, Medium } from '../../shared/api/client.
 import { Cover } from './cells.tsx';
 import { ColumnCell } from './ColumnCell.tsx';
 import { COLUMNS, columnLabel, type ColumnId } from './columns.ts';
-import { MOVED_HINT } from './deferredOrder.ts';
+import { movedHint } from './deferredOrder.ts';
 import { GroupHeader } from './GroupHeader.tsx';
 import type { RowActions } from './libraryApi.ts';
 import { pinnedIds, reorderPins } from './pins.ts';
@@ -39,19 +39,25 @@ export interface RowChecks {
 
 interface RowProps {
   readonly item: LibraryItem;
-  readonly moved: boolean;
+  /** Held out of place until Re-sort: the group it then goes to, or null for the same one;
+   * undefined when the row is where the sort puts it. */
+  readonly moved: string | null | undefined;
   readonly columns: readonly ColumnId[];
   readonly actions: RowActions | undefined;
   readonly selection: RowSelection | undefined;
   readonly checks: RowChecks | undefined;
 }
 
-function rowClass(item: LibraryItem, selection: RowSelection | undefined, moved: boolean): string {
+function rowClass(
+  item: LibraryItem,
+  selection: RowSelection | undefined,
+  moved: string | null | undefined,
+): string {
   const selected = selection?.selectedId === item.entry_id ? ' selected' : '';
-  return `item-row${selected}${moved ? ' moved' : ''}`;
+  return `item-row${selected}${moved !== undefined ? ' moved' : ''}`;
 }
 
-function Cells({ item, columns, actions, checks }: Omit<RowProps, 'selection' | 'moved'>) {
+function Cells({ item, moved, columns, actions, checks }: Omit<RowProps, 'selection'>) {
   return (
     <>
       {checks && (
@@ -71,6 +77,7 @@ function Cells({ item, columns, actions, checks }: Omit<RowProps, 'selection' | 
       )}
       <td className="col-cover">
         <Cover item={item} kind="thumb" />
+        {typeof moved === 'string' && <span className="moved-badge">→ {moved}</span>}
       </td>
       {columns.map((id) => (
         <td key={id} className={`col-${id}${COLUMNS[id].numeric ? ' numeric' : ''}`}>
@@ -85,13 +92,13 @@ function PlainRow({ item, moved, columns, actions, selection, checks }: RowProps
   return (
     <tr
       className={rowClass(item, selection, moved)}
-      title={moved ? MOVED_HINT : undefined}
+      title={moved !== undefined ? movedHint(moved) : undefined}
       onClick={() => {
         selection?.onSelect?.(item);
       }}
     >
       {actions && <td className="col-drag" />}
-      <Cells item={item} columns={columns} actions={actions} checks={checks} />
+      <Cells item={item} moved={moved} columns={columns} actions={actions} checks={checks} />
     </tr>
   );
 }
@@ -111,7 +118,7 @@ function PinnedRow({ item, moved, columns, actions, selection, checks }: RowProp
     <tr
       ref={setNodeRef}
       className={`${rowClass(item, selection, moved)}${isDragging ? ' dragging' : ''}`}
-      title={moved ? MOVED_HINT : undefined}
+      title={moved !== undefined ? movedHint(moved) : undefined}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onClick={() => {
         selection?.onSelect?.(item);
@@ -129,7 +136,7 @@ function PinnedRow({ item, moved, columns, actions, selection, checks }: RowProp
           ⠿
         </button>
       </td>
-      <Cells item={item} columns={columns} actions={actions} checks={checks} />
+      <Cells item={item} moved={moved} columns={columns} actions={actions} checks={checks} />
     </tr>
   );
 }
@@ -186,7 +193,7 @@ export function LibraryTable({
   actions?: RowActions | undefined;
   selection?: RowSelection | undefined;
   checks?: RowChecks | undefined;
-  moved?: ReadonlySet<string> | undefined;
+  moved?: ReadonlyMap<string, string | null> | undefined;
 }) {
   const span = columns.length + (actions ? 2 : 1) + (checks ? 1 : 0);
   return (
@@ -239,7 +246,9 @@ export function LibraryTable({
                       <Row
                         key={item.entry_id}
                         item={item}
-                        moved={moved?.has(item.entry_id) ?? false}
+                        moved={
+                          moved?.has(item.entry_id) ? (moved.get(item.entry_id) ?? null) : undefined
+                        }
                         columns={columns}
                         actions={actions}
                         selection={selection}

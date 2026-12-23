@@ -64,7 +64,7 @@ class HltbClient:
     def disabled_reason(self) -> str | None:
         return None
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
         """Candidates by similarity (the library's order); [] on any failure."""
         rows = self._cached(f"search?q={quote(query)}", lambda backend: backend.search(query))
         return [parse_entry(row) for row in (rows or [])[:limit]]

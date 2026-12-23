@@ -135,9 +135,28 @@
   background: var(--accent-soft);
 }
 
-/* An edited row held out of its sorted place until Re-sort (stage 30): a subtle left bar. */
+/* An edited row held out of its sorted place until Re-sort (stage 30): a left bar and a tint;
+   a row that changes group names where it goes (round 4, S26.1). */
 .item-row.moved > td:first-child {
   box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.item-row.moved {
+  background: var(--accent-soft);
+}
+
+.moved-badge {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.resort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap);
 }
 
 .tile.moved {
@@ -698,4 +717,12 @@ button:disabled {
   align-items: center;
   gap: 2px;
   white-space: nowrap;
+}
+
+/* The quality / enjoyment slider of the rating sort (round 4, S30 notes). */
+.quality-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
 }

@@ -1,3 +1,101 @@
-# PLATFORMS seeded into a new database (the ones used in the games spreadsheet).
-# Seeding only adds missing names, so it is safe to run again.
-names = ["PC", "PC - Emulator", "Switch 2", "3DS", "PS2", "Wii", "Xbox 360", "PSP"]
+# PLATFORMS seeded into a new database. Seeding only adds missing names, so it is safe to run
+# again. `media`: the MEDIUMS a platform is offered for (empty = any). `format`: the COPY format
+# the platform implies ("physical" | "digital"); without it a copy picks one (a PC game can be
+# boxed or digital). Round 4 (S26 note 4, 23/12/2026): every MEDIUM has its own formats.
+# Migration 0014 adds the same list to an existing database (a test keeps the two equal).
+
+# Games: the ones used in the games spreadsheet.
+[[platform]]
+name = "PC"
+media = ["game"]
+
+[[platform]]
+name = "PC - Emulator"
+media = ["game"]
+
+[[platform]]
+name = "Switch 2"
+media = ["game"]
+
+[[platform]]
+name = "3DS"
+media = ["game"]
+
+[[platform]]
+name = "PS2"
+media = ["game"]
+
+[[platform]]
+name = "Wii"
+media = ["game"]
+
+[[platform]]
+name = "Xbox 360"
+media = ["game"]
+
+[[platform]]
+name = "PSP"
+media = ["game"]
+
+# Films and TV shows.
+[[platform]]
+name = "Digital (files)"
+media = ["film", "tv"]
+format = "digital"
+
+[[platform]]
+name = "Digital (store)"
+media = ["film", "tv"]
+format = "digital"
+
+[[platform]]
+name = "VHS"
+media = ["film", "tv"]
+format = "physical"
+
+[[platform]]
+name = "DVD"
+media = ["film", "tv"]
+format = "physical"
+
+[[platform]]
+name = "Blu-ray"
+media = ["film", "tv"]
+format = "physical"
+
+[[platform]]
+name = "Blu-ray 4K"
+media = ["film", "tv"]
+format = "physical"
+
+# Books.
+[[platform]]
+name = "Hardback"
+media = ["book"]
+format = "physical"
+
+[[platform]]
+name = "Paperback"
+media = ["book"]
+format = "physical"
+
+[[platform]]
+name = "E-book (licence)"
+media = ["book"]
+format = "digital"
+
+[[platform]]
+name = "E-book (file)"
+media = ["book"]
+format = "digital"
+
+# Albums.
+[[platform]]
+name = "CD"
+media = ["album"]
+format = "physical"
+
+[[platform]]
+name = "Vinyl"
+media = ["album"]
+format = "physical"

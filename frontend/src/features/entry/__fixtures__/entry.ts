@@ -22,8 +22,9 @@ export const PERIODS: PeriodOut[] = [
 ];
 
 export const PLATFORMS: PlatformOut[] = [
-  { id: 'pl-pc', name: 'PC' },
-  { id: 'pl-switch', name: 'Switch' },
+  { id: 'pl-pc', name: 'PC', media: ['game'], format: null },
+  { id: 'pl-switch', name: 'Switch', media: ['game'], format: null },
+  { id: 'pl-bluray', name: 'Blu-ray', media: ['film', 'tv'], format: 'physical' },
 ];
 
 export function makeSession(overrides: Partial<SessionOut> = {}): SessionOut {

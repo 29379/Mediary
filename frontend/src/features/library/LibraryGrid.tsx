@@ -1,7 +1,7 @@
 import type { LibraryGroup } from '../../shared/api/client.ts';
 import { Cover, EntryLink, HofBadges } from './cells.tsx';
 import { STATUS_LABELS, formatYear } from './format.ts';
-import { MOVED_HINT } from './deferredOrder.ts';
+import { movedHint } from './deferredOrder.ts';
 import { GroupHeader } from './GroupHeader.tsx';
 import type { GroupCollapse } from './useCollapsedGroups.ts';
 
@@ -13,7 +13,7 @@ export function LibraryGrid({
 }: {
   groups: readonly LibraryGroup[];
   collapse: GroupCollapse;
-  moved?: ReadonlySet<string> | undefined;
+  moved?: ReadonlyMap<string, string | null> | undefined;
 }) {
   return (
     <div className="library-grid">
@@ -35,7 +35,11 @@ export function LibraryGrid({
                   <li
                     key={item.entry_id}
                     className={moved?.has(item.entry_id) ? 'tile moved' : 'tile'}
-                    title={moved?.has(item.entry_id) ? MOVED_HINT : undefined}
+                    title={
+                      moved?.has(item.entry_id)
+                        ? movedHint(moved.get(item.entry_id) ?? null)
+                        : undefined
+                    }
                   >
                     <Cover item={item} kind="tile" />
                     <div className="tile-badges">

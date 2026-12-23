@@ -87,6 +87,32 @@ describe('ImportReviewPage', () => {
     expect(resolveBodies(calls)).toEqual([{ action: 'confirm' }]);
   });
 
+  it('shows one medium at a time when asked (round 4, S27.5)', async () => {
+    stubQueue([
+      makeItem(),
+      makeItem({
+        id: 'r-9',
+        title: 'Arrival',
+        payload: { work_id: 'w-9', title: 'Arrival', year: 2016, medium: 'film' },
+      }),
+    ]);
+    renderPage();
+
+    await screen.findByRole('article', { name: 'Hades' });
+    expect(screen.getByText('2 to review')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Show medium' }), {
+      target: { value: 'film' },
+    });
+    expect(screen.getByRole('article', { name: 'Arrival' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Hades' })).toBeNull();
+    expect(screen.getByText('1 to review')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Show medium' }), {
+      target: { value: 'game' },
+    });
+    expect(screen.getByRole('article', { name: 'Hades' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Arrival' })).toBeNull();
+  });
+
   it('picks another candidate, or keeps an item unmatched', async () => {
     const { calls } = stubQueue([makeItem(), makeItem({ id: 'r-3', title: 'Celeste' })]);
     renderPage();

@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -398,4 +399,166 @@ def test_0012_clears_backlog_periods_and_keeps_hearts(
     assert state() == upgraded  # data only: nothing to restore
     command.upgrade(alembic_config, "0012")
     assert state() == upgraded
+    engine.dispose()
+
+
+def test_0013_adds_per_group_sort_and_keeps_the_user_s_weights(
+    alembic_config: Config, engine: Engine
+) -> None:
+    """Round 4 (S30 notes): the stored "Library order" gains the group sorts, the per-medium
+    weights and the rating slider; tuned weights and a user's own group sort stay; down undoes."""
+    import json
+
+    from sqlalchemy import text
+
+    from mediary.sorting.policy import SortPolicyConfig
+    from mediary.sorting.settings import load_sort_defaults
+
+    command.upgrade(alembic_config, "0012")
+    mine = {
+        "groups": [
+            {"key": "backlog", "label": "Backlog", "status": ["backlog"]},
+            {"key": "finished", "label": "Finished", "status": ["finished"]},
+        ],
+        "sort": [{"key": "score", "descending": False}],
+        "weights": {"length": 0.2, "priority": 1.5, "owned": 0.0},
+    }
+    with engine.begin() as connection:  # 0009 added "Library order"; the user tuned it
+        connection.execute(
+            text("UPDATE sort_policies SET config = :config WHERE name = 'Library order'"),
+            {"config": json.dumps(mine)},
+        )
+
+    command.upgrade(alembic_config, "head")
+    with engine.connect() as connection:
+        config = json.loads(
+            connection.execute(
+                text("SELECT config FROM sort_policies WHERE name = 'Library order'")
+            ).scalar_one()
+        )
+    policy = SortPolicyConfig.model_validate(config)  # the app reads it
+    assert config["weights"]["length"] == 0.2  # the user's tuning stays
+    assert config["quality_share"] == 0.5
+    assert set(config["medium_weights"]) == {"film", "book", "album"}
+    sorts = {group.key: group.sort for group in policy.groups}
+    assert sorts["backlog"] is None
+    assert [k.key.value for k in sorts["finished"] or ()] == ["hof", "rating"]
+    [seeded] = [spec for spec in load_sort_defaults().policy if spec.name == "Library order"]
+    seeded_config = seeded.config().model_dump(mode="json")
+    assert config["medium_weights"] == seeded_config["medium_weights"]
+    assert config["groups"][1]["sort"] == seeded_config["groups"][4]["sort"]
+
+    command.downgrade(alembic_config, "0012")
+    with engine.connect() as connection:
+        config = json.loads(
+            connection.execute(
+                text("SELECT config FROM sort_policies WHERE name = 'Library order'")
+            ).scalar_one()
+        )
+    assert "medium_weights" not in config and "quality_share" not in config
+    assert all("sort" not in group for group in config["groups"])
+    engine.dispose()
+
+
+def _owned_copy(connection: Any, platform_id: str) -> None:
+    """A WORK, its ENTRY and a COPY on `platform_id`, with foreign keys on (as the app has)."""
+    from sqlalchemy import text
+
+    connection.execute(text("PRAGMA foreign_keys=ON"))
+    stamp = "'2026-01-01', '2026-01-01'"
+    connection.execute(
+        text(
+            "INSERT INTO works (id, medium, original_title, release_precision, details,"
+            f" created_at, updated_at) VALUES ('{'w' * 32}', 'game', 'Hades', 'unknown', '{{}}',"
+            f" {stamp})"
+        )
+    )
+    connection.execute(
+        text(
+            "INSERT INTO entries (id, work_id, want, custom_fields, created_at, updated_at)"
+            f" VALUES ('{'e' * 32}', '{'w' * 32}', 'no', '{{}}', {stamp})"
+        )
+    )
+    connection.execute(
+        text(
+            "INSERT INTO copies (id, entry_id, platform_id, format, created_at, updated_at)"
+            f" VALUES ('{'f' * 32}', '{'e' * 32}', :platform, 'digital', {stamp})"
+        ),
+        {"platform": platform_id},
+    )
+
+
+def test_0014_recovers_from_a_run_that_added_the_columns_and_failed(
+    alembic_config: Config, engine: Engine
+) -> None:
+    """Round 4 retest: the first 0014 rebuilt `platforms` and failed on the foreign keys of the
+    owner's copies, leaving the two columns added at 0013. A re-run adds them again cleanly."""
+    from sqlalchemy import text
+
+    command.upgrade(alembic_config, "0013")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO platforms (id, name, created_at, updated_at)"
+                " VALUES (:id, 'Steam', '2026-01-01', '2026-01-01')"
+            ),
+            {"id": "a" * 32},
+        )
+        _owned_copy(connection, "a" * 32)
+        connection.execute(text("ALTER TABLE platforms ADD COLUMN media JSON"))
+        connection.execute(text("ALTER TABLE platforms ADD COLUMN format VARCHAR(8)"))
+
+    command.upgrade(alembic_config, "head")
+    with engine.connect() as connection:
+        media = connection.execute(
+            text("SELECT media FROM platforms WHERE name = 'Steam'")
+        ).scalar_one()
+        copies = connection.execute(text("SELECT count(*) FROM copies")).scalar_one()
+    assert media in ('["game"]', ["game"])
+    assert copies == 1
+    engine.dispose()
+
+
+def test_0014_marks_old_platforms_as_games_and_adds_the_other_formats(
+    alembic_config: Config, engine: Engine
+) -> None:
+    """Round 4 (S26 note 4): an old platform becomes a game one; the seeded formats arrive
+    with their media and format, the same as `platforms.toml`; down undoes it."""
+    import json
+
+    from sqlalchemy import text
+
+    from mediary.library.seed import default_platforms
+
+    command.upgrade(alembic_config, "0013")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO platforms (id, name, created_at, updated_at)"
+                " VALUES (:id, :name, '2026-01-01', '2026-01-01')"
+            ),
+            [{"id": "a" * 32, "name": "Steam"}, {"id": "b" * 32, "name": "DVD"}],
+        )
+        _owned_copy(connection, "a" * 32)  # a COPY points at Steam (the real database's case)
+
+    command.upgrade(alembic_config, "head")
+    with engine.connect() as connection:
+        rows = {
+            name: (json.loads(media) if isinstance(media, str) else media, fmt)
+            for name, media, fmt in connection.execute(
+                text("SELECT name, media, format FROM platforms")
+            )
+        }
+    assert rows["Steam"] == (["game"], None)
+    assert rows["DVD"] == (["game"], None)  # it existed: left as a game platform, not doubled
+    for seeded in default_platforms():
+        if seeded.media != ("game",) and seeded.name != "DVD":
+            media = [m.value for m in seeded.media]
+            fmt = None if seeded.format is None else seeded.format.value
+            assert rows[seeded.name] == (media, fmt), seeded.name
+
+    command.downgrade(alembic_config, "0013")
+    with engine.connect() as connection:
+        names = set(connection.execute(text("SELECT name FROM platforms")).scalars())
+    assert names == {"Steam", "DVD"}
     engine.dispose()

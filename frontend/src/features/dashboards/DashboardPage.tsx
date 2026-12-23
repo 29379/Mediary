@@ -6,7 +6,7 @@ import { useStoredState } from '../../shared/ui/useStoredState.ts';
 import { MediumSelect } from '../library/index.ts';
 import { usePeriods, useWidget, type DashboardScope } from './dashboardsApi.ts';
 import { useDashboardMedium } from './medium.ts';
-import { ALL_LABELS, MODE_LABELS, playedChoices, releaseChoices } from './scope.ts';
+import { ALL_LABELS, modeLabel, playedChoices, releaseChoices } from './scope.ts';
 import {
   CountsWidget,
   DistributionsWidget,
@@ -62,7 +62,7 @@ export function DashboardPage() {
                   setPeriod(null);
                 }}
               >
-                {MODE_LABELS[m]}
+                {modeLabel(m, medium)}
               </button>
             ))}
           </div>

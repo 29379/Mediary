@@ -22,7 +22,7 @@ class SteamClient:
     def disabled_reason(self) -> str | None:
         return None
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
         """Store search hits, each completed with its `appdetails` (one request per hit)."""
         settings = self._settings
         params = {"term": query, "l": settings.language, "cc": settings.country}
@@ -81,7 +81,8 @@ def _covers(
         )
         for image in settings.images
     ]
-    covers = header + built if settings.header_position == "first" else built + header
+    rank = {kind: index for index, kind in enumerate(settings.order)}
+    covers = sorted(header + built, key=lambda cover: rank.get(cover.kind, len(rank)))
     screenshots = app.get("screenshots", [])[: settings.max_screenshots]
     covers.extend(CoverCandidate(shot["path_full"], SOURCE, "screenshot") for shot in screenshots)
     return tuple(covers)

@@ -39,7 +39,17 @@ export const SORT_FIELD_LABELS: Record<SortField, string> = {
   release_year: 'Release year',
   finish_date: 'Finish date',
   added_date: 'Added date',
+  priority: 'Priority',
+  hof: 'Hall of fame (🏆, ❤️)',
+  rating: 'Rating (quality / enjoyment)',
 };
+
+/** Whether the policy sorts anything by the RATING key, which the quality / enjoyment slider
+ * tips (round 4, S30 notes). */
+export function usesRating(config: SortPolicyConfig): boolean {
+  const keys = [...config.sort, ...config.groups.flatMap((rule) => rule.sort ?? [])];
+  return keys.some((key) => key.key === 'rating');
+}
 
 export interface WeightSlider {
   readonly key: keyof ScoreWeights;
@@ -132,6 +142,7 @@ function canonicalRule(rule: GroupRule): GroupRule {
     status: rule.status ?? null,
     unreleased: rule.unreleased ?? null,
     pinned: rule.pinned ?? null,
+    sort: rule.sort?.map((key) => ({ key: key.key, descending: key.descending })) ?? null,
   };
 }
 
@@ -142,6 +153,7 @@ function canonical(draft: PolicyDraft): string {
     groups: groups.map(canonicalRule),
     sort: sort.map((key) => ({ key: key.key, descending: key.descending })),
     weights: { length: weights.length, priority: weights.priority, owned: weights.owned },
+    quality_share: draft.config.quality_share ?? 0.5,
   });
 }
 

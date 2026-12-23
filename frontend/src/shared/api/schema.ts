@@ -648,7 +648,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Platforms */
+    /**
+     * List Platforms
+     * @description Every PLATFORM, or only those for `medium` (round 4: films get film formats).
+     */
     get: operations['list_platforms_api_platforms_get'];
     put?: never;
     post?: never;
@@ -2226,6 +2229,8 @@ export interface components {
       unreleased?: boolean | null;
       /** Pinned */
       pinned?: boolean | null;
+      /** Sort */
+      sort?: components['schemas']['SortKey'][] | null;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -2664,6 +2669,9 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+      /** Media */
+      media: components['schemas']['Medium'][];
+      format: components['schemas']['CopyFormat'] | null;
     };
     /** PolicyIn */
     PolicyIn: {
@@ -3497,7 +3505,16 @@ export interface components {
      * @enum {string}
      */
     SortField:
-      'score' | 'quality' | 'enjoyment' | 'title' | 'release_year' | 'finish_date' | 'added_date';
+      | 'score'
+      | 'quality'
+      | 'enjoyment'
+      | 'title'
+      | 'release_year'
+      | 'finish_date'
+      | 'added_date'
+      | 'priority'
+      | 'hof'
+      | 'rating';
     /** SortKey */
     SortKey: {
       key: components['schemas']['SortField'];
@@ -3517,6 +3534,15 @@ export interface components {
       /** Sort */
       sort: components['schemas']['SortKey'][];
       weights: components['schemas']['ScoreWeights'];
+      /** Medium Weights */
+      medium_weights?: {
+        [key: string]: components['schemas']['ScoreWeights'];
+      };
+      /**
+       * Quality Share
+       * @default 0.5
+       */
+      quality_share: number;
     };
     /** SpreadsheetImport */
     SpreadsheetImport: {
@@ -5071,7 +5097,9 @@ export interface operations {
   };
   list_platforms_api_platforms_get: {
     parameters: {
-      query?: never;
+      query?: {
+        medium?: components['schemas']['Medium'] | null;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -5085,6 +5113,15 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['PlatformOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

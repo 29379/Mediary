@@ -9,6 +9,11 @@ alpha_background = [0, 0, 0]
 formats = ["JPEG", "PNG", "WEBP", "GIF", "AVIF"]
 # An image with more pixels than this is refused before it is decoded (decompression bombs).
 max_pixels = 50_000_000
+# A manual crop box larger than the image (zoomed out, round 4, K.3) is padded with a blurred,
+# darkened copy of the image: the blur radius as a share of the output's long side, and the
+# brightness of that copy (1 = unchanged).
+padding_blur = 0.04
+padding_brightness = 0.55
 
 [autocrop]
 # A source within this relative difference of the target ratio is only resized.
@@ -57,10 +62,16 @@ margin = 0.08
 # COVER CANDIDATES per MEDIUM: SOURCE names in order. Only sources the WORK has an ID for are asked
 # (IDs come from enrichment); each source lists its own images in its own order.
 sources = { game = ["steam", "rawg", "wikidata"], film = ["tmdb_movie", "wikidata"] }
+# Candidate kinds that always land in COVERS TO CHECK, however well they crop: RAWG's
+# background and every screenshot are often in-game shots, not box art (round 4, K.3).
+check_kinds = ["background", "screenshot"]
 # A downloaded or uploaded image larger than this is refused (bytes); a download stops there.
 max_image_bytes = 25_000_000
 # A manual crop box may differ from the MEDIUM's ratio by this fraction (pixel rounding).
 manual_ratio_tolerance = 0.02
+# A manual crop box may reach past the image (padding) up to this many times the image's width
+# and height; the crop editor's lowest zoom (33 %) stays inside it (round 4, K.3).
+manual_max_zoom_out = 3.0
 # Hosts each SOURCE's images may come from (https only; every redirect hop is checked too).
 # ".example.com" also allows its subdomains. A new SOURCE's image CDN must be added here.
 [pipeline.image_hosts]

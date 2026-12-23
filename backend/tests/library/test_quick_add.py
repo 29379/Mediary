@@ -43,7 +43,7 @@ class FakeSource:
     def disabled_reason(self) -> str | None:
         return None
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
         self.searches.append(query)
         return [c for c in self.hits if c.title == query][:limit]
 

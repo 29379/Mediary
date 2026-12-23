@@ -28,7 +28,13 @@ class DefaultPolicy(SortPolicyConfig):
     default_for: tuple[PolicyScope, ...] = ()
 
     def config(self) -> SortPolicyConfig:
-        return SortPolicyConfig(groups=self.groups, sort=self.sort, weights=self.weights)
+        return SortPolicyConfig(
+            groups=self.groups,
+            sort=self.sort,
+            weights=self.weights,
+            medium_weights=self.medium_weights,
+            quality_share=self.quality_share,
+        )
 
 
 class SortDefaults(BaseModel):

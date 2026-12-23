@@ -56,6 +56,16 @@ describe('CropEditor', () => {
     expect(onCrop).toHaveBeenCalledWith([180, 0, 1620, 1080]);
   });
 
+  it('zooms out past the image to pad the cover (round 4, K.3)', () => {
+    const { onCrop } = renderEditor();
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Zoom' }), { target: { value: '50' } });
+    expect(screen.getByTestId('crop-zoom')).toHaveTextContent('50 %');
+    fireEvent.click(screen.getByRole('button', { name: 'Crop' }));
+
+    expect(onCrop).toHaveBeenCalledWith([-480, -540, 2400, 1620]);
+  });
+
   it('cancels on Escape or Cancel', () => {
     const { onCancel } = renderEditor();
 

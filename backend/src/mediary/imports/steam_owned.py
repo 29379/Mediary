@@ -200,7 +200,7 @@ class _Run:
     def _platform(self, name: str) -> Platform:
         platform = self.db.scalar(select(Platform).where(Platform.name == name))
         if platform is None:
-            platform = Platform(name=name)
+            platform = Platform(name=name, media=[Medium.GAME.value])
             self.db.add(platform)
             self.db.flush()
             self.report.count(f"platform {name} added")

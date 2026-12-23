@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { LibraryItem, LibraryOut } from '../../shared/api/client.ts';
 import { makeItem } from './__fixtures__/library.ts';
-import { deferOrder } from './deferredOrder.ts';
+import { deferOrder, movedHint } from './deferredOrder.ts';
 
 const [A, B, C, D, E] = ['A', 'B', 'C', 'D', 'E'].map((title) => makeItem({ title })) as [
   LibraryItem,
@@ -52,7 +52,7 @@ describe('deferOrder', () => {
     const { library: shown, moved } = deferOrder(BEFORE, next, new Set([B.entry_id]));
     expect(layout(shown)).toEqual({ 'in_progress (1)': 'E', 'backlog (4)': 'ABCD' });
     expect(shown.groups[1]?.items[1]?.priority).toBe(9);
-    expect([...moved]).toEqual([B.entry_id]);
+    expect([...moved]).toEqual([[B.entry_id, null]]);
   });
 
   it('keeps a row whose status changed in its old group, with the server counts', () => {
@@ -65,7 +65,9 @@ describe('deferOrder', () => {
       'finished (1)': '',
     });
     expect(shown.groups[1]?.items[2]?.status).toBe('finished');
-    expect(moved.size).toBe(1);
+    // Round 4 (S26.1): the held row says which group Re-sort moves it to.
+    expect([...moved]).toEqual([[C.entry_id, 'finished']]);
+    expect(movedHint('finished')).toBe('Edited: moves to finished on Re-sort');
   });
 
   it('keeps a group the edit emptied, with a zero count', () => {
@@ -86,13 +88,21 @@ describe('deferOrder', () => {
     expect(moved.size).toBe(0);
   });
 
+  it('counts only the held rows really out of place when several share a group (K.20)', () => {
+    // A was edited and sorts last now; C was edited too but the server keeps it after B.
+    const next = library({ in_progress: [E], backlog: [B, C, D, A] });
+    const { library: shown, moved } = deferOrder(BEFORE, next, new Set([A.entry_id, C.entry_id]));
+    expect(layout(shown)).toEqual({ 'in_progress (1)': 'E', 'backlog (4)': 'ABCD' });
+    expect([...moved.keys()]).toEqual([A.entry_id]);
+  });
+
   it('lets the other rows follow the server, and drops a held row that is gone', () => {
     const F = makeItem({ title: 'F' });
     const next = library({ in_progress: [E], backlog: [F, D, C, A] });
     const { library: shown, moved } = deferOrder(BEFORE, next, new Set([A.entry_id, B.entry_id]));
     // A stays first (nothing before it), B is deleted; the rest is the server's order.
     expect(layout(shown)).toEqual({ 'in_progress (1)': 'E', 'backlog (4)': 'AFDC' });
-    expect([...moved]).toEqual([A.entry_id]);
+    expect([...moved.keys()]).toEqual([A.entry_id]);
   });
 
   it('applies the server order once the rows are let go (Re-sort)', () => {

@@ -11,7 +11,7 @@ from mediary.imports.links import ImportLink
 from mediary.imports.spreadsheet import import_spreadsheet, run_import
 from mediary.library.enums import DatePrecision, PeriodKind, Status
 from mediary.library.models import Entry, EntrySession, ImportedScore, Period, Platform, Work
-from mediary.library.seed import seed_platforms
+from mediary.library.seed import default_platform_names, seed_platforms
 
 
 @pytest.fixture
@@ -62,7 +62,8 @@ def test_import_creates_the_library(sessions: sessionmaker[Session], book: Path)
     with sessions() as db:
         assert _count(db, Work) == 7
         assert _count(db, ImportLink) == 9
-        assert _count(db, Platform) == 8  # "PC " is "PC"; no platform was added
+        # "PC " is "PC"; no platform was added to the seeded ones.
+        assert _count(db, Platform) == len(default_platform_names())
 
         skyrim = _work(db, "Skyrim")
         assert skyrim.release_date == date(2011, 1, 1)

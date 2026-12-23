@@ -341,6 +341,55 @@ describe('LibraryPage', () => {
     expect(screen.queryByRole('button', { name: /Re-sort/ })).not.toBeInTheDocument();
   });
 
+  it('tips the rating sort toward quality with the toolbar slider (round 4, S30)', async () => {
+    const rated = {
+      ...POLICY,
+      id: 'p-lib',
+      name: 'Library order',
+      config: {
+        ...POLICY.config,
+        groups: [
+          ...POLICY.config.groups,
+          {
+            key: 'finished',
+            label: 'Finished',
+            status: ['finished' as const],
+            sort: [
+              { key: 'hof' as const, descending: false },
+              { key: 'rating' as const, descending: true },
+            ],
+          },
+        ],
+        quality_share: 0.5,
+      },
+    };
+    const { calls } = stubApi({
+      'GET /api/library': { ...LIBRARY, policy_id: 'p-lib', policy_name: 'Library order' },
+      'GET /api/sort-policies': [POLICY, rated],
+      'PATCH /api/sort-policies/*': rated,
+    });
+    renderPage();
+    const slider = await screen.findByRole('slider', { name: 'Quality share of the rating' });
+    expect(screen.getByTestId('quality-share')).toHaveTextContent('equal');
+
+    fireEvent.change(slider, { target: { value: '70' } });
+    expect(screen.getByTestId('quality-share')).toHaveTextContent('70 % quality');
+    fireEvent.pointerUp(slider);
+
+    await waitFor(() => {
+      expect(writes(calls).map((call) => call.path)).toEqual(['/api/sort-policies/p-lib']);
+    });
+    const body = writes(calls)[0]?.body as { config: { quality_share: number } };
+    expect(body.config.quality_share).toBe(0.7);
+  });
+
+  it('hides the rating slider when the policy sorts by no rating', async () => {
+    stubApi();
+    renderPage();
+    await screen.findByText(/sorted by/);
+    expect(screen.queryByRole('slider', { name: /Quality share/ })).not.toBeInTheDocument();
+  });
+
   it('pins a row', async () => {
     stubViewport(1280);
     const { calls } = stubApi();

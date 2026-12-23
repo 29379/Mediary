@@ -70,6 +70,10 @@ class LastSessionError(ValueError):
     """An ENTRY always keeps at least one SESSION."""
 
 
+class PlatformMediumError(ValueError):
+    """A PLATFORM of another MEDIUM (a Blu-ray for a game; round 4, S26 note 4)."""
+
+
 # --- Reference data --------------------------------------------------------------------------
 
 
@@ -115,8 +119,10 @@ def prune_empty_yearly_periods(db: Session) -> int:
     return len(empty)
 
 
-def list_platforms(db: Session) -> list[Platform]:
-    return list(db.scalars(select(Platform).order_by(Platform.name)))
+def list_platforms(db: Session, medium: Medium | None = None) -> list[Platform]:
+    """Every PLATFORM by name, or those for one MEDIUM."""
+    rows = db.scalars(select(Platform).order_by(Platform.name))
+    return [platform for platform in rows if medium is None or platform.fits(medium)]
 
 
 def _get[T](db: Session, model: type[T], record_id: uuid.UUID, label: str) -> T:
@@ -369,7 +375,9 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
     if "platform_id" in changes:
         platform_id = changes["platform_id"]
         session.platform = (
-            None if platform_id is None else _get(db, Platform, platform_id, "platform")
+            None
+            if platform_id is None
+            else _platform_for(db, platform_id, session.entry.work.medium)
         )
     if "period_id" in changes:
         period_id = changes["period_id"]
@@ -417,9 +425,17 @@ def get_copy(db: Session, copy_id: uuid.UUID) -> Copy:
     return _get(db, Copy, copy_id, "copy")
 
 
-def add_copy(db: Session, entry: Entry, platform_id: uuid.UUID, fmt: CopyFormat) -> Copy:
+def _platform_for(db: Session, platform_id: uuid.UUID, medium: Medium) -> Platform:
     platform = _get(db, Platform, platform_id, "platform")
-    copy = Copy(entry=entry, platform=platform, format=fmt)
+    if not platform.fits(medium):
+        raise PlatformMediumError(f"{platform.name} is not a platform for {medium.value}s")
+    return platform
+
+
+def add_copy(db: Session, entry: Entry, platform_id: uuid.UUID, fmt: CopyFormat) -> Copy:
+    """A new COPY. A PLATFORM that implies its format (a Blu-ray is physical) sets it."""
+    platform = _platform_for(db, platform_id, entry.work.medium)
+    copy = Copy(entry=entry, platform=platform, format=platform.format or fmt)
     db.add(copy)
     db.flush()
     return copy
@@ -429,9 +445,11 @@ def update_copy(
     db: Session, copy: Copy, platform_id: uuid.UUID | None, fmt: CopyFormat | None
 ) -> Copy:
     if platform_id is not None:
-        copy.platform = _get(db, Platform, platform_id, "platform")
+        copy.platform = _platform_for(db, platform_id, copy.entry.work.medium)
     if fmt is not None:
         copy.format = fmt
+    if copy.platform.format is not None:
+        copy.format = copy.platform.format
     db.flush()
     return copy
 

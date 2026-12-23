@@ -106,6 +106,19 @@ export function itemMedium(importer: string, payload: Raw): Medium | null {
   return known ? (known.key as Medium) : (IMPORTER_MEDIUM[importer] ?? null);
 }
 
+/** The review filter's choice: one MEDIUM or every item. */
+export type MediumFilter = Medium | 'all';
+
+/** The items of one MEDIUM (an item of unknown medium shows only under "all"). */
+export function itemsOfMedium<T extends { importer: string; payload: Raw }>(
+  items: readonly T[],
+  filter: MediumFilter,
+): T[] {
+  return filter === 'all'
+    ? [...items]
+    : items.filter((item) => itemMedium(item.importer, item.payload) === filter);
+}
+
 /** "(2019)" from a review item's payload, when it has a year. */
 export function payloadYear(payload: Raw): number | null {
   return number(payload, 'year');

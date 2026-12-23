@@ -36,7 +36,7 @@ class SteamStub:
     name = "steam"
     disabled_reason = None
 
-    def search(self, query: str, limit: int = 5) -> list[WorkCandidate]:
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
         return []
 
     def details(self, source_id: str) -> WorkCandidate:
@@ -165,6 +165,11 @@ def test_upload_files_recrop_reject_and_to_check(
     assert app_client.get(cover["original"]).content == png("red", (1600, 600))
 
     assert app_client.post(f"{base}/recrop", json={"box": [0, 0, 600, 600]}).status_code == 422
+    # Round 4 (K.3): a zoomed-out box may reach past the image, within 3x, but must overlap it.
+    for box in ([1700, 0, 2500, 600], [0, -1800, 3200, 600]):
+        assert app_client.post(f"{base}/recrop", json={"box": box}).status_code == 422
+    padded = app_client.post(f"{base}/recrop", json={"box": [-200, -450, 1800, 1050]})
+    assert run_job(app_client, padded)["result"]["cover_id"] == cover_id
     recrop = run_job(app_client, app_client.post(f"{base}/recrop", json={"box": [0, 0, 800, 600]}))
     assert recrop["result"]["cover_id"] == cover_id
     assert app_client.get("/api/covers/to-check").json() == []

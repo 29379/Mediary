@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ZOOM_MAX,
   centerBox,
   clamp,
   dragBox,
@@ -8,7 +9,9 @@ import {
   nudgeBox,
   nudgeStep,
   shiftBox,
+  stageArea,
   toDisplay,
+  zoomBox,
   type Box,
 } from './cropBox.ts';
 
@@ -73,6 +76,41 @@ describe('moving the box', () => {
     expect(clamp(5, 0, 3)).toBe(3);
     expect(clamp(-1, 0, 3)).toBe(0);
     expect(clamp(2, 0, 3)).toBe(2);
+  });
+});
+
+describe('zoom (round 4, K.3)', () => {
+  it('shrinks the box when zooming in, keeping its centre', () => {
+    expect(zoomBox([240, 0, 1680, 1080], 2, 1920, 1080, 4 / 3)).toEqual([600, 270, 1320, 810]);
+  });
+
+  it('grows the box past the image when zooming out, still covering it', () => {
+    const out = zoomBox([240, 0, 1680, 1080], 0.5, 1920, 1080, 4 / 3);
+    expect(out).toEqual([-480, -540, 2400, 1620]);
+    // A padded box moves, but never off the image: the image stays inside it.
+    expect(shiftBox(out, 5000, -5000, 1920, 1080)).toEqual([0, -1080, 2880, 1080]);
+  });
+
+  it('keeps the zoom within its limits', () => {
+    const smallest = zoomBox([240, 0, 1680, 1080], 100, 1920, 1080, 4 / 3);
+    expect(smallest[2] - smallest[0]).toBe(1440 / ZOOM_MAX);
+    const largest = zoomBox([240, 0, 1680, 1080], 0.01, 1920, 1080, 4 / 3);
+    expect(largest[2] - largest[0]).toBe(1440 * 3);
+  });
+
+  it('sizes the stage to the image and the box together', () => {
+    expect(stageArea([240, 0, 1680, 1080], 1920, 1080)).toEqual({
+      offsetX: 0,
+      offsetY: 0,
+      width: 1920,
+      height: 1080,
+    });
+    expect(stageArea([-480, -540, 2400, 1620], 1920, 1080)).toEqual({
+      offsetX: 480,
+      offsetY: 540,
+      width: 2880,
+      height: 2160,
+    });
   });
 });
 

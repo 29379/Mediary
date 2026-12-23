@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 
 import type { CountRow, DistributionsOut } from '../../shared/api/client.ts';
 import { DataTable, EChart, useChartTokens } from '../../shared/charts/index.ts';
-import { STATUS_LABELS, formatNumber } from '../library/index.ts';
+import { PLAYED_VERB, STATUS_LABELS, formatNumber } from '../library/index.ts';
 import {
   countsOption,
   distributionsOption,
@@ -69,7 +69,8 @@ export function CountsWidget({ scope }: { scope: DashboardScope }) {
         <>
           {data.backlog !== null && data.backlog !== undefined && (
             <p className="dash-note muted">
-              Backlog: {formatNumber(data.backlog)} not played yet (no period, so not in the chart)
+              Backlog: {formatNumber(data.backlog)} not {PLAYED_VERB[scope.medium]} yet (no period,
+              so not in the chart)
             </p>
           )}
           <CountsChart rows={data.rows} />
@@ -207,7 +208,7 @@ export function TopByYearWidget({ scope }: { scope: DashboardScope }) {
     <WidgetCard title="Top per release year" query={query} wide>
       {(data) =>
         data.years.length === 0 ? (
-          <p className="muted">Nothing played in this scope yet.</p>
+          <p className="muted">Nothing {PLAYED_VERB[scope.medium]} in this scope yet.</p>
         ) : (
           <div className="dash-years">
             {[...data.years].reverse().map((year) => (

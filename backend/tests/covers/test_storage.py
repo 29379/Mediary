@@ -142,3 +142,20 @@ def test_render_crops_then_resizes() -> None:
 
     assert result.size == (40, 30)
     assert result.getpixel((20, 15)) == (255, 255, 255)
+
+
+def test_a_box_past_the_image_is_padded_with_a_dark_blurred_copy() -> None:
+    """Round 4 (K.3): zoomed out, the whole image fits and the margin is filled, not black."""
+    image = Image.new("RGB", (300, 400), (200, 40, 40))  # a portrait cover into 4:3
+    padded = render(image, (-250, 0, 550, 600), (400, 300), blur=0.04, brightness=0.5)
+
+    assert padded.size == (400, 300)
+    assert padded.getpixel((200, 150)) == (200, 40, 40)  # the image itself, unchanged
+    edge = padded.getpixel((5, 150))
+    assert isinstance(edge, tuple)
+    assert edge != (0, 0, 0) and edge[0] < 200  # a darkened copy, not black or the original
+
+
+def test_a_box_inside_the_image_is_a_plain_crop() -> None:
+    image = Image.new("RGB", (800, 600), "blue")
+    assert render(image, (0, 0, 800, 600), (400, 300)).getpixel((0, 0)) == (0, 0, 255)
