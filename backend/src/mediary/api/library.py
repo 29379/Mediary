@@ -41,7 +41,7 @@ class WantBriefOut(BaseModel):
     """A want line as the table shows it (stage 31)."""
 
     platform: str
-    format: CopyFormat
+    format: CopyFormat | None  # None = "Either" (any platform, any format)
 
 
 class LibraryItemOut(BaseModel):

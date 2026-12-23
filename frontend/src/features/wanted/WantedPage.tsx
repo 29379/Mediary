@@ -14,7 +14,14 @@ import {
 } from '../../shared/api/client.ts';
 import { PLATFORMS_KEY, WANTED_KEY } from '../../shared/api/queryKeys.ts';
 import { useStoredState } from '../../shared/ui/useStoredState.ts';
-import { COVER_RATIO, ENABLED_MEDIA, FORMAT_LABELS, NONE, mediumLabel } from '../library/index.ts';
+import {
+  COVER_RATIO,
+  EITHER,
+  ENABLED_MEDIA,
+  FORMAT_LABELS,
+  NONE,
+  mediumLabel,
+} from '../library/index.ts';
 import {
   DRM_LABELS,
   NO_FILTERS,
@@ -65,7 +72,7 @@ function WantedRow({ row }: { row: WantedOut }) {
         {row.release_year !== null && <span className="muted"> ({row.release_year})</span>}
       </td>
       <td>{row.platform_name}</td>
-      <td>{FORMAT_LABELS[row.format]}</td>
+      <td>{row.format ? FORMAT_LABELS[row.format] : EITHER}</td>
       <td>{row.drm_free ? 'DRM-free' : ''}</td>
       <td className="numeric">{row.priority ?? NONE}</td>
     </tr>

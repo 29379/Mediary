@@ -348,6 +348,7 @@ describe('EntryPage', () => {
           id: 'w-1',
           platform_id: 'pl-gog',
           platform_name: 'GOG',
+          platform_kind: 'store',
           format: 'digital',
           drm_free: true,
         },
@@ -360,36 +361,37 @@ describe('EntryPage', () => {
     });
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: 'Details' }));
-    await screen.findAllByRole('option', { name: 'Switch' });
+    await screen.findAllByRole('option', { name: 'Switch (Physical)' });
     // Round 4 (S26 note 4): a game is offered game platforms only; stage 31: never hardware.
-    expect(screen.queryByRole('option', { name: 'Blu-ray' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'DualSense' })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'New copy platform' }), {
-      target: { value: 'pl-switch' },
-    });
-    fireEvent.change(screen.getByRole('combobox', { name: 'New copy format' }), {
-      target: { value: 'physical' },
-    });
+    expect(screen.queryByRole('option', { name: /Blu-ray/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /DualSense/ })).not.toBeInTheDocument();
+    // 23/12/2026: no format picker; the platform implies it. A copy is never "Either".
+    expect(screen.queryByRole('combobox', { name: 'New copy format' })).not.toBeInTheDocument();
+    const copyPicker = screen.getByRole('combobox', { name: 'New copy platform' });
+    expect(within(copyPicker).queryByRole('option', { name: 'Either' })).not.toBeInTheDocument();
+    fireEvent.change(copyPicker, { target: { value: 'pl-switch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add copy' }));
     await waitFor(() => {
       expect(writes(calls)).toHaveLength(1);
     });
 
+    // Want: the same platforms plus "No" and "Either"; picking one adds a line.
     const want = screen.getByRole('region', { name: 'Want' });
-    expect(within(want).getByText('Not wanted.')).toBeInTheDocument();
-    fireEvent.change(within(want).getByRole('combobox', { name: 'New want line platform' }), {
-      target: { value: 'pl-gog' },
-    });
-    // A store implies digital: the format is shown, not picked.
-    expect(within(want).getByLabelText('New want line format')).toHaveTextContent('Digital');
-    fireEvent.click(within(want).getByRole('button', { name: 'Add want line' }));
+    const picker = within(want).getByRole('combobox', { name: 'Want' });
+    expect(picker).toHaveDisplayValue('No');
+    expect(within(picker).getByRole('option', { name: 'Either' })).toBeInTheDocument();
+    expect(within(picker).getByRole('option', { name: 'GOG (Digital)' })).toBeInTheDocument();
+    fireEvent.change(picker, { target: { value: 'pl-gog' } });
     expect(await within(want).findByText('DRM-free')).toBeInTheDocument();
-    fireEvent.click(within(want).getByRole('button', { name: 'Remove' }));
-    expect(await within(want).findByText('Not wanted.')).toBeInTheDocument();
+    // Picking "No" on a line removes it.
+    fireEvent.change(within(want).getByRole('combobox', { name: 'Want GOG' }), {
+      target: { value: '' },
+    });
+    expect(await within(want).findByRole('combobox', { name: 'Want' })).toHaveDisplayValue('No');
 
     expect(writes(calls).map((call) => [call.method, call.path, call.body])).toEqual([
-      ['POST', '/api/entries/e-1/copies', { platform_id: 'pl-switch', format: 'physical' }],
-      ['POST', '/api/entries/e-1/want-lines', { platform_id: 'pl-gog', format: 'digital' }],
+      ['POST', '/api/entries/e-1/copies', { platform_id: 'pl-switch' }],
+      ['POST', '/api/entries/e-1/want-lines', { platform_id: 'pl-gog' }],
       ['DELETE', '/api/want-lines/w-1', undefined],
     ]);
   });

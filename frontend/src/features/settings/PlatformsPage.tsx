@@ -26,6 +26,7 @@ import {
   KIND_ORDER,
   deleteBlockedReason,
   groupByKind,
+  hasFormat,
   toggleMedium,
   usageText,
 } from './platformsList.ts';
@@ -35,6 +36,7 @@ const MEDIA: readonly { medium: Medium; label: string }[] = MEDIUM_CHIPS.flatMap
   chip.key === 'all' ? [] : [{ medium: chip.key, label: chip.label }],
 );
 const HARDWARE_STATES: readonly HardwareState[] = ['owned', 'wanted'];
+const FORMATS: readonly CopyFormat[] = ['physical', 'digital'];
 
 function usePlatformList() {
   return useQuery({
@@ -86,6 +88,35 @@ function NameInput({
   );
 }
 
+function FormatSelect({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: CopyFormat;
+  disabled: boolean;
+  onChange: (format: CopyFormat) => void;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => {
+        onChange(event.target.value as CopyFormat);
+      }}
+    >
+      {FORMATS.map((format) => (
+        <option key={format} value={format}>
+          {FORMAT_LABELS[format]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function PlatformRow({
   platform,
   pending,
@@ -116,7 +147,9 @@ function PlatformRow({
           value={platform.kind}
           disabled={pending}
           onChange={(event) => {
-            patch({ kind: event.target.value as PlatformKind });
+            const kind = event.target.value as PlatformKind;
+            // A platform or format always implies a format: keep the current one, or physical.
+            patch(hasFormat(kind) ? { kind, format: platform.format ?? 'physical' } : { kind });
           }}
         >
           {KIND_ORDER.map((kind) => (
@@ -145,18 +178,18 @@ function PlatformRow({
         </fieldset>
       </td>
       <td>
-        <select
-          aria-label={`Format of ${name}`}
-          value={platform.format ?? ''}
-          disabled={pending || platform.kind === 'store'}
-          onChange={(event) => {
-            patch({ format: (event.target.value || null) as CopyFormat | null });
-          }}
-        >
-          <option value="">Picked per copy</option>
-          <option value="physical">{FORMAT_LABELS.physical}</option>
-          <option value="digital">{FORMAT_LABELS.digital}</option>
-        </select>
+        {hasFormat(platform.kind) ? (
+          <FormatSelect
+            label={`Format of ${name}`}
+            value={platform.format ?? 'physical'}
+            disabled={pending || platform.kind === 'store'}
+            onChange={(format) => {
+              patch({ format });
+            }}
+          />
+        ) : (
+          <span className="muted">—</span>
+        )}
       </td>
       <td>
         {platform.kind === 'store' && (
@@ -208,6 +241,7 @@ function PlatformRow({
 function AddPlatform({ pending, add }: { pending: boolean; add: (body: PlatformIn) => void }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<PlatformKind>('platform');
+  const [format, setFormat] = useState<CopyFormat>('physical');
   return (
     <form
       className="add-platform"
@@ -215,7 +249,7 @@ function AddPlatform({ pending, add }: { pending: boolean; add: (body: PlatformI
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim() !== '') {
-          add({ name: name.trim(), kind, media: [], drm_free: false });
+          add({ name: name.trim(), kind, media: [], format, drm_free: false });
           setName('');
         }
       }}
@@ -242,6 +276,14 @@ function AddPlatform({ pending, add }: { pending: boolean; add: (body: PlatformI
           </option>
         ))}
       </select>
+      {hasFormat(kind) && (
+        <FormatSelect
+          label="New platform format"
+          value={kind === 'store' ? 'digital' : format}
+          disabled={kind === 'store'}
+          onChange={setFormat}
+        />
+      )}
       <button type="submit" disabled={pending || name.trim() === ''}>
         Add
       </button>
@@ -269,8 +311,10 @@ export function PlatformsPage() {
       <h1>Platforms</h1>
       <p className="muted hint">
         Where copies, sessions and want lines live. Media decide which entries can pick a platform
-        (none ticked = any); a format a platform implies is set on its copies. Stores imply digital.
-        A platform in use can't be deleted: move its copies, sessions and want lines first.
+        (none ticked = any). Every platform implies physical or digital (a 3DS copy is a cartridge,
+        a digital PC game is on a store); stores are always digital. Either is the want-only
+        &quot;any platform&quot; choice. A platform in use can't be deleted: move its copies,
+        sessions and want lines first.
       </p>
       <AddPlatform
         pending={pending}

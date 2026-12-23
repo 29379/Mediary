@@ -1,15 +1,16 @@
 """WANT lines and the Wanted listing (stage 31, ADR-0004; README §5).
 
-A want line is ENTRY + PLATFORM + physical | digital, like a COPY. No lines = not wanted;
-"either" = two lines. Lines follow the COPY rules: only a PLATFORM of the ENTRY's MEDIUM (never
-hardware), and a PLATFORM that implies a format sets it. Functions flush; the caller commits.
+A want line is ENTRY + PLATFORM, like a COPY; the PLATFORM implies its format (3DS physical,
+Steam digital). No lines = not wanted; a line on the "Either" PLATFORM (kind any) = any platform,
+any format (23/12/2026). Lines follow the COPY rules otherwise: only a PLATFORM of the ENTRY's
+MEDIUM, never hardware. Functions flush; the caller commits.
 """
 
 import uuid
 from dataclasses import dataclass
 from enum import StrEnum
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from mediary.covers.models import Cover
@@ -22,8 +23,7 @@ from mediary.preferences.service import display_title, load_preferences
 
 
 class WantLineExistsError(ValueError):
-    """The ENTRY already wants this PLATFORM in this format (unique per ENTRY + PLATFORM +
-    format)."""
+    """The ENTRY already wants this PLATFORM (unique per ENTRY + PLATFORM)."""
 
 
 class WantedSort(StrEnum):
@@ -39,40 +39,31 @@ def get_want_line(db: Session, line_id: uuid.UUID) -> WantLine:
 
 
 def _check_free(
-    db: Session, entry_id: uuid.UUID, platform: Platform, fmt: CopyFormat, own: uuid.UUID | None
+    db: Session, entry_id: uuid.UUID, platform: Platform, own: uuid.UUID | None
 ) -> None:
     taken = db.scalar(
         select(WantLine.id).where(
-            WantLine.entry_id == entry_id,
-            WantLine.platform_id == platform.id,
-            WantLine.format == fmt,
+            WantLine.entry_id == entry_id, WantLine.platform_id == platform.id
         )
     )
     if taken is not None and taken != own:
-        raise WantLineExistsError(f"already wanted {fmt.value} on {platform.name}")
+        raise WantLineExistsError(f"already wanted on {platform.name}")
 
 
-def add_want_line(db: Session, entry: Entry, platform_id: uuid.UUID, fmt: CopyFormat) -> WantLine:
-    platform = platform_for(db, platform_id, entry.work.medium)
-    fmt = platform.format or fmt
-    _check_free(db, entry.id, platform, fmt, None)
-    line = WantLine(entry=entry, platform=platform, format=fmt)
+def add_want_line(db: Session, entry: Entry, platform_id: uuid.UUID) -> WantLine:
+    platform = platform_for(db, platform_id, entry.work.medium, either_ok=True)
+    _check_free(db, entry.id, platform, None)
+    line = WantLine(entry=entry, platform=platform, format=platform.format)
     db.add(line)
     db.flush()
     return line
 
 
-def update_want_line(
-    db: Session, line: WantLine, platform_id: uuid.UUID | None, fmt: CopyFormat | None
-) -> WantLine:
-    platform = (
-        line.platform
-        if platform_id is None
-        else platform_for(db, platform_id, line.entry.work.medium)
-    )
-    new_format = platform.format or fmt or line.format
-    _check_free(db, line.entry_id, platform, new_format, line.id)
-    line.platform, line.format = platform, new_format
+def update_want_line(db: Session, line: WantLine, platform_id: uuid.UUID | None) -> WantLine:
+    if platform_id is not None:
+        platform = platform_for(db, platform_id, line.entry.work.medium, either_ok=True)
+        _check_free(db, line.entry_id, platform, line.id)
+        line.platform, line.format = platform, platform.format
     db.flush()
     return line
 
@@ -93,7 +84,7 @@ class WantedRow:
     platform_id: uuid.UUID
     platform_name: str
     platform_kind: PlatformKind
-    format: CopyFormat
+    format: CopyFormat | None  # None = "Either" (any format)
     drm_free: bool
     priority: int | None
 
@@ -118,7 +109,8 @@ def list_wanted(
     sort: WantedSort = WantedSort.PRIORITY,
 ) -> list[WantedRow]:
     """Every want line with its ENTRY, filtered and sorted, in three queries (preferences, the
-    lines with their entries, works and platforms, and the current covers)."""
+    lines with their entries, works and platforms, and the current covers). A format filter
+    keeps "Either" lines too: either format will do for them."""
     preferences = load_preferences(db)
     query = (
         select(WantLine, Entry, Work, Platform)
@@ -131,7 +123,7 @@ def list_wanted(
     if platform_id is not None:
         query = query.where(WantLine.platform_id == platform_id)
     if fmt is not None:
-        query = query.where(WantLine.format == fmt)
+        query = query.where(or_(WantLine.format == fmt, WantLine.format.is_(None)))
     if drm_free is not None:
         query = query.where(Platform.drm_free.is_(drm_free))
     found = list(db.execute(query).all())

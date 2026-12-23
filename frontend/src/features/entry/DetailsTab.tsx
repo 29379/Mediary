@@ -1,38 +1,22 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import type {
-  CopyFormat,
-  CopyOut,
-  EntryOut,
-  PlatformOut,
-  WantLineOut,
-} from '../../shared/api/client.ts';
-import { FORMAT_LABELS } from '../library/index.ts';
+import type { CopyOut, EntryOut, PlatformOut, WantLineOut } from '../../shared/api/client.ts';
 import { creditsFor } from './credits.ts';
-import { impliedFormat } from './platforms.ts';
+import { ownPlatforms, platformLabel } from './platforms.ts';
 import { EnrichPanel, ExternalIdsEditor, WorkMetadata } from './WorkEditor.tsx';
 
-export interface LineChanges {
-  readonly platformId?: string;
-  readonly format?: CopyFormat;
-}
-
 export interface DetailsActions {
-  readonly addCopy: (platformId: string, format: CopyFormat) => void;
-  readonly updateCopy: (
-    copy: CopyOut,
-    changes: { platformId?: string; format?: CopyFormat },
-  ) => void;
+  /** COPIES and want lines take their PLATFORM's format (23/12/2026): no format to pick. */
+  readonly addCopy: (platformId: string) => void;
+  readonly updateCopy: (copy: CopyOut, platformId: string) => void;
   readonly removeCopy: (copy: CopyOut) => void;
-  /** WANT lines (stage 31): like copies, PLATFORM + physical | digital. */
-  readonly addWantLine: (platformId: string, format: CopyFormat) => void;
-  readonly updateWantLine: (line: WantLineOut, changes: LineChanges) => void;
+  /** WANT lines (stage 31): like copies, plus "Either" (a PLATFORM of kind any). */
+  readonly addWantLine: (platformId: string) => void;
+  readonly updateWantLine: (line: WantLineOut, platformId: string) => void;
   readonly removeWantLine: (line: WantLineOut) => void;
   readonly pending: boolean;
 }
-
-const FORMATS: readonly CopyFormat[] = ['physical', 'digital'];
 
 function ExternalLinks({ entry }: { entry: EntryOut }) {
   const ids = entry.work.external_ids;
@@ -72,110 +56,77 @@ function ExternalLinks({ entry }: { entry: EntryOut }) {
   );
 }
 
+const NO = '';
+
+/** A PLATFORM picker. `none` adds a first, empty choice ("No" for want lines). */
 function PlatformSelect({
   label,
   value,
   platforms,
+  none,
+  disabled,
   onChange,
 }: {
   label: string;
   value: string;
   platforms: readonly PlatformOut[];
+  none?: string;
+  disabled?: boolean;
   onChange: (id: string) => void;
 }) {
   return (
     <select
       aria-label={label}
       value={value}
+      disabled={disabled}
       onChange={(event) => {
         onChange(event.target.value);
       }}
     >
+      {none !== undefined && <option value={NO}>{none}</option>}
       {platforms.map((platform) => (
         <option key={platform.id} value={platform.id}>
-          {platform.name}
+          {platformLabel(platform)}
         </option>
       ))}
     </select>
   );
 }
 
-function FormatSelect({
-  label,
-  value,
-  implied,
-  onChange,
-}: {
-  label: string;
-  value: CopyFormat;
-  /** The format the PLATFORM decides (a Blu-ray is physical): shown, not picked. */
-  implied: CopyFormat | null;
-  onChange: (format: CopyFormat) => void;
-}) {
-  if (implied !== null) {
-    return (
-      <span className="copy-format" aria-label={label}>
-        {FORMAT_LABELS[implied]}
-      </span>
-    );
-  }
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(event) => {
-        onChange(event.target.value as CopyFormat);
-      }}
-    >
-      {FORMATS.map((format) => (
-        <option key={format} value={format}>
-          {FORMAT_LABELS[format]}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/** A PLATFORM + format form that adds a COPY or a want line (`noun`: "copy", "want line"). */
-function AddLine({
-  noun,
+/** Adds a COPY on a PLATFORM; the PLATFORM decides physical or digital. */
+function AddCopy({
   platforms,
   pending,
   onAdd,
 }: {
-  noun: string;
   platforms: readonly PlatformOut[];
   pending: boolean;
-  onAdd: (platformId: string, format: CopyFormat) => void;
+  onAdd: (platformId: string) => void;
 }) {
   const [platformId, setPlatformId] = useState(platforms[0]?.id ?? '');
-  const [format, setFormat] = useState<CopyFormat>('digital');
+  const chosen = platforms.some((platform) => platform.id === platformId)
+    ? platformId
+    : (platforms[0]?.id ?? '');
   if (platforms.length === 0) {
     return <p className="muted">No platforms to choose from.</p>;
   }
   return (
     <form
       className="add-copy"
-      aria-label={`Add a ${noun}`}
+      aria-label="Add a copy"
       onSubmit={(event) => {
         event.preventDefault();
-        onAdd(platformId, impliedFormat(platforms, platformId) ?? format);
+        onAdd(chosen);
       }}
     >
       <PlatformSelect
-        label={`New ${noun} platform`}
-        value={platformId}
+        label="New copy platform"
+        value={chosen}
         platforms={platforms}
         onChange={setPlatformId}
       />
-      <FormatSelect
-        label={`New ${noun} format`}
-        value={format}
-        implied={impliedFormat(platforms, platformId)}
-        onChange={setFormat}
-      />
-      <button type="submit" disabled={pending || platformId === ''}>
-        Add {noun}
+      <button type="submit" disabled={pending || chosen === ''}>
+        Add copy
       </button>
     </form>
   );
@@ -190,6 +141,10 @@ function Ownership({
   platforms: readonly PlatformOut[];
   actions: DetailsActions;
 }) {
+  const choices = ownPlatforms(
+    platforms,
+    entry.copies.map((copy) => copy.platform_id),
+  );
   return (
     <section aria-labelledby="details-copies">
       <h2 id="details-copies">Copies</h2>
@@ -202,17 +157,10 @@ function Ownership({
               <PlatformSelect
                 label={`Platform of ${copy.platform_name} copy`}
                 value={copy.platform_id}
-                platforms={platforms}
+                platforms={choices}
+                disabled={actions.pending}
                 onChange={(platformId) => {
-                  actions.updateCopy(copy, { platformId });
-                }}
-              />
-              <FormatSelect
-                label={`Format of ${copy.platform_name} copy`}
-                value={copy.format}
-                implied={impliedFormat(platforms, copy.platform_id)}
-                onChange={(format) => {
-                  actions.updateCopy(copy, { format });
+                  actions.updateCopy(copy, platformId);
                 }}
               />
               <button
@@ -229,9 +177,8 @@ function Ownership({
           ))}
         </ul>
       )}
-      <AddLine
-        noun="copy"
-        platforms={platforms}
+      <AddCopy
+        platforms={ownPlatforms(platforms)}
         pending={actions.pending}
         onAdd={actions.addCopy}
       />
@@ -239,7 +186,8 @@ function Ownership({
   );
 }
 
-/** WANT lines (stage 31): each a PLATFORM + format; "either" is two lines, none = not wanted. */
+/** WANT lines (stage 31): the same PLATFORMS as copies, plus "No" (no line) and "Either" (any
+ * platform, any format). Each line is one picker; picking "No" removes it. */
 function WantLines({
   entry,
   platforms,
@@ -249,55 +197,51 @@ function WantLines({
   platforms: readonly PlatformOut[];
   actions: DetailsActions;
 }) {
+  const wanted = new Set(entry.want_lines.map((line) => line.platform_id));
+  const first = entry.want_lines.length === 0;
   return (
     <section aria-labelledby="details-want">
       <h2 id="details-want">Want</h2>
-      {entry.want_lines.length === 0 ? (
-        <p className="muted">Not wanted.</p>
-      ) : (
-        <ul className="copy-list">
-          {entry.want_lines.map((line) => (
-            <li key={line.id}>
-              <PlatformSelect
-                label={`Platform of ${line.platform_name} want line`}
-                value={line.platform_id}
-                platforms={platforms}
-                onChange={(platformId) => {
-                  actions.updateWantLine(line, { platformId });
-                }}
-              />
-              <FormatSelect
-                label={`Format of ${line.platform_name} want line`}
-                value={line.format}
-                implied={impliedFormat(platforms, line.platform_id)}
-                onChange={(format) => {
-                  actions.updateWantLine(line, { format });
-                }}
-              />
-              {line.drm_free && <span className="badge">DRM-free</span>}
-              <button
-                type="button"
-                className="danger"
-                disabled={actions.pending}
-                onClick={() => {
+      <ul className="copy-list">
+        {entry.want_lines.map((line) => (
+          <li key={line.id}>
+            <PlatformSelect
+              label={`Want ${line.platform_name}`}
+              value={line.platform_id}
+              platforms={platforms.filter(
+                (platform) => platform.id === line.platform_id || !wanted.has(platform.id),
+              )}
+              none="No"
+              disabled={actions.pending}
+              onChange={(platformId) => {
+                if (platformId === NO) {
                   actions.removeWantLine(line);
-                }}
-              >
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <AddLine
-        noun="want line"
-        platforms={platforms}
-        pending={actions.pending}
-        onAdd={actions.addWantLine}
-      />
+                } else {
+                  actions.updateWantLine(line, platformId);
+                }
+              }}
+            />
+            {line.drm_free && <span className="badge">DRM-free</span>}
+          </li>
+        ))}
+        <li>
+          <PlatformSelect
+            label={first ? 'Want' : 'Also want'}
+            value={NO}
+            platforms={platforms.filter((platform) => !wanted.has(platform.id))}
+            none={first ? 'No' : 'Also want…'}
+            disabled={actions.pending}
+            onChange={(platformId) => {
+              if (platformId !== NO) {
+                actions.addWantLine(platformId);
+              }
+            }}
+          />
+        </li>
+      </ul>
       <p className="muted hint">
-        For either format, add two lines. Every line is listed on the{' '}
-        <Link to="/wanted">Wanted</Link> page.
+        Each platform implies physical or digital; Either means any platform. Every line is listed
+        on the <Link to="/wanted">Wanted</Link> page.
       </p>
     </section>
   );

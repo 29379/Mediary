@@ -935,8 +935,9 @@ export interface paths {
     };
     /**
      * Get Wanted
-     * @description Every want line, filtered by MEDIUM, PLATFORM, format and DRM-free, sorted by PRIORITY
-     *     (1 first, none last) or title. A fixed number of queries.
+     * @description Every want line, filtered by MEDIUM, PLATFORM, format (an "Either" line matches both)
+     *     and DRM-free, sorted by PRIORITY (1 first, none last) or title. A fixed number of
+     *     queries.
      */
     get: operations['get_wanted_api_wanted_get'];
     put?: never;
@@ -1946,14 +1947,16 @@ export interface components {
      * @enum {string}
      */
     CopyFormat: 'physical' | 'digital';
-    /** CopyIn */
+    /**
+     * CopyIn
+     * @description A COPY on a PLATFORM; the PLATFORM implies physical or digital.
+     */
     CopyIn: {
       /**
        * Platform Id
        * Format: uuid
        */
       platform_id: string;
-      format: components['schemas']['CopyFormat'];
     };
     /** CopyOut */
     CopyOut: {
@@ -1975,7 +1978,6 @@ export interface components {
     CopyPatch: {
       /** Platform Id */
       platform_id?: string | null;
-      format?: components['schemas']['CopyFormat'] | null;
     };
     /** CountRowOut */
     CountRowOut: {
@@ -2784,9 +2786,13 @@ export interface components {
      * PlatformKind
      * @description What a PLATFORM is (stage 31): a device or system to play / watch / read on, a format
      *     (Blu-ray, paperback, vinyl), a hardware item (owned or wanted), or a store (Steam, GOG).
+     *     Platforms, formats and stores each imply physical or digital (23/12/2026).
+     *
+     *     ANY is the want-only "Either" option ("Any platform"): it implies no format, and no COPY
+     *     or SESSION may use it.
      * @enum {string}
      */
-    PlatformKind: 'platform' | 'format' | 'hardware' | 'store';
+    PlatformKind: 'platform' | 'format' | 'hardware' | 'store' | 'any';
     /** PlatformOut */
     PlatformOut: {
       /**
@@ -2812,7 +2818,7 @@ export interface components {
     };
     /**
      * PlatformPatch
-     * @description Only the fields sent change. `format: null` clears the implied format.
+     * @description Only the fields sent change. A platform or format always implies a format.
      */
     PlatformPatch: {
       /** Name */
@@ -3972,20 +3978,23 @@ export interface components {
     WantBriefOut: {
       /** Platform */
       platform: string;
-      format: components['schemas']['CopyFormat'];
+      format: components['schemas']['CopyFormat'] | null;
     };
-    /** WantLineIn */
+    /**
+     * WantLineIn
+     * @description A want line on a PLATFORM (its implied format) or on "Either" (kind any).
+     */
     WantLineIn: {
       /**
        * Platform Id
        * Format: uuid
        */
       platform_id: string;
-      format: components['schemas']['CopyFormat'];
     };
     /**
      * WantLineOut
-     * @description A WANT line (stage 31): the ENTRY is wanted on this PLATFORM in this format.
+     * @description A WANT line (stage 31): the ENTRY is wanted on this PLATFORM, in the format it implies
+     *     (None on "Either": any platform, any format).
      */
     WantLineOut: {
       /**
@@ -4000,7 +4009,8 @@ export interface components {
       platform_id: string;
       /** Platform Name */
       platform_name: string;
-      format: components['schemas']['CopyFormat'];
+      platform_kind: components['schemas']['PlatformKind'];
+      format: components['schemas']['CopyFormat'] | null;
       /** Drm Free */
       drm_free: boolean;
     };
@@ -4008,7 +4018,6 @@ export interface components {
     WantLinePatch: {
       /** Platform Id */
       platform_id?: string | null;
-      format?: components['schemas']['CopyFormat'] | null;
     };
     /** WantedOut */
     WantedOut: {
@@ -4036,7 +4045,7 @@ export interface components {
       /** Platform Name */
       platform_name: string;
       platform_kind: components['schemas']['PlatformKind'];
-      format: components['schemas']['CopyFormat'];
+      format: components['schemas']['CopyFormat'] | null;
       /** Drm Free */
       drm_free: boolean;
       /** Priority */

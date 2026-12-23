@@ -71,7 +71,8 @@ def usage_counts(db: Session) -> dict[uuid.UUID, PlatformUsage]:
 def _normalise(values: Mapping[str, Any], kind: PlatformKind) -> dict[str, Any]:
     """Clean the fields: a trimmed name, MEDIUM values, and the per-kind rules (only hardware
     has an owned / wanted state, defaulting to owned; only a store is DRM-free; a store implies
-    digital)."""
+    digital; a platform or format must imply physical or digital; hardware and "Either" (kind
+    any) imply none)."""
     out = dict(values)
     if "name" in out:
         out["name"] = str(out["name"]).strip()
@@ -88,6 +89,10 @@ def _normalise(values: Mapping[str, Any], kind: PlatformKind) -> dict[str, Any]:
         out["format"] = CopyFormat.DIGITAL
     elif kind is not PlatformKind.HARDWARE:
         out["drm_free"] = False
+    if kind in (PlatformKind.HARDWARE, PlatformKind.ANY):
+        out["format"] = None
+    elif out.get("format") is None:
+        raise ValueError("a platform must imply a format: physical or digital")
     return out
 
 
@@ -108,10 +113,15 @@ def create_platform(db: Session, values: Mapping[str, Any]) -> Platform:
 
 
 def update_platform(db: Session, platform: Platform, changes: Mapping[str, Any]) -> Platform:
-    """Apply the given fields. A newly implied format is applied to the PLATFORM's COPIES and
+    """Apply the given fields. A new implied format is applied to the PLATFORM's COPIES and
     want lines too (a copy on a Blu-ray is physical). Narrowing `media` leaves existing uses
-    as they are (the pickers keep showing a platform an entry already uses)."""
+    as they are (the pickers keep showing a platform an entry already uses). A PLATFORM that
+    COPIES or SESSIONS use can't become "Either" (kind any)."""
     kind = PlatformKind(changes.get("kind", platform.kind))
+    if kind is PlatformKind.ANY and platform.kind is not PlatformKind.ANY:
+        usage = usage_counts(db).get(platform.id)
+        if usage is not None and usage.copies + usage.sessions > 0:
+            raise ValueError(f"{platform.name} has copies or sessions, so it can't be Either")
     current = {
         "hardware_state": platform.hardware_state,
         "drm_free": platform.drm_free,
@@ -124,22 +134,17 @@ def update_platform(db: Session, platform: Platform, changes: Mapping[str, Any])
         if key in PLATFORM_FIELDS:
             setattr(platform, key, value)
     db.flush()
-    if platform.format is not None:
-        _apply_format(db, platform.id, platform.format)
+    _apply_format(db, platform.id, platform.format)
     return platform
 
 
-def _apply_format(db: Session, platform_id: uuid.UUID, fmt: CopyFormat) -> None:
-    for copy in db.scalars(select(Copy).where(Copy.platform_id == platform_id)):
-        copy.format = fmt
-    kept: dict[uuid.UUID, WantLine] = {}
+def _apply_format(db: Session, platform_id: uuid.UUID, fmt: CopyFormat | None) -> None:
+    """COPIES and want lines always carry their PLATFORM's format (copies only exist on a
+    PLATFORM that implies one)."""
+    if fmt is not None:
+        for copy in db.scalars(select(Copy).where(Copy.platform_id == platform_id)):
+            copy.format = fmt
     for line in db.scalars(select(WantLine).where(WantLine.platform_id == platform_id)):
-        if line.entry_id in kept:  # "either" on a now one-format platform folds into one line
-            db.delete(line)
-        else:
-            kept[line.entry_id] = line
-    db.flush()
-    for line in kept.values():
         line.format = fmt
     db.flush()
 

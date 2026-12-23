@@ -166,8 +166,9 @@ class Period(Record):
 
 class Platform(Record):
     """A platform or format (PC, Switch 2, vinyl, ...). `media` lists the MEDIUMS it is for
-    (empty = any); `format` is the COPY format it implies (Blu-ray: physical), None when a
-    copy picks it (a PC game can be boxed or digital). Round 4, S26 note 4.
+    (empty = any); `format` is the COPY format it implies (3DS and Blu-ray: physical, Steam:
+    digital). Every platform, format and store implies one (23/12/2026); only hardware and the
+    "Either" PLATFORM (kind any) have none. Round 4, S26 note 4.
 
     Stage 31: `kind` (platform / format / hardware / store), `drm_free` (stores: GOG yes) and
     `hardware_state` (owned / wanted; hardware only). Hardware is never a COPY's, SESSION's or
@@ -204,17 +205,18 @@ class Copy(Record):
 
 
 class WantLine(Record):
-    """A WANT line (stage 31, ADR-0004): the ENTRY is wanted on a PLATFORM in one format.
-    "Either" is two lines; no lines = not wanted."""
+    """A WANT line (stage 31, ADR-0004): the ENTRY is wanted on a PLATFORM, whose implied
+    format the line copies. A line on the "Either" PLATFORM (kind any) has no format; no lines
+    = not wanted. One line per ENTRY + PLATFORM (23/12/2026)."""
 
     __tablename__ = "want_lines"
-    __table_args__ = (UniqueConstraint("entry_id", "platform_id", "format"),)
+    __table_args__ = (UniqueConstraint("entry_id", "platform_id"),)
 
     entry_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("entries.id", ondelete="CASCADE"), index=True
     )
     platform_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("platforms.id"), index=True)
-    format: Mapped[CopyFormat]
+    format: Mapped[CopyFormat | None]  # always the PLATFORM's; None on "Either"
 
     entry: Mapped[Entry] = relationship(back_populates="want_lines")
     platform: Mapped[Platform] = relationship()

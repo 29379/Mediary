@@ -2816,7 +2816,7 @@
           "wanted"
         ],
         "summary": "Get Wanted",
-        "description": "Every want line, filtered by MEDIUM, PLATFORM, format and DRM-free, sorted by PRIORITY\n(1 first, none last) or title. A fixed number of queries.",
+        "description": "Every want line, filtered by MEDIUM, PLATFORM, format (an \"Either\" line matches both)\nand DRM-free, sorted by PRIORITY (1 first, none last) or title. A fixed number of\nqueries.",
         "operationId": "get_wanted_api_wanted_get",
         "parameters": [
           {
@@ -5994,17 +5994,14 @@
             "type": "string",
             "format": "uuid",
             "title": "Platform Id"
-          },
-          "format": {
-            "$ref": "#/components/schemas/CopyFormat"
           }
         },
         "type": "object",
         "required": [
-          "platform_id",
-          "format"
+          "platform_id"
         ],
-        "title": "CopyIn"
+        "title": "CopyIn",
+        "description": "A COPY on a PLATFORM; the PLATFORM implies physical or digital."
       },
       "CopyOut": {
         "properties": {
@@ -6048,16 +6045,6 @@
               }
             ],
             "title": "Platform Id"
-          },
-          "format": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CopyFormat"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -8417,10 +8404,11 @@
           "platform",
           "format",
           "hardware",
-          "store"
+          "store",
+          "any"
         ],
         "title": "PlatformKind",
-        "description": "What a PLATFORM is (stage 31): a device or system to play / watch / read on, a format\n(Blu-ray, paperback, vinyl), a hardware item (owned or wanted), or a store (Steam, GOG)."
+        "description": "What a PLATFORM is (stage 31): a device or system to play / watch / read on, a format\n(Blu-ray, paperback, vinyl), a hardware item (owned or wanted), or a store (Steam, GOG).\nPlatforms, formats and stores each imply physical or digital (23/12/2026).\n\nANY is the want-only \"Either\" option (\"Any platform\"): it implies no format, and no COPY\nor SESSION may use it."
       },
       "PlatformOut": {
         "properties": {
@@ -8568,7 +8556,7 @@
         },
         "type": "object",
         "title": "PlatformPatch",
-        "description": "Only the fields sent change. `format: null` clears the implied format."
+        "description": "Only the fields sent change. A platform or format always implies a format."
       },
       "PolicyIn": {
         "properties": {
@@ -12038,7 +12026,14 @@
             "title": "Platform"
           },
           "format": {
-            "$ref": "#/components/schemas/CopyFormat"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -12055,17 +12050,14 @@
             "type": "string",
             "format": "uuid",
             "title": "Platform Id"
-          },
-          "format": {
-            "$ref": "#/components/schemas/CopyFormat"
           }
         },
         "type": "object",
         "required": [
-          "platform_id",
-          "format"
+          "platform_id"
         ],
-        "title": "WantLineIn"
+        "title": "WantLineIn",
+        "description": "A want line on a PLATFORM (its implied format) or on \"Either\" (kind any)."
       },
       "WantLineOut": {
         "properties": {
@@ -12083,8 +12075,18 @@
             "type": "string",
             "title": "Platform Name"
           },
+          "platform_kind": {
+            "$ref": "#/components/schemas/PlatformKind"
+          },
           "format": {
-            "$ref": "#/components/schemas/CopyFormat"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "drm_free": {
             "type": "boolean",
@@ -12096,11 +12098,12 @@
           "id",
           "platform_id",
           "platform_name",
+          "platform_kind",
           "format",
           "drm_free"
         ],
         "title": "WantLineOut",
-        "description": "A WANT line (stage 31): the ENTRY is wanted on this PLATFORM in this format."
+        "description": "A WANT line (stage 31): the ENTRY is wanted on this PLATFORM, in the format it implies\n(None on \"Either\": any platform, any format)."
       },
       "WantLinePatch": {
         "properties": {
@@ -12115,16 +12118,6 @@
               }
             ],
             "title": "Platform Id"
-          },
-          "format": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CopyFormat"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -12176,7 +12169,14 @@
             "$ref": "#/components/schemas/PlatformKind"
           },
           "format": {
-            "$ref": "#/components/schemas/CopyFormat"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "drm_free": {
             "type": "boolean",

@@ -1,48 +1,60 @@
 # PLATFORMS seeded into a new database. Seeding only adds missing names, so it is safe to run
 # again; the user edits them on the Platforms settings page (stage 31). `media`: the MEDIUMS a
-# platform is offered for (empty = any). `format`: the COPY format the platform implies
-# ("physical" | "digital"); without it a copy picks one (a PC game can be boxed or digital).
+# platform is offered for (empty = any). `format`: the format the platform implies ("physical"
+# | "digital"); every platform, format and store has one (23/12/2026: a 3DS copy is a physical
+# cartridge, a digital PC game is on a store), only hardware and "Either" (kind "any") don't.
 # Round 4 (S26 note 4, 23/12/2026): every MEDIUM has its own formats.
-# Stage 31: `kind` ("platform" default | "format" | "hardware" | "store"), `drm_free` (stores),
+# Stage 31: `kind` ("platform" default | "format" | "hardware" | "store" | "any"), `drm_free`
+# (stores),
 # `hardware_state` ("owned" | "wanted"; hardware only).
-# Migrations 0014 and 0015 add the same list to an existing database (tests keep them equal).
+# Migrations 0014, 0015 and 0016 add the same list to an existing database (tests keep them equal).
 
-# WANT lines converted from the old single WANT value point here (stage 31).
+# The want-only "Either" option (any platform, any format); WANT lines converted from the old
+# single WANT value point here (stage 31, migration 0016).
 [[platform]]
 name = "Any platform"
+kind = "any"
 
 # Games: the ones used in the games spreadsheet.
 [[platform]]
 name = "PC"
 media = ["game"]
+format = "physical"
 
 [[platform]]
 name = "PC - Emulator"
 media = ["game"]
+format = "digital"
 
 [[platform]]
 name = "Switch 2"
 media = ["game"]
+format = "physical"
 
 [[platform]]
 name = "3DS"
 media = ["game"]
+format = "physical"
 
 [[platform]]
 name = "PS2"
 media = ["game"]
+format = "physical"
 
 [[platform]]
 name = "Wii"
 media = ["game"]
+format = "physical"
 
 [[platform]]
 name = "Xbox 360"
 media = ["game"]
+format = "physical"
 
 [[platform]]
 name = "PSP"
 media = ["game"]
+format = "physical"
 
 # Stores (stage 31): digital, with a DRM-free flag.
 [[platform]]

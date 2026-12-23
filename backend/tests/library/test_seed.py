@@ -33,7 +33,8 @@ def test_seeded_stores_and_any_platform(db: Session) -> None:
         CopyFormat.DIGITAL,
     )
     assert (rows["Steam"].drm_free, rows["Epic Games Store"].drm_free) == (False, False)
-    assert rows["Any platform"].kind is PlatformKind.PLATFORM
+    assert rows["Any platform"].kind is PlatformKind.ANY
+    assert rows["Any platform"].format is None
     assert all(rows["Any platform"].fits(medium) for medium in Medium)
     assert rows["Blu-ray"].kind is PlatformKind.FORMAT
     assert rows["PC"].kind is PlatformKind.PLATFORM
@@ -49,7 +50,14 @@ def test_seeded_platforms_belong_to_their_medium(db: Session) -> None:
     assert not rows["Blu-ray"].fits(Medium.GAME)
     assert rows["Blu-ray"].format is CopyFormat.PHYSICAL
     assert rows["E-book (file)"].format is CopyFormat.DIGITAL
-    assert rows["PC"].fits(Medium.GAME) and rows["PC"].format is None
+    assert rows["PC"].fits(Medium.GAME) and rows["PC"].format is CopyFormat.PHYSICAL
+    assert rows["PC - Emulator"].format is CopyFormat.DIGITAL
+    # 23/12/2026: every platform, format and store implies a format.
+    assert all(
+        p.format is not None
+        for p in rows.values()
+        if p.kind not in (PlatformKind.ANY, PlatformKind.HARDWARE)
+    )
     assert not rows["Vinyl"].fits(Medium.BOOK)
     assert Platform(name="Anything").fits(Medium.ALBUM)  # no media = any medium
 

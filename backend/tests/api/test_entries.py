@@ -28,7 +28,7 @@ def platform_id(
     sessions: sessionmaker[Session],
     name: str = "PC",
     media: list[str] | None = None,
-    fmt: CopyFormat | None = None,
+    fmt: CopyFormat = CopyFormat.PHYSICAL,
 ) -> str:
     with sessions.begin() as db:
         platform = Platform(name=name, media=media or [], format=fmt)

@@ -24,7 +24,7 @@ class WantedOut(BaseModel):
     platform_id: uuid.UUID
     platform_name: str
     platform_kind: PlatformKind
-    format: CopyFormat
+    format: CopyFormat | None  # None = "Either"
     drm_free: bool
     priority: int | None
 
@@ -38,8 +38,9 @@ def get_wanted(
     drm_free: bool | None = None,
     sort: WantedSort = WantedSort.PRIORITY,
 ) -> list[WantedOut]:
-    """Every want line, filtered by MEDIUM, PLATFORM, format and DRM-free, sorted by PRIORITY
-    (1 first, none last) or title. A fixed number of queries."""
+    """Every want line, filtered by MEDIUM, PLATFORM, format (an "Either" line matches both)
+    and DRM-free, sorted by PRIORITY (1 first, none last) or title. A fixed number of
+    queries."""
     rows = list_wanted(
         db, medium=medium, platform_id=platform_id, fmt=format, drm_free=drm_free, sort=sort
     )

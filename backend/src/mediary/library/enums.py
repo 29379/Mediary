@@ -40,12 +40,17 @@ class CopyFormat(StrEnum):
 
 class PlatformKind(StrEnum):
     """What a PLATFORM is (stage 31): a device or system to play / watch / read on, a format
-    (Blu-ray, paperback, vinyl), a hardware item (owned or wanted), or a store (Steam, GOG)."""
+    (Blu-ray, paperback, vinyl), a hardware item (owned or wanted), or a store (Steam, GOG).
+    Platforms, formats and stores each imply physical or digital (23/12/2026).
+
+    ANY is the want-only "Either" option ("Any platform"): it implies no format, and no COPY
+    or SESSION may use it."""
 
     PLATFORM = "platform"
     FORMAT = "format"
     HARDWARE = "hardware"
     STORE = "store"
+    ANY = "any"
 
 
 class HardwareState(StrEnum):

@@ -49,7 +49,7 @@ class WantBrief:
     """A want line as the table shows it."""
 
     platform: str
-    format: CopyFormat
+    format: CopyFormat | None  # None = "Either"
 
 
 @dataclass(frozen=True)
@@ -220,7 +220,7 @@ def load_library(
             want_lines=tuple(
                 sorted(
                     (WantBrief(line.platform.name, line.format) for line in entry.want_lines),
-                    key=lambda w: (w.platform.casefold(), w.format.value),
+                    key=lambda w: w.platform.casefold(),
                 )
             ),
             tags=tuple(sorted(tag.name for tag in entry.tags)),

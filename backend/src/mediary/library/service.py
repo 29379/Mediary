@@ -433,35 +433,41 @@ def get_copy(db: Session, copy_id: uuid.UUID) -> Copy:
     return _get(db, Copy, copy_id, "copy")
 
 
-def platform_for(db: Session, platform_id: uuid.UUID, medium: Medium) -> Platform:
+def platform_for(
+    db: Session, platform_id: uuid.UUID, medium: Medium, *, either_ok: bool = False
+) -> Platform:
     """The PLATFORM a COPY, SESSION or want line of a `medium` ENTRY may point at: one of that
-    MEDIUM, never hardware (stage 31)."""
+    MEDIUM, never hardware (stage 31). The "Either" PLATFORM (kind any) only when `either_ok`
+    (want lines)."""
     platform = _get(db, Platform, platform_id, "platform")
     if platform.kind is PlatformKind.HARDWARE:
         raise PlatformMediumError(f"{platform.name} is hardware, not a platform for an entry")
+    if platform.kind is PlatformKind.ANY and not either_ok:
+        raise PlatformMediumError(f"{platform.name} is only for want lines")
     if not platform.fits(medium):
         raise PlatformMediumError(f"{platform.name} is not a platform for {medium.value}s")
     return platform
 
 
-def add_copy(db: Session, entry: Entry, platform_id: uuid.UUID, fmt: CopyFormat) -> Copy:
-    """A new COPY. A PLATFORM that implies its format (a Blu-ray is physical) sets it."""
+def _implied_format(platform: Platform) -> CopyFormat:
+    if platform.format is None:
+        raise PlatformMediumError(f"{platform.name} implies no format (physical or digital)")
+    return platform.format
+
+
+def add_copy(db: Session, entry: Entry, platform_id: uuid.UUID) -> Copy:
+    """A new COPY. Its PLATFORM implies its format (a 3DS copy is physical, Steam digital)."""
     platform = platform_for(db, platform_id, entry.work.medium)
-    copy = Copy(entry=entry, platform=platform, format=platform.format or fmt)
+    copy = Copy(entry=entry, platform=platform, format=_implied_format(platform))
     db.add(copy)
     db.flush()
     return copy
 
 
-def update_copy(
-    db: Session, copy: Copy, platform_id: uuid.UUID | None, fmt: CopyFormat | None
-) -> Copy:
+def update_copy(db: Session, copy: Copy, platform_id: uuid.UUID | None) -> Copy:
     if platform_id is not None:
-        copy.platform = platform_for(db, platform_id, copy.entry.work.medium)
-    if fmt is not None:
-        copy.format = fmt
-    if copy.platform.format is not None:
-        copy.format = copy.platform.format
+        platform = platform_for(db, platform_id, copy.entry.work.medium)
+        copy.platform, copy.format = platform, _implied_format(platform)
     db.flush()
     return copy
 

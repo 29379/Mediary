@@ -10,6 +10,7 @@ describe('platforms list (stage 31)', () => {
       ['format', ['Blu-ray']],
       ['store', ['GOG']],
       ['hardware', ['DualSense']],
+      ['any', ['Any platform']],
     ]);
   });
 

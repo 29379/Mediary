@@ -8,7 +8,7 @@ import type {
   SessionOut,
   Status,
 } from '../../shared/api/client.ts';
-import { STATUS_LABELS, formatNumber } from '../library/index.ts';
+import { REPLAY_NOUN, STATUS_LABELS, formatNumber } from '../library/index.ts';
 import { formatPreciseDate } from './dates.ts';
 import { HalfStarInput, StarsDisplay } from './HalfStarInput.tsx';
 import type { HofTarget } from './hof.ts';
@@ -380,7 +380,7 @@ export function SessionsTab({
     <div className="sessions-tab">
       <div className="form-actions">
         <button type="button" disabled={actions.pending} onClick={actions.add}>
-          ＋ Queue a replay
+          ＋ Queue a {REPLAY_NOUN[entry.work.medium]}
         </button>
         <span className="muted">Adds a new Backlog session.</span>
       </div>

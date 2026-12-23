@@ -69,6 +69,7 @@ describe('PlatformsPage (stage 31)', () => {
         name: 'Wii U',
         kind: 'platform',
         media: [],
+        format: 'physical',
         drm_free: false,
       });
     });

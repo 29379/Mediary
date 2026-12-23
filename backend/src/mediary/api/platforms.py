@@ -20,7 +20,7 @@ class PlatformOut(BaseModel):
     name: str
     kind: PlatformKind
     media: list[Medium]  # the MEDIUMS it is for; empty = any
-    format: CopyFormat | None  # the COPY format it implies; None = the copy picks it
+    format: CopyFormat | None  # the format it implies; None only for hardware and Either
     drm_free: bool  # stores only (GOG)
     hardware_state: HardwareState | None  # hardware only: owned / wanted
     copies: int  # how many COPIES, SESSIONS and want lines use it (in use = no delete)
@@ -38,7 +38,7 @@ class PlatformIn(BaseModel):
 
 
 class PlatformPatch(BaseModel):
-    """Only the fields sent change. `format: null` clears the implied format."""
+    """Only the fields sent change. A platform or format always implies a format."""
 
     name: str | None = Field(default=None, min_length=1, max_length=80)
     kind: PlatformKind | None = None

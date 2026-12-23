@@ -604,7 +604,7 @@ def test_0015_turns_want_values_into_lines_and_back(
             )
 
     with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        command.upgrade(alembic_config, "head")
+        command.upgrade(alembic_config, "0015")
     assert "3 WANT values became 4 want lines" in caplog.text
     with engine.connect() as connection:
         lines = sorted(
@@ -650,8 +650,86 @@ def test_0015_turns_want_values_into_lines_and_back(
     assert "Steam" in names  # a COPY uses it
     assert not names & {"Any platform", "GOG", "Epic Games Store"}
 
-    command.upgrade(alembic_config, "head")  # and up again
+    command.upgrade(alembic_config, "0015")  # and up again
     with engine.connect() as connection:
         count = connection.execute(text("SELECT count(*) FROM want_lines")).scalar_one()
     assert count == 4
+    engine.dispose()
+
+
+def test_0016_platforms_imply_formats_and_either_lines(
+    alembic_config: Config, engine: Engine
+) -> None:
+    """23/12/2026: every platform implies a format; copies and want lines take it; "Any
+    platform" becomes the format-less "Either" (kind any); doubled lines fold; down puts the
+    two-line "either" back."""
+    from sqlalchemy import text
+
+    command.upgrade(alembic_config, "0014")
+    stamp = "'2026-01-01', '2026-01-01'"
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO platforms (id, name, media, created_at, updated_at)"
+                f" VALUES (:id, :name, '[\"game\"]', {stamp})"
+            ),
+            [{"id": "a" * 32, "name": "3DS"}, {"id": "b" * 32, "name": "PS5"}],
+        )
+        _owned_copy(connection, "a" * 32)  # a digital copy on the 3DS
+    command.upgrade(alembic_config, "0015")
+    with engine.begin() as connection:
+        any_id = connection.execute(
+            text("SELECT id FROM platforms WHERE name = 'Any platform'")
+        ).scalar_one()
+        for number, (platform, fmt) in enumerate(
+            [
+                ("a" * 32, "physical"),
+                ("a" * 32, "digital"),
+                (any_id, "physical"),
+                (any_id, "digital"),
+            ]
+        ):
+            connection.execute(
+                text(
+                    "INSERT INTO want_lines (id, entry_id, platform_id, format, created_at,"
+                    f" updated_at) VALUES (:id, :entry, :platform, :fmt, {stamp})"
+                ),
+                {"id": str(number) * 32, "entry": "e" * 32, "platform": platform, "fmt": fmt},
+            )
+
+    command.upgrade(alembic_config, "0016")
+    with engine.connect() as connection:
+        rows = dict(connection.execute(text("SELECT name, format FROM platforms")).all())
+        kinds = dict(connection.execute(text("SELECT name, kind FROM platforms")).all())
+        copy_formats = list(connection.execute(text("SELECT format FROM copies")).scalars())
+        lines = sorted(
+            connection.execute(
+                text(
+                    "SELECT p.name, l.format FROM want_lines l"
+                    " JOIN platforms p ON p.id = l.platform_id"
+                )
+            ).all(),
+            key=str,
+        )
+    assert rows["3DS"] == "physical"
+    assert rows["PS5"] == "physical"  # not seeded, no copies: physical
+    assert rows["Steam"] == "digital"
+    assert (kinds["Any platform"], rows["Any platform"]) == ("any", None)
+    assert copy_formats == ["physical"]  # the 3DS decides
+    assert lines == [("3DS", "physical"), ("Any platform", None)]
+
+    command.downgrade(alembic_config, "0015")
+    with engine.connect() as connection:
+        rows = dict(connection.execute(text("SELECT name, format FROM platforms")).all())
+        kind = connection.execute(
+            text("SELECT kind FROM platforms WHERE name = 'Any platform'")
+        ).scalar_one()
+        either = sorted(
+            connection.execute(
+                text("SELECT format FROM want_lines WHERE platform_id = :id"), {"id": any_id}
+            ).scalars()
+        )
+    assert (rows["3DS"], rows["PS5"], kind) == (None, "physical", "platform")
+    assert either == ["digital", "physical"]
+    command.upgrade(alembic_config, "head")
     engine.dispose()

@@ -20,12 +20,15 @@ export const FORMAT_LABELS: Record<CopyFormat, string> = {
   digital: 'Digital',
 };
 
-/** WANT lines as text (stage 31): "PS5 physical, GOG digital"; NONE when not wanted. */
+/** What a want line without a format reads as (any platform, any format). */
+export const EITHER = 'Either';
+
+/** WANT lines as text (stage 31): "PS5 physical, GOG digital, Either"; NONE when not wanted. */
 export function wantSummary(lines: readonly WantBrief[]): string {
   if (lines.length === 0) {
     return NONE;
   }
-  return lines.map((line) => `${line.platform} ${line.format}`).join(', ');
+  return lines.map((line) => (line.format ? `${line.platform} ${line.format}` : EITHER)).join(', ');
 }
 
 /** Up to two decimals, trailing zeros dropped: 6.75, 1.9, 12. */

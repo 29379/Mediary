@@ -4,7 +4,6 @@ import { Link, useParams } from 'react-router';
 
 import {
   apiRequest,
-  type CopyFormat,
   type CopyOut,
   type EntryOut,
   type PeriodOut,
@@ -30,7 +29,7 @@ import {
 import './entry.css';
 import { EntryHeader, type HeaderActions } from './EntryHeader.tsx';
 import { HofConflictDialog } from './HofDialogs.tsx';
-import { platformsForEntry } from './platforms.ts';
+import { ownPlatforms, platformsForEntry } from './platforms.ts';
 import { SessionsTab, type SessionActions } from './SessionsTab.tsx';
 
 type Tab = 'sessions' | 'details' | 'cover' | 'side';
@@ -137,38 +136,38 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   };
 
   const detailsActions: DetailsActions = {
-    addCopy: (platformId: string, format: CopyFormat) => {
+    addCopy: (platformId: string) => {
       run(() =>
         apiRequest('post', '/api/entries/{entry_id}/copies', {
           params: entryParams,
-          body: { platform_id: platformId, format },
+          body: { platform_id: platformId },
         }),
       );
     },
-    updateCopy: (copy: CopyOut, changes) => {
+    updateCopy: (copy: CopyOut, platformId: string) => {
       run(() =>
         apiRequest('patch', '/api/copies/{copy_id}', {
           params: { copy_id: copy.id },
-          body: { platform_id: changes.platformId ?? null, format: changes.format ?? null },
+          body: { platform_id: platformId },
         }),
       );
     },
     removeCopy: (copy: CopyOut) => {
       run(() => apiRequest('delete', '/api/copies/{copy_id}', { params: { copy_id: copy.id } }));
     },
-    addWantLine: (platformId: string, format: CopyFormat) => {
+    addWantLine: (platformId: string) => {
       run(() =>
         apiRequest('post', '/api/entries/{entry_id}/want-lines', {
           params: entryParams,
-          body: { platform_id: platformId, format },
+          body: { platform_id: platformId },
         }),
       );
     },
-    updateWantLine: (line: WantLineOut, changes) => {
+    updateWantLine: (line: WantLineOut, platformId: string) => {
       run(() =>
         apiRequest('patch', '/api/want-lines/{line_id}', {
           params: { line_id: line.id },
-          body: { platform_id: changes.platformId ?? null, format: changes.format ?? null },
+          body: { platform_id: platformId },
         }),
       );
     },
@@ -216,7 +215,12 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
           <SessionsTab
             entry={entry}
             periods={periods}
-            platforms={platforms}
+            platforms={ownPlatforms(
+              platforms,
+              entry.sessions.flatMap((session) =>
+                session.platform_id ? [session.platform_id] : [],
+              ),
+            )}
             actions={sessionActions}
           />
         )}

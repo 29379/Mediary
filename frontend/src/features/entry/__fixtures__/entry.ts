@@ -37,8 +37,9 @@ export function makePlatform(overrides: Partial<PlatformOut> & { id: string; nam
 }
 
 export const PLATFORMS: PlatformOut[] = [
-  makePlatform({ id: 'pl-pc', name: 'PC', media: ['game'] }),
-  makePlatform({ id: 'pl-switch', name: 'Switch', media: ['game'] }),
+  makePlatform({ id: 'pl-any', name: 'Any platform', kind: 'any' }),
+  makePlatform({ id: 'pl-pc', name: 'PC', media: ['game'], format: 'physical' }),
+  makePlatform({ id: 'pl-switch', name: 'Switch', media: ['game'], format: 'physical' }),
   makePlatform({
     id: 'pl-bluray',
     name: 'Blu-ray',

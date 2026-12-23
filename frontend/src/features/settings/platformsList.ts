@@ -1,13 +1,20 @@
 // Pure helpers for the Platforms settings page (stage 31).
 import type { PlatformKind, PlatformOut, PlatformPatch } from '../../shared/api/client.ts';
 
-export const KIND_ORDER: readonly PlatformKind[] = ['platform', 'format', 'store', 'hardware'];
+export const KIND_ORDER: readonly PlatformKind[] = [
+  'platform',
+  'format',
+  'store',
+  'hardware',
+  'any',
+];
 
 export const KIND_LABELS: Record<PlatformKind, string> = {
   platform: 'Platform',
   format: 'Format',
   store: 'Store',
   hardware: 'Hardware',
+  any: 'Either (want only)',
 };
 
 export const KIND_HEADINGS: Record<PlatformKind, string> = {
@@ -15,7 +22,13 @@ export const KIND_HEADINGS: Record<PlatformKind, string> = {
   format: 'Formats',
   store: 'Stores',
   hardware: 'Hardware',
+  any: 'Either (want lines only)',
 };
+
+/** Kinds that imply no format: hardware, and "Either" (any platform, any format). */
+export function hasFormat(kind: PlatformKind): boolean {
+  return kind !== 'hardware' && kind !== 'any';
+}
 
 /** The PLATFORMS of each kind, in the server's (name) order; kinds without any are left out. */
 export function groupByKind(

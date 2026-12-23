@@ -238,7 +238,9 @@ class _Run:
     def _apply(self, entry: Entry, game: OwnedGame) -> bool:
         changed = False
         if not any(copy.platform_id == self.platform.id for copy in entry.copies):
-            entry.copies.append(Copy(platform=self.platform, format=self.settings.format))
+            entry.copies.append(
+                Copy(platform=self.platform, format=self.platform.format or self.settings.format)
+            )
             self.report.count("copies added")
             changed = True
         session = latest_session(entry.sessions)

@@ -76,6 +76,15 @@ export const PLAYED_VERB: Record<Medium, string> = {
   album: 'listened',
 };
 
+/** What doing a medium again is called ("Queue a rewatch"). */
+export const REPLAY_NOUN: Record<Medium, string> = {
+  game: 'replay',
+  book: 'reread',
+  film: 'rewatch',
+  tv: 'rewatch',
+  album: 'relisten',
+};
+
 /** What a medium's items are called in counts. */
 export const ITEM_NOUN: Record<Medium, [string, string]> = {
   game: ['game', 'games'],

@@ -22,7 +22,7 @@ from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.imports import refresh
 from mediary.jobs import JobContext
 from mediary.library import locks, service, wanted
-from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status
+from mediary.library.enums import CopyFormat, DatePrecision, Medium, PlatformKind, Status
 from mediary.library.listing import build_item, cover_urls
 from mediary.library.media import load_media_settings
 from mediary.library.merge import MergeError, merge_entries
@@ -104,12 +104,14 @@ class CopyOut(BaseModel):
 
 
 class WantLineOut(BaseModel):
-    """A WANT line (stage 31): the ENTRY is wanted on this PLATFORM in this format."""
+    """A WANT line (stage 31): the ENTRY is wanted on this PLATFORM, in the format it implies
+    (None on "Either": any platform, any format)."""
 
     id: uuid.UUID
     platform_id: uuid.UUID
     platform_name: str
-    format: CopyFormat
+    platform_kind: PlatformKind
+    format: CopyFormat | None
     drm_free: bool
 
 
@@ -246,12 +248,11 @@ def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
                 id=line.id,
                 platform_id=line.platform_id,
                 platform_name=line.platform.name,
+                platform_kind=line.platform.kind,
                 format=line.format,
                 drm_free=line.platform.drm_free,
             )
-            for line in sorted(
-                entry.want_lines, key=lambda w: (w.platform.name.casefold(), w.format.value)
-            )
+            for line in sorted(entry.want_lines, key=lambda w: w.platform.name.casefold())
         ],
         tags=sorted(tag.name for tag in entry.tags),
         custom_fields=entry.custom_fields,
@@ -330,13 +331,13 @@ class SessionIn(BaseModel):
 
 
 class CopyIn(BaseModel):
+    """A COPY on a PLATFORM; the PLATFORM implies physical or digital."""
+
     platform_id: uuid.UUID
-    format: CopyFormat
 
 
 class CopyPatch(BaseModel):
     platform_id: uuid.UUID | None = None
-    format: CopyFormat | None = None
 
 
 class PinOrderIn(BaseModel):
@@ -532,7 +533,7 @@ def delete_session(session_id: uuid.UUID, db: Db) -> EntryOut:
 def add_copy(entry_id: uuid.UUID, body: CopyIn, db: Db) -> EntryOut:
     entry = _entry(db, entry_id)
     with _invalid_input():
-        service.add_copy(db, entry, body.platform_id, body.format)
+        service.add_copy(db, entry, body.platform_id)
     return entry_out(db, entry_id)
 
 
@@ -548,7 +549,7 @@ def _copy_entry(db: Session, copy_id: uuid.UUID) -> tuple[Copy, uuid.UUID]:
 def update_copy(copy_id: uuid.UUID, body: CopyPatch, db: Db) -> EntryOut:
     copy, entry_id = _copy_entry(db, copy_id)
     with _invalid_input():
-        service.update_copy(db, copy, body.platform_id, body.format)
+        service.update_copy(db, copy, body.platform_id)
     return entry_out(db, entry_id)
 
 
@@ -563,13 +564,13 @@ def delete_copy(copy_id: uuid.UUID, db: Db) -> EntryOut:
 
 
 class WantLineIn(BaseModel):
+    """A want line on a PLATFORM (its implied format) or on "Either" (kind any)."""
+
     platform_id: uuid.UUID
-    format: CopyFormat  # a PLATFORM that implies one (a Blu-ray) overrides it
 
 
 class WantLinePatch(BaseModel):
     platform_id: uuid.UUID | None = None
-    format: CopyFormat | None = None
 
 
 @contextmanager
@@ -589,7 +590,7 @@ def _want_line_errors() -> Iterator[None]:
 def add_want_line(entry_id: uuid.UUID, body: WantLineIn, db: Db) -> EntryOut:
     entry = _entry(db, entry_id)
     with _want_line_errors():
-        wanted.add_want_line(db, entry, body.platform_id, body.format)
+        wanted.add_want_line(db, entry, body.platform_id)
     return entry_out(db, entry_id)
 
 
@@ -605,7 +606,7 @@ def update_want_line(line_id: uuid.UUID, body: WantLinePatch, db: Db) -> EntryOu
     line = _want_line(db, line_id)
     entry_id = line.entry_id
     with _want_line_errors():
-        wanted.update_want_line(db, line, body.platform_id, body.format)
+        wanted.update_want_line(db, line, body.platform_id)
     return entry_out(db, entry_id)
 
 
