@@ -157,8 +157,8 @@ def test_api_enrichment_takes_a_medium(
     job = app_client.get(f"/api/jobs/{response.json()['job_id']}").json()
     assert (job["status"], job["result"]["read"]) == ("succeeded", 2)
     assert calls[0]["medium"] is Medium.FILM and calls[0]["limit"] == 2
-    tv = app_client.post("/api/imports/enrichment", json={"medium": "tv"})
-    assert tv.status_code == 422
+    unknown = app_client.post("/api/imports/enrichment", json={"medium": "comic"})
+    assert unknown.status_code == 422
 
 
 # --- A5 refresh -------------------------------------------------------------------------------

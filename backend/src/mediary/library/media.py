@@ -40,6 +40,12 @@ class MediumSettings(BaseModel):
     # The WORK.details key with its number of parts (album tracks), shown as the library's
     # Parts column. None = the MEDIUM has none.
     parts_detail: str | None = None
+    # The WORK.details key with its number of sections (TV seasons), shown as the library's
+    # Sections column. None = the MEDIUM has none.
+    sections_detail: str | None = None
+    # The unit SESSION PROGRESS is counted in when it isn't the LENGTH unit (TV: episodes,
+    # while LENGTH is minutes); its total is the WORK's parts. None = `length_unit`.
+    progress_unit: str | None = None
 
 
 def parse_media_settings(values: dict[str, object]) -> dict[Medium, MediumSettings]:

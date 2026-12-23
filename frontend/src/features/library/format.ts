@@ -1,6 +1,6 @@
 // Pure display helpers for library items.
 import type { CopyFormat, LibraryItem, Status, WantBrief } from '../../shared/api/client.ts';
-import { LENGTH_SUFFIX } from './media.ts';
+import { LENGTH_SUFFIX, PROGRESS_OF_PARTS } from './media.ts';
 
 export const STATUS_LABELS: Record<Status, string> = {
   backlog: 'Backlog',
@@ -44,6 +44,20 @@ export function formatStars(value: number | null): string {
 /** LENGTH in its medium's unit: 17.5 h, 116 min. */
 export function formatLength(item: LibraryItem): string {
   return item.length === null ? '?' : `${formatNumber(item.length)} ${LENGTH_SUFFIX[item.medium]}`;
+}
+
+/** The latest session's PROGRESS: "12 / 24 episodes" where it counts parts (TV), else in the
+ * LENGTH unit ("3.5 h"). */
+export function formatProgress(item: LibraryItem): string {
+  if (item.progress === null) {
+    return NONE;
+  }
+  const unit = PROGRESS_OF_PARTS[item.medium];
+  if (unit === undefined) {
+    return `${formatNumber(item.progress)} ${LENGTH_SUFFIX[item.medium]}`;
+  }
+  const total = item.parts === null ? '' : ` / ${String(item.parts)}`;
+  return `${formatNumber(item.progress)}${total} ${unit}`;
 }
 
 export function formatYear(item: LibraryItem): string {

@@ -62,7 +62,9 @@ class RowInfo:
     want_lines: tuple[WantBrief, ...]  # WANT (stage 31); empty = not wanted
     tags: tuple[str, ...]
     creators: tuple[str, ...]  # the MEDIUM's creator detail (README §6 columns)
-    parts: int | None  # the MEDIUM's parts detail (album tracks)
+    parts: int | None  # the MEDIUM's parts detail (album tracks, TV episodes)
+    sections: int | None  # the MEDIUM's sections detail (TV seasons)
+    progress: float | None  # the latest SESSION's PROGRESS
     platform: str | None  # the latest SESSION's PLATFORM
     unsplit: bool  # the representative SESSION is UNSPLIT
     unreleased: bool
@@ -138,8 +140,16 @@ def creators(work: Work) -> tuple[str, ...]:
 
 
 def parts(work: Work) -> int | None:
-    """The WORK's number of parts (`parts_detail` in media.toml: album tracks)."""
-    key = load_media_settings()[work.medium].parts_detail
+    """The WORK's number of parts (`parts_detail` in media.toml: album tracks, TV episodes)."""
+    return _count(work, load_media_settings()[work.medium].parts_detail)
+
+
+def sections(work: Work) -> int | None:
+    """The WORK's number of sections (`sections_detail` in media.toml: TV seasons)."""
+    return _count(work, load_media_settings()[work.medium].sections_detail)
+
+
+def _count(work: Work, key: str | None) -> int | None:
     value = work.details.get(key) if key else None
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
@@ -234,6 +244,8 @@ def load_library(
             tags=tuple(sorted(tag.name for tag in entry.tags)),
             creators=creators(entry.work),
             parts=parts(entry.work),
+            sections=sections(entry.work),
+            progress=latest.progress,
             platform=latest.platform.name if latest.platform else None,
             unsplit=ratings.session.unsplit if ratings else False,
             unreleased=is_unreleased(item, day),

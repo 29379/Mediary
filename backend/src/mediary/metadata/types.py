@@ -77,6 +77,19 @@ def id_source(source: MetadataSource) -> str:
     return str(getattr(source, "id_source", source.name))
 
 
+def lookup_id(source: MetadataSource, ids: Mapping[str, str]) -> str | None:
+    """The ID to ask a SOURCE's `details` for: the WORK's ID of `id_source(source)`, else one of
+    the other IDs the SOURCE can look a WORK up by (`lookup_by`: TVmaze takes an IMDb ID)."""
+    own = ids.get(id_source(source))
+    if own is not None:
+        return own
+    for key in getattr(source, "lookup_by", ()):
+        value = ids.get(str(key))
+        if value is not None:
+            return value
+    return None
+
+
 def fetched_on_key(source: str) -> str:
     """The WORK.details key holding the day a SOURCE's data was fetched, for SOURCES whose
     terms cap how long it may be kept (`refresh_days` in metadata_sources.toml)."""

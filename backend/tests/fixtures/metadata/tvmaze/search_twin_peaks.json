@@ -1,0 +1,29 @@
+[
+ {
+  "score": 1.1827762,
+  "show": {
+   "id": 156,
+   "name": "Twin Peaks",
+   "type": "Scripted",
+   "language": "English",
+   "genres": [
+    "Crime",
+    "Mystery",
+    "Supernatural"
+   ],
+   "status": "Ended",
+   "runtime": 60,
+   "averageRuntime": 62,
+   "premiered": "1990-04-08",
+   "externals": {
+    "tvrage": 6450,
+    "thetvdb": 70533,
+    "imdb": "tt0098936"
+   },
+   "image": {
+    "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/397/992910.jpg",
+    "original": "https://static.tvmaze.com/uploads/images/original_untouched/397/992910.jpg"
+   }
+  }
+ }
+]

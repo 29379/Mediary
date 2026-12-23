@@ -7,6 +7,7 @@ import {
   STATUS_LABELS,
   formatLength,
   formatNumber,
+  formatProgress,
   formatStars,
   formatYear,
   wantSummary,
@@ -38,6 +39,10 @@ export function ColumnCell({
       return item.creators.length > 0 ? item.creators.join(', ') : NONE;
     case 'parts':
       return item.parts === null ? NONE : String(item.parts);
+    case 'sections':
+      return item.sections === null ? NONE : String(item.sections);
+    case 'progress':
+      return formatProgress(item);
     case 'length':
       return item.length === null ? (
         <span

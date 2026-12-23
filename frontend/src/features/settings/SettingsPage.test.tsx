@@ -42,7 +42,7 @@ describe('SettingsPage', () => {
     expect(client.getQueryState(['library', 'game'])?.isInvalidated).toBe(true);
   });
 
-  it('credits TMDB and RAWG (stage 26)', () => {
+  it('credits TMDB, RAWG and TVmaze (stages 26, 38)', () => {
     fakeApi({ 'GET /api/settings': SETTINGS });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -56,5 +56,7 @@ describe('SettingsPage', () => {
     const credits = screen.getByRole('region', { name: 'Credits' });
     expect(credits).toHaveTextContent('This product uses the TMDB API');
     expect(credits).toHaveTextContent('Game data from RAWG');
+    expect(credits).toHaveTextContent('TV data from TVmaze (CC BY-SA)');
+    expect(credits.querySelectorAll('li')).toHaveLength(3); // tmdb_movie and tmdb_tv share one
   });
 });

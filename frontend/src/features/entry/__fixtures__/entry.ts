@@ -96,6 +96,8 @@ export function makeEntry(overrides: Partial<EntryOut> = {}): EntryOut {
       release_precision: 'day',
       length: 22,
       length_unit: 'hours',
+      progress_unit: 'hours',
+      progress_total: null,
       details: { developers: ['Mobius Digital'] },
       external_ids: [
         { source: 'steam', value: '753640', url: 'https://store.steampowered.com/app/753640' },

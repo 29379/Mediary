@@ -1,0 +1,460 @@
+{
+ "id": 156,
+ "name": "Twin Peaks",
+ "type": "Scripted",
+ "language": "English",
+ "genres": [
+  "Crime",
+  "Mystery",
+  "Supernatural"
+ ],
+ "status": "Ended",
+ "runtime": 60,
+ "averageRuntime": 62,
+ "premiered": "1990-04-08",
+ "externals": {
+  "tvrage": 6450,
+  "thetvdb": 70533,
+  "imdb": "tt0098936"
+ },
+ "image": {
+  "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/397/992910.jpg",
+  "original": "https://static.tvmaze.com/uploads/images/original_untouched/397/992910.jpg"
+ },
+ "_embedded": {
+  "episodes": [
+   {
+    "id": 11334,
+    "name": "Pilot",
+    "season": 1,
+    "number": 1,
+    "type": "regular",
+    "airdate": "1990-04-08",
+    "runtime": 90
+   },
+   {
+    "id": 11336,
+    "name": "Traces to Nowhere",
+    "season": 1,
+    "number": 2,
+    "type": "regular",
+    "airdate": "1990-04-12",
+    "runtime": 60
+   },
+   {
+    "id": 11337,
+    "name": "Zen, or the Skill to Catch a Killer",
+    "season": 1,
+    "number": 3,
+    "type": "regular",
+    "airdate": "1990-04-19",
+    "runtime": 60
+   },
+   {
+    "id": 11338,
+    "name": "Rest in Pain",
+    "season": 1,
+    "number": 4,
+    "type": "regular",
+    "airdate": "1990-04-26",
+    "runtime": 60
+   },
+   {
+    "id": 11339,
+    "name": "The One-Armed Man",
+    "season": 1,
+    "number": 5,
+    "type": "regular",
+    "airdate": "1990-05-03",
+    "runtime": 60
+   },
+   {
+    "id": 11340,
+    "name": "Cooper's Dreams",
+    "season": 1,
+    "number": 6,
+    "type": "regular",
+    "airdate": "1990-05-10",
+    "runtime": 60
+   },
+   {
+    "id": 11341,
+    "name": "Realization Time",
+    "season": 1,
+    "number": 7,
+    "type": "regular",
+    "airdate": "1990-05-17",
+    "runtime": 60
+   },
+   {
+    "id": 11342,
+    "name": "The Last Evening",
+    "season": 1,
+    "number": 8,
+    "type": "regular",
+    "airdate": "1990-05-23",
+    "runtime": 60
+   },
+   {
+    "id": 11343,
+    "name": "May the Giant Be with You",
+    "season": 2,
+    "number": 1,
+    "type": "regular",
+    "airdate": "1990-09-30",
+    "runtime": 120
+   },
+   {
+    "id": 11345,
+    "name": "Coma",
+    "season": 2,
+    "number": 2,
+    "type": "regular",
+    "airdate": "1990-10-06",
+    "runtime": 60
+   },
+   {
+    "id": 11346,
+    "name": "The Man Behind the Glass",
+    "season": 2,
+    "number": 3,
+    "type": "regular",
+    "airdate": "1990-10-13",
+    "runtime": 60
+   },
+   {
+    "id": 11347,
+    "name": "Laura's Secret Diary",
+    "season": 2,
+    "number": 4,
+    "type": "regular",
+    "airdate": "1990-10-20",
+    "runtime": 60
+   },
+   {
+    "id": 11348,
+    "name": "The Orchid's Curse",
+    "season": 2,
+    "number": 5,
+    "type": "regular",
+    "airdate": "1990-10-27",
+    "runtime": 60
+   },
+   {
+    "id": 11349,
+    "name": "Demons",
+    "season": 2,
+    "number": 6,
+    "type": "regular",
+    "airdate": "1990-11-03",
+    "runtime": 60
+   },
+   {
+    "id": 11350,
+    "name": "Lonely Souls",
+    "season": 2,
+    "number": 7,
+    "type": "regular",
+    "airdate": "1990-11-10",
+    "runtime": 60
+   },
+   {
+    "id": 11351,
+    "name": "Drive with a Dead Girl",
+    "season": 2,
+    "number": 8,
+    "type": "regular",
+    "airdate": "1990-11-17",
+    "runtime": 60
+   },
+   {
+    "id": 11352,
+    "name": "Arbitrary Law",
+    "season": 2,
+    "number": 9,
+    "type": "regular",
+    "airdate": "1990-12-01",
+    "runtime": 60
+   },
+   {
+    "id": 11353,
+    "name": "Dispute Between Brothers",
+    "season": 2,
+    "number": 10,
+    "type": "regular",
+    "airdate": "1990-12-08",
+    "runtime": 60
+   },
+   {
+    "id": 11354,
+    "name": "Masked Ball",
+    "season": 2,
+    "number": 11,
+    "type": "regular",
+    "airdate": "1990-12-15",
+    "runtime": 60
+   },
+   {
+    "id": 11355,
+    "name": "The Black Widow",
+    "season": 2,
+    "number": 12,
+    "type": "regular",
+    "airdate": "1991-01-12",
+    "runtime": 60
+   },
+   {
+    "id": 11356,
+    "name": "Checkmate",
+    "season": 2,
+    "number": 13,
+    "type": "regular",
+    "airdate": "1991-01-19",
+    "runtime": 60
+   },
+   {
+    "id": 11357,
+    "name": "Double Play",
+    "season": 2,
+    "number": 14,
+    "type": "regular",
+    "airdate": "1991-02-02",
+    "runtime": 60
+   },
+   {
+    "id": 11358,
+    "name": "Slaves and Masters",
+    "season": 2,
+    "number": 15,
+    "type": "regular",
+    "airdate": "1991-02-09",
+    "runtime": 60
+   },
+   {
+    "id": 11359,
+    "name": "The Condemned Woman",
+    "season": 2,
+    "number": 16,
+    "type": "regular",
+    "airdate": "1991-02-16",
+    "runtime": 60
+   },
+   {
+    "id": 11360,
+    "name": "Wounds and Scars",
+    "season": 2,
+    "number": 17,
+    "type": "regular",
+    "airdate": "1991-03-28",
+    "runtime": 60
+   },
+   {
+    "id": 11361,
+    "name": "On the Wings of Love",
+    "season": 2,
+    "number": 18,
+    "type": "regular",
+    "airdate": "1991-04-04",
+    "runtime": 60
+   },
+   {
+    "id": 11362,
+    "name": "Variations and Relations",
+    "season": 2,
+    "number": 19,
+    "type": "regular",
+    "airdate": "1991-04-11",
+    "runtime": 60
+   },
+   {
+    "id": 11363,
+    "name": "The Path to the Black Lodge",
+    "season": 2,
+    "number": 20,
+    "type": "regular",
+    "airdate": "1991-04-18",
+    "runtime": 60
+   },
+   {
+    "id": 11364,
+    "name": "Miss Twin Peaks",
+    "season": 2,
+    "number": 21,
+    "type": "regular",
+    "airdate": "1991-06-10",
+    "runtime": 60
+   },
+   {
+    "id": 11365,
+    "name": "Beyond Life and Death",
+    "season": 2,
+    "number": 22,
+    "type": "regular",
+    "airdate": "1991-06-10",
+    "runtime": 60
+   },
+   {
+    "id": 1033061,
+    "name": "The Return, Part 1",
+    "season": 3,
+    "number": 1,
+    "type": "regular",
+    "airdate": "2017-05-21",
+    "runtime": 60
+   },
+   {
+    "id": 1037250,
+    "name": "The Return, Part 2",
+    "season": 3,
+    "number": 2,
+    "type": "regular",
+    "airdate": "2017-05-21",
+    "runtime": 60
+   },
+   {
+    "id": 1051190,
+    "name": "The Return, Part 3",
+    "season": 3,
+    "number": 3,
+    "type": "regular",
+    "airdate": "2017-05-28",
+    "runtime": 60
+   },
+   {
+    "id": 1051191,
+    "name": "The Return, Part 4",
+    "season": 3,
+    "number": 4,
+    "type": "regular",
+    "airdate": "2017-05-28",
+    "runtime": 60
+   },
+   {
+    "id": 1051192,
+    "name": "The Return, Part 5",
+    "season": 3,
+    "number": 5,
+    "type": "regular",
+    "airdate": "2017-06-04",
+    "runtime": 60
+   },
+   {
+    "id": 1157775,
+    "name": "The Return, Part 6",
+    "season": 3,
+    "number": 6,
+    "type": "regular",
+    "airdate": "2017-06-11",
+    "runtime": 60
+   },
+   {
+    "id": 1157776,
+    "name": "The Return, Part 7",
+    "season": 3,
+    "number": 7,
+    "type": "regular",
+    "airdate": "2017-06-18",
+    "runtime": 60
+   },
+   {
+    "id": 1157777,
+    "name": "The Return, Part 8",
+    "season": 3,
+    "number": 8,
+    "type": "regular",
+    "airdate": "2017-06-25",
+    "runtime": 65
+   },
+   {
+    "id": 1157778,
+    "name": "The Return, Part 9",
+    "season": 3,
+    "number": 9,
+    "type": "regular",
+    "airdate": "2017-07-09",
+    "runtime": 60
+   },
+   {
+    "id": 1157779,
+    "name": "The Return, Part 10",
+    "season": 3,
+    "number": 10,
+    "type": "regular",
+    "airdate": "2017-07-16",
+    "runtime": 60
+   },
+   {
+    "id": 1157780,
+    "name": "The Return, Part 11",
+    "season": 3,
+    "number": 11,
+    "type": "regular",
+    "airdate": "2017-07-23",
+    "runtime": 60
+   },
+   {
+    "id": 1157781,
+    "name": "The Return, Part 12",
+    "season": 3,
+    "number": 12,
+    "type": "regular",
+    "airdate": "2017-07-30",
+    "runtime": 60
+   },
+   {
+    "id": 1157782,
+    "name": "The Return, Part 13",
+    "season": 3,
+    "number": 13,
+    "type": "regular",
+    "airdate": "2017-08-06",
+    "runtime": 60
+   },
+   {
+    "id": 1157783,
+    "name": "The Return, Part 14",
+    "season": 3,
+    "number": 14,
+    "type": "regular",
+    "airdate": "2017-08-13",
+    "runtime": 60
+   },
+   {
+    "id": 1157784,
+    "name": "The Return, Part 15",
+    "season": 3,
+    "number": 15,
+    "type": "regular",
+    "airdate": "2017-08-20",
+    "runtime": 60
+   },
+   {
+    "id": 1157785,
+    "name": "The Return, Part 16",
+    "season": 3,
+    "number": 16,
+    "type": "regular",
+    "airdate": "2017-08-27",
+    "runtime": 60
+   },
+   {
+    "id": 1157786,
+    "name": "The Return, Part 17",
+    "season": 3,
+    "number": 17,
+    "type": "regular",
+    "airdate": "2017-09-03",
+    "runtime": 60
+   },
+   {
+    "id": 1157787,
+    "name": "The Return, Part 18",
+    "season": 3,
+    "number": 18,
+    "type": "regular",
+    "airdate": "2017-09-03",
+    "runtime": 60
+   }
+  ]
+ }
+}

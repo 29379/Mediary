@@ -8511,6 +8511,28 @@
             ],
             "title": "Parts"
           },
+          "sections": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
           "status": {
             "$ref": "#/components/schemas/Status"
           },
@@ -8609,6 +8631,8 @@
           "tags",
           "creators",
           "parts",
+          "sections",
+          "progress",
           "status",
           "quality",
           "enjoyment",
@@ -13312,6 +13336,21 @@
             "type": "string",
             "title": "Length Unit"
           },
+          "progress_unit": {
+            "type": "string",
+            "title": "Progress Unit"
+          },
+          "progress_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress Total"
+          },
           "details": {
             "additionalProperties": true,
             "type": "object",
@@ -13341,6 +13380,8 @@
           "release_precision",
           "length",
           "length_unit",
+          "progress_unit",
+          "progress_total",
           "details",
           "external_ids",
           "locks"

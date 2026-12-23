@@ -44,8 +44,8 @@ def test_film_sources_in_readme_order(http: HttpClient) -> None:
     assert [s.name for s in sources if s.disabled_reason] == ["tmdb_movie"]
 
 
-def test_registry_lists_games_and_films(http: HttpClient) -> None:
-    assert {Medium.GAME, Medium.BOOK, Medium.FILM, Medium.ALBUM} == registry.SOURCE_MEDIA
+def test_registry_lists_every_medium(http: HttpClient) -> None:
+    assert set(Medium) == registry.SOURCE_MEDIA
     assert [s.name for s in registry.all_sources(Medium.FILM, http, NO_KEYS)] == [
         "tmdb_movie",
         "wikidata",
@@ -57,7 +57,11 @@ def test_registry_lists_games_and_films(http: HttpClient) -> None:
         "wikidata",
         "hltb",
     ]
-    assert registry.match_sources(Medium.TV, http, NO_KEYS) == []
+    assert [s.name for s in registry.match_sources(Medium.TV, http, NO_KEYS)] == [
+        "tmdb_tv",
+        "tvmaze",
+        "wikidata",
+    ]
 
 
 def test_tmdb_and_wikidata_hits_sharing_an_id_merge() -> None:
@@ -98,6 +102,6 @@ def test_cli_meta_search_film_uses_the_film_sources(
 
 
 def test_cli_offers_only_media_with_sources() -> None:
-    assert cli.MEDIA_WITH_SOURCES == ["game", "book", "film", "album"]
+    assert cli.MEDIA_WITH_SOURCES == ["game", "book", "film", "tv", "album"]
     with pytest.raises(SystemExit):
-        cli.build_parser().parse_args(["enrich", "tv"])
+        cli.build_parser().parse_args(["enrich", "comic"])

@@ -87,8 +87,12 @@ Every score is turned into half stars (0.5–5) and rounded half up.
   New entries get their metadata and cover in the background, like a Quick-add.
 - Several library entries with the same title, an unsure search result, and a score that
   differs from an unsplit rating already there go to **Import review**.
-- A medium without metadata sources yet (TV until it is built) is imported **unmatched**: the
-  entry keeps only the CSV's IDs, and the report lists it.
+- Every medium has metadata sources (TV: TMDB, TVmaze, Wikidata). TV `length` is the show's
+  total runtime in minutes; how many episodes you've watched is entered on the entry's Sessions
+  tab, not in the CSV. A TV row with only an `imdb` ID is still found: TVmaze looks shows up by
+  their IMDb ID.
+- A medium that ever has no metadata sources is imported **unmatched**: the entry keeps only the
+  CSV's IDs, and the report lists it.
 - What you changed in Mediary stays: imports never replace your split ratings, notes,
   PRIORITY, LENGTH, dates, a played status, or a field you edited on the Details tab.
 

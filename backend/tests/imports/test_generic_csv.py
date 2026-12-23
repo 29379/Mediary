@@ -276,8 +276,10 @@ def test_caps_refuse_big_files_and_skip_long_cells() -> None:
 
 
 def test_a_medium_without_sources_is_imported_unmatched_and_not_sent_to_review(
-    seeded: sessionmaker[Session],
+    seeded: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Every MEDIUM has SOURCES since stage 38 (TV); the path stays for a MEDIUM added later.
+    monkeypatch.setattr(generic_csv.importer, "SOURCE_MEDIA", frozenset(Medium) - {Medium.TV})
     report = run(seeded, csv_text(",tv,Dark,,,2017,,,tvmaze:17861,finished,,,,,,4,,,"))
 
     assert [
@@ -344,9 +346,10 @@ def test_rows_with_ids_are_not_searched_and_new_entries_are_completed(
 
     report = generic_csv.run_csv_import(seeded, settings, path, file_id="list")
 
-    assert searched == ["film:Ronin"]
-    assert completed == [(Medium.FILM, ["Heat", "Ronin"])]
+    assert searched == ["film:Ronin", "tv:Dark"]
+    assert completed == [(Medium.FILM, ["Heat", "Ronin"]), (Medium.TV, ["Dark"])]
     assert report.created == 3
+    assert report.counts["TV shows added to the library"] == 1
     with seeded() as db:
         ronin = entries(db)["Ronin"].work
         assert [(i.source, i.value) for i in ronin.external_ids] == [("tmdb_movie", "8195")]
@@ -367,7 +370,7 @@ def test_cli(
 
     out = capsys.readouterr().out
     assert "dry run: csv: read 6, created 6" in out
-    assert "unmatched: Twin Peaks" in out
+    assert "unmatched 0" in out  # TV has SOURCES since stage 38
     with pytest.raises(SystemExit, match="invalid file id"):
         main(["import", "csv", str(EXAMPLE), "--file-id", "a b"])
 

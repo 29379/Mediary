@@ -53,6 +53,7 @@ tmdb_movie = "P4947"
 tmdb_tv = "P4983"
 musicbrainz_release_group = "P436"
 openlibrary = "P648"
+tvmaze = "P8600"
 filmweb = "P5032"
 imdb = "P345"
 
@@ -61,7 +62,7 @@ imdb = "P345"
 [wikidata.medium_ids]
 game = ["steam", "igdb", "rawg", "hltb", "imdb"]   # IMDb lists video games too
 film = ["tmdb_movie", "imdb", "filmweb"]
-tv = ["tmdb_tv", "imdb", "filmweb"]
+tv = ["tmdb_tv", "tvmaze", "imdb", "filmweb"]
 book = ["openlibrary"]
 album = ["musicbrainz_release_group"]
 
@@ -82,6 +83,14 @@ film = [
   "Q202866",     # animated film
   "Q93204",      # documentary film
   "Q226730",     # silent film
+]
+tv = [
+  "Q5398426",    # television series
+  "Q1259759",    # miniseries
+  "Q581714",     # animated television series
+  "Q63952888",   # anime television series
+  "Q526877",     # web series
+  "Q15416",      # television program
 ]
 book = [
   "Q7725634",    # literary work
@@ -151,6 +160,14 @@ search_fields = ["key", "title", "author_name", "first_publish_year", "number_of
 # refreshes it in the background (design tree A5). TMDB: at most 6 months.
 [refresh_days]
 tmdb_movie = 180
+tmdb_tv = 180
+
+# TVmaze (no key, 20 calls / 10 s in sources.toml; its images may be cached indefinitely,
+# README §7). The SOURCE name is `tvmaze` (Wikidata P8600). A WORK is looked up by its TVmaze
+# ID, else by its IMDb ID (`/lookup/shows?imdb=`, a redirect to the show).
+[tvmaze]
+base_url = "https://api.tvmaze.com"
+max_search = 5
 
 [hltb]
 minimum_similarity = 0.4

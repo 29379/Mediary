@@ -6,8 +6,10 @@ export type ColumnId =
   | 'year'
   | 'platform'
   | 'creator'
+  | 'sections'
   | 'parts'
   | 'length'
+  | 'progress'
   | 'priority'
   | 'score'
   | 'status'
@@ -28,8 +30,10 @@ export const COLUMNS: Record<ColumnId, Column> = {
   year: { id: 'year', label: 'Year', numeric: true },
   platform: { id: 'platform', label: 'Platform', numeric: false },
   creator: { id: 'creator', label: 'Creator', numeric: false },
+  sections: { id: 'sections', label: 'Sections', numeric: true },
   parts: { id: 'parts', label: 'Parts', numeric: true },
   length: { id: 'length', label: 'Length', numeric: true },
+  progress: { id: 'progress', label: 'Progress', numeric: true },
   priority: { id: 'priority', label: 'Priority', numeric: true },
   score: { id: 'score', label: 'Score', numeric: true },
   status: { id: 'status', label: 'Status', numeric: false },
@@ -85,11 +89,29 @@ const ALBUM_COLUMNS: readonly ColumnId[] = [
 
 const BOOK_COLUMNS: readonly ColumnId[] = FILM_COLUMNS; // title, year, Author, Pages, ...
 
+const TV_COLUMNS: readonly ColumnId[] = [
+  'title',
+  'year',
+  'creator',
+  'sections',
+  'parts',
+  'progress',
+  'length',
+  'priority',
+  'score',
+  'status',
+  'quality',
+  'enjoyment',
+  'hof',
+  'note',
+];
+
 /** Default columns per medium; media without their own set use the games set until their stage. */
 export const DEFAULT_COLUMNS: Partial<Record<Medium, readonly ColumnId[]>> = {
   game: GAME_COLUMNS,
   book: BOOK_COLUMNS,
   film: FILM_COLUMNS,
+  tv: TV_COLUMNS,
   album: ALBUM_COLUMNS,
 };
 
@@ -98,6 +120,7 @@ const MEDIUM_LABELS: Partial<Record<Medium, Partial<Record<ColumnId, string>>>> 
   game: { creator: 'Developer' },
   book: { creator: 'Author', length: 'Pages' },
   film: { creator: 'Director', length: 'Runtime' },
+  tv: { creator: 'Creator', sections: 'Seasons', parts: 'Episodes', length: 'Runtime' },
   album: { creator: 'Artist', parts: 'Tracks', length: 'Runtime' },
 };
 
@@ -107,6 +130,7 @@ export const COMPACT_FIELDS: readonly ColumnId[] = ['status', 'enjoyment', 'scor
 const MEDIUM_COMPACT_FIELDS: Partial<Record<Medium, readonly ColumnId[]>> = {
   book: ['status', 'enjoyment', 'creator'],
   film: ['status', 'enjoyment', 'creator'],
+  tv: ['status', 'progress', 'enjoyment'],
   album: ['status', 'enjoyment', 'creator'],
 };
 

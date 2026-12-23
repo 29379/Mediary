@@ -23,7 +23,7 @@ from mediary.imports import refresh
 from mediary.jobs import JobContext
 from mediary.library import locks, service, wanted
 from mediary.library.enums import CopyFormat, DatePrecision, Medium, PlatformKind, Status
-from mediary.library.listing import build_item, cover_urls
+from mediary.library.listing import build_item, cover_urls, parts
 from mediary.library.media import load_media_settings
 from mediary.library.merge import MergeError, merge_entries
 from mediary.library.models import Copy, Entry, EntrySession, WantLine
@@ -59,6 +59,10 @@ class WorkOut(BaseModel):
     release_precision: DatePrecision
     length: float | None
     length_unit: str
+    # What SESSION PROGRESS counts (TV: episodes; else the LENGTH unit), and out of how many
+    # (the WORK's parts, e.g. episodes) when it counts parts.
+    progress_unit: str
+    progress_total: int | None
     details: dict[str, Any]  # without the lock bookkeeping
     external_ids: list[ExternalIdOut]
     # Locked fields (edited by hand; `original_title`, `polish_title`, `release_date`,
@@ -220,6 +224,7 @@ def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
     )
     urls = cover_urls(item, current.derivative_key if current else None)
     ratings = representative_ratings(entry)
+    medium = load_media_settings()[work.medium]
     return EntryOut(
         id=entry.id,
         work=WorkOut(
@@ -231,7 +236,9 @@ def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
             release_date=work.release_date,
             release_precision=work.release_precision,
             length=work.length,
-            length_unit=load_media_settings()[work.medium].length_unit,
+            length_unit=medium.length_unit,
+            progress_unit=medium.progress_unit or medium.length_unit,
+            progress_total=parts(work) if medium.progress_unit else None,
             details=locks.public_details(work.details),
             locks=locks.locks(work),
             external_ids=[

@@ -1,0 +1,71 @@
+{
+ "id": 9999101,
+ "name": "Harbour Lights",
+ "original_name": "Światła portu",
+ "original_language": "pl",
+ "first_air_date": "2021-03-05",
+ "number_of_seasons": 2,
+ "number_of_episodes": 24,
+ "episode_run_time": [
+  45
+ ],
+ "last_episode_to_air": {
+  "runtime": 47
+ },
+ "created_by": [
+  {
+   "id": 1,
+   "name": "Anna Nowak"
+  },
+  {
+   "id": 2,
+   "name": "Jan Kowalski"
+  }
+ ],
+ "genres": [
+  {
+   "id": 18,
+   "name": "Drama"
+  },
+  {
+   "id": 9648,
+   "name": "Mystery"
+  }
+ ],
+ "poster_path": "/harbour.jpg",
+ "external_ids": {
+  "imdb_id": "tt9999101",
+  "wikidata_id": "Q999999101",
+  "tvdb_id": 999
+ },
+ "translations": {
+  "translations": [
+   {
+    "iso_3166_1": "US",
+    "iso_639_1": "en",
+    "data": {
+     "name": ""
+    }
+   },
+   {
+    "iso_3166_1": "PL",
+    "iso_639_1": "pl",
+    "data": {
+     "name": "Światła portu"
+    }
+   }
+  ]
+ },
+ "images": {
+  "posters": [
+   {
+    "file_path": "/harbour.jpg",
+    "iso_639_1": "en"
+   },
+   {
+    "file_path": "/harbour-pl.jpg",
+    "iso_639_1": "pl"
+   }
+  ]
+ }
+}

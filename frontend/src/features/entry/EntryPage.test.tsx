@@ -147,6 +147,37 @@ describe('EntryPage', () => {
     expect(writes(calls)[0]?.body).toEqual({ confirm_split: false, progress: 30 });
   });
 
+  it("edits a TV session's PROGRESS in episodes out of the show", async () => {
+    const show = makeEntry({
+      work: {
+        ...makeEntry().work,
+        medium: 'tv',
+        title: 'Harbour Lights',
+        length: 1080,
+        length_unit: 'minutes',
+        progress_unit: 'episodes',
+        progress_total: 24,
+      },
+      sessions: [makeSession({ status: 'in_progress', progress: 12 })],
+    });
+    const { calls } = stubApi({ 'GET /api/entries/e-1': show, 'PATCH /api/sessions/*': show });
+    renderPage();
+    expect(await screen.findByText('Progress 12 / 24 episodes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    const form = screen.getByRole('form', { name: 'Edit session' });
+    const progress = within(form).getByRole('spinbutton', { name: 'Progress (episodes) / 24' });
+    expect(progress).toHaveAttribute('max', '24');
+    expect(progress).toHaveAttribute('step', '1');
+    fireEvent.change(progress, { target: { value: '13' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(1);
+    });
+    expect(writes(calls)[0]?.body).toEqual({ confirm_split: false, progress: 13 });
+  });
+
   it('deletes the entry after confirming, then goes to the library', async () => {
     const { calls } = stubApi({
       'DELETE /api/entries/e-1': new Response(null, { status: 204 }),

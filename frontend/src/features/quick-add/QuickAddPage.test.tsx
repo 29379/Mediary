@@ -168,6 +168,31 @@ describe('QuickAddPage', () => {
     });
   });
 
+  it('adds a TV show by hand with its creator and total runtime (stage 38)', async () => {
+    const { calls } = stubApi({ 'GET /api/search': searchOut([]) });
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'TV' }));
+    search('Local Show');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add it by hand' }));
+    const form = screen.getByRole('form', { name: 'Add' });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Creator' }), {
+      target: { value: 'Anna Nowak' },
+    });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Total runtime (min)' }), {
+      target: { value: '1080' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add to backlog' }));
+
+    await screen.findByText(/Added/);
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      medium: 'tv',
+      details: { creators: ['Anna Nowak'] },
+      length: 1080,
+      title: 'Local Show',
+    });
+  });
+
   it('asks a game typed by hand for no author or pages', async () => {
     stubApi({ 'GET /api/search': searchOut([]) });
     renderPage();

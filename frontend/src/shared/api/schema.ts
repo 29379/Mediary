@@ -2836,6 +2836,10 @@ export interface components {
       creators: string[];
       /** Parts */
       parts: number | null;
+      /** Sections */
+      sections: number | null;
+      /** Progress */
+      progress: number | null;
       status: components['schemas']['Status'];
       /** Quality */
       quality: number | null;
@@ -4432,6 +4436,10 @@ export interface components {
       length: number | null;
       /** Length Unit */
       length_unit: string;
+      /** Progress Unit */
+      progress_unit: string;
+      /** Progress Total */
+      progress_total: number | null;
       /** Details */
       details: {
         [key: string]: unknown;

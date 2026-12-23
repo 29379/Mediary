@@ -21,6 +21,8 @@ export interface ManualExtras {
 
 export const MANUAL_EXTRAS: Partial<Record<Medium, ManualExtras>> = {
   book: { creatorLabel: 'Author', creatorDetail: 'authors', lengthLabel: 'Pages' },
+  // A show's LENGTH is its whole runtime (episodes x episode runtime), in minutes.
+  tv: { creatorLabel: 'Creator', creatorDetail: 'creators', lengthLabel: 'Total runtime (min)' },
 };
 
 export interface QuickAddState {

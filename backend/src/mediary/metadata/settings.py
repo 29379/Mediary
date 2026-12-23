@@ -81,6 +81,11 @@ class OpenLibrarySettings(_Frozen):
     search_fields: tuple[str, ...]
 
 
+class TvmazeSettings(_Frozen):
+    base_url: str
+    max_search: PositiveInt  # search hits completed with their details (one request each)
+
+
 class HltbSettings(_Frozen):
     minimum_similarity: float
     host: str
@@ -95,6 +100,7 @@ class MetadataSettings(_Frozen):
     musicbrainz: MusicBrainzSettings
     coverartarchive: CoverArtArchiveSettings
     openlibrary: OpenLibrarySettings
+    tvmaze: TvmazeSettings
     hltb: HltbSettings
     # SOURCE name → days its data may be kept; an entry page opened later refreshes it (A5).
     refresh_days: dict[str, PositiveInt] = {}

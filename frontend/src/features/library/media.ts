@@ -8,13 +8,13 @@ export interface MediumChip {
   readonly enabled: boolean;
 }
 
-/** Medium chips (README §11). A chip is enabled once its medium has SOURCES (films: stage 26, albums: 34, books: 36). */
+/** Medium chips (README §11). A chip is enabled once its medium has SOURCES (films: stage 26, albums: 34, books: 36, TV: 38). */
 export const MEDIUM_CHIPS: readonly MediumChip[] = [
   { key: 'all', label: 'All', enabled: false },
   { key: 'game', label: 'Games', enabled: true },
   { key: 'book', label: 'Books', enabled: true },
   { key: 'film', label: 'Films', enabled: true },
-  { key: 'tv', label: 'TV', enabled: false },
+  { key: 'tv', label: 'TV', enabled: true },
   { key: 'album', label: 'Albums', enabled: true },
 ];
 
@@ -65,6 +65,12 @@ export const LENGTH_SUFFIX: Record<Medium, string> = {
   film: 'min',
   tv: 'min',
   album: 'min',
+};
+
+/** What SESSION PROGRESS counts where it isn't the LENGTH unit (`progress_unit` in the backend's
+ * media.toml): TV counts episodes, out of the show's parts. */
+export const PROGRESS_OF_PARTS: Partial<Record<Medium, string>> = {
+  tv: 'episodes',
 };
 
 /** What doing a medium is called in labels ("Period watched", "not read yet"). */

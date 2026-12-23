@@ -4,7 +4,9 @@
 # imports and enrichment only accept a hit whose makers agree with the WORK's when both are
 # known. search_with_creator = true puts them in the search query ("artist title").
 # parts_detail is the WORK.details key with its number of parts (the library's Parts column,
-# e.g. an album's tracks).
+# e.g. an album's tracks); sections_detail the same for sections (TV seasons).
+# progress_unit: what SESSION PROGRESS counts when it isn't the length unit (TV: episodes, out
+# of the WORK's parts).
 
 [game]
 length_unit = "hours"
@@ -32,9 +34,13 @@ cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
 hof_all_time_cap = 10
 hof_period_cap = 10
 
-# Length = episodes x episode runtime.
+# Length = episodes x episode runtime (minutes); PROGRESS = episodes watched.
 [tv]
 length_unit = "minutes"
+creator_detail = "creators"
+parts_detail = "episodes"
+sections_detail = "seasons"
+progress_unit = "episodes"
 cover_ratio = [2, 3]
 cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
 hof_all_time_cap = 10

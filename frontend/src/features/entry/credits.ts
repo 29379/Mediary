@@ -14,6 +14,8 @@ export const SOURCE_CREDITS: readonly SourceCredit[] = [
     text: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
     url: 'https://www.themoviedb.org',
   })),
+  // TVmaze's API data is CC BY-SA, which asks for a credit with a link.
+  { source: 'tvmaze', text: 'TV data from TVmaze (CC BY-SA)', url: 'https://www.tvmaze.com' },
 ];
 
 /** Every distinct credit, for the Settings page's Credits section. */

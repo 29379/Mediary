@@ -27,6 +27,8 @@ export function makeItem(overrides: Partial<LibraryItem> = {}): LibraryItem {
     tags: [],
     creators: [],
     parts: null,
+    sections: null,
+    progress: null,
     status: 'backlog',
     quality: null,
     enjoyment: null,

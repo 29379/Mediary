@@ -69,6 +69,9 @@ from mediary.metadata.registry import length_source, match_sources
 from mediary.metadata.types import MetadataSource, SourceError
 from mediary.security.ids import valid_ids
 
+# The report's "<noun> added to the library" where the MEDIUM's name plus "s" reads wrong.
+ADDED_NOUN: Mapping[Medium, str] = {Medium.TV: "TV shows"}
+
 log = logging.getLogger(__name__)
 
 type Progress = Callable[[float, str], None]
@@ -349,7 +352,9 @@ class LibraryRows:
             self.id_index[(source, value)] = work.id
         self._index(entry)
         self.new_entries.append(NewEntry(work.id, entry.id, title))
-        self.report.count(f"{self.medium.value}s added to the library")
+        self.report.count(
+            f"{ADDED_NOUN.get(self.medium, self.medium.value + 's')} added to the library"
+        )
         return entry
 
     # --- sessions -----------------------------------------------------------------------

@@ -64,9 +64,16 @@ function ImportedScores({ session }: { session: SessionOut }) {
   );
 }
 
+/** "12 / 24 episodes" (PROGRESS out of the WORK's parts), else "3.5 hours". */
+function progressText(progress: number, unit: string, total: number | null): string {
+  const of = total === null ? '' : ` / ${String(total)}`;
+  return `${formatNumber(progress)}${of} ${unit}`;
+}
+
 function SessionEditor({
   session,
   unit,
+  total,
   periods,
   platforms,
   actions,
@@ -74,6 +81,8 @@ function SessionEditor({
 }: {
   session: SessionOut;
   unit: string;
+  /** PROGRESS counts parts out of this many (TV episodes); null = in the LENGTH unit. */
+  total: number | null;
   periods: readonly PeriodOut[];
   platforms: readonly PlatformOut[];
   actions: SessionActions;
@@ -184,13 +193,15 @@ function SessionEditor({
         <input
           type="number"
           min={0}
-          step="any"
-          inputMode="decimal"
+          max={total ?? undefined}
+          step={total === null ? 'any' : 1}
+          inputMode={total === null ? 'decimal' : 'numeric'}
           value={draft.progress}
           onChange={(event) => {
             set({ progress: event.target.value });
           }}
         />
+        {total !== null && <span className="muted"> / {total}</span>}
       </label>
       <div className="session-ratings">
         <div className="rating-field">
@@ -239,6 +250,7 @@ function SessionEditor({
 function SessionCard({
   session,
   unit,
+  total,
   number,
   canDelete,
   periods,
@@ -247,6 +259,7 @@ function SessionCard({
 }: {
   session: SessionOut;
   unit: string;
+  total: number | null;
   number: number;
   canDelete: boolean;
   periods: readonly PeriodOut[];
@@ -267,15 +280,14 @@ function SessionCard({
         {session.period_name && <span className="muted">{session.period_name}</span>}
         {session.platform_name && <span className="muted">{session.platform_name}</span>}
         {session.progress !== null && (
-          <span className="muted">
-            Progress {formatNumber(session.progress)} {unit}
-          </span>
+          <span className="muted">Progress {progressText(session.progress, unit, total)}</span>
         )}
       </div>
       {editing ? (
         <SessionEditor
           session={session}
           unit={unit}
+          total={total}
           periods={periods}
           platforms={platforms}
           actions={actions}
@@ -389,7 +401,8 @@ export function SessionsTab({
           <SessionCard
             key={session.id}
             session={session}
-            unit={entry.work.length_unit}
+            unit={entry.work.progress_unit}
+            total={entry.work.progress_total}
             number={sessions.length - index}
             canDelete={entry.sessions.length > 1}
             periods={periods}

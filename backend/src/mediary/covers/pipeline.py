@@ -31,7 +31,13 @@ from mediary.metadata.http import (
     create_http_client,
 )
 from mediary.metadata.registry import cover_only_sources, match_sources
-from mediary.metadata.types import CoverCandidate, MetadataSource, SourceError, id_source
+from mediary.metadata.types import (
+    CoverCandidate,
+    MetadataSource,
+    SourceError,
+    id_source,
+    lookup_id,
+)
 
 type Progress = Callable[[float, str], None]
 
@@ -102,7 +108,7 @@ def gather_candidates(
     warnings: list[str] = []
     seen: set[str] = set()
     for source in sources:
-        source_id = entry.external_ids.get(id_source(source))
+        source_id = lookup_id(source, entry.external_ids)
         if source_id is None or source.disabled_reason:
             continue
         try:
@@ -189,8 +195,12 @@ class CoverPipeline:
         return results
 
     def _source_names(self, medium: Medium) -> list[str]:
-        """The external-ID keys the MEDIUM's cover SOURCES read."""
-        return [id_source(source) for source in self.sources.get(medium, ())]
+        """The external-ID keys the MEDIUM's cover SOURCES read (incl. their `lookup_by`)."""
+        return [
+            key
+            for source in self.sources.get(medium, ())
+            for key in (id_source(source), *getattr(source, "lookup_by", ()))
+        ]
 
     def _download(self, candidate: CoverCandidate, warnings: list[str]) -> bytes | None:
         """The image bytes through the safe download (https, the SOURCE's allowlisted hosts on

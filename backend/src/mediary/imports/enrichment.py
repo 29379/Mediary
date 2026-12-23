@@ -62,6 +62,7 @@ from mediary.metadata.types import (
     SourceError,
     WorkCandidate,
     best_release,
+    lookup_id,
 )
 from mediary.security.ids import is_valid_id
 from mediary.sorting.score import length_from_hours
@@ -214,7 +215,7 @@ class Enricher:
         while progress:
             progress = False
             for source in list(pending):
-                source_id = known.get(source.name)
+                source_id = lookup_id(source, known)
                 if source_id is None:
                     continue
                 pending.remove(source)

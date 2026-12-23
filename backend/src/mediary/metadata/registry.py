@@ -12,6 +12,7 @@ from mediary.metadata.books import book_match_sources
 from mediary.metadata.films import film_match_sources
 from mediary.metadata.games import game_length_source, game_match_sources
 from mediary.metadata.http import HttpClient
+from mediary.metadata.tv import tv_match_sources
 from mediary.metadata.types import MetadataSource
 
 type MatchFactory = Callable[[HttpClient, ApiKeys], list[MetadataSource]]
@@ -32,6 +33,7 @@ MEDIUM_SOURCES: dict[Medium, MediumSources] = {
     Medium.FILM: MediumSources(film_match_sources),
     Medium.BOOK: MediumSources(book_match_sources),
     Medium.ALBUM: MediumSources(album_match_sources, covers=album_cover_sources),
+    Medium.TV: MediumSources(tv_match_sources),
 }
 
 SOURCE_MEDIA = frozenset(MEDIUM_SOURCES)
