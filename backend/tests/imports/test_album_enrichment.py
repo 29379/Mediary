@@ -100,3 +100,43 @@ def test_a_non_integer_track_count_is_no_parts(
     body = app_client.get("/api/library", params={"medium": "album"}).json()
     [item] = [item for group in body["groups"] for item in group["items"]]
     assert item["parts"] is None
+
+
+# --- the artist in enrichment (after stage 35) ------------------------------------------------
+
+
+class SearchingMusicBrainz(FakeMusicBrainz):
+    """Free-text search like MusicBrainz's: a hit whose title is in the query; records it."""
+
+    def __init__(self, albums: list[WorkCandidate]) -> None:
+        super().__init__(albums)
+        self.queries: list[str] = []
+
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
+        self.queries.append(query)
+        return [album for album in self.albums if album.title.casefold() in query.casefold()]
+
+
+def test_album_enrichment_searches_artist_and_title(sessions: sessionmaker[Session]) -> None:
+    album = add_work(
+        sessions, "OK Computer", Medium.ALBUM, 1997, details={"artists": ["Radiohead"]}
+    )
+    source = SearchingMusicBrainz([ok_computer()])
+
+    run_enrichment(sessions, [source], None, medium=Medium.ALBUM)
+
+    assert source.queries == ["Radiohead OK Computer"]
+    assert load(sessions, album)[1][MB] == OK_COMPUTER
+
+
+def test_another_artists_album_of_the_same_title_is_not_accepted(
+    sessions: sessionmaker[Session],
+) -> None:
+    album = add_work(sessions, "OK Computer", Medium.ALBUM, 1997, details={"artists": ["Coldplay"]})
+
+    report = run_enrichment(
+        sessions, [SearchingMusicBrainz([ok_computer()])], None, medium=Medium.ALBUM
+    )
+
+    assert MB not in load(sessions, album)[1]
+    assert report.updated == 0  # ranked for IMPORT REVIEW instead

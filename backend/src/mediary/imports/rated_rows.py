@@ -1,7 +1,9 @@
 """The shared core of IMPORTERS that bring a user's rated rows of one MEDIUM into the library
 (Letterboxd and Filmweb now; meant for the RYM and generic CSV importers too).
 
-A row names a WORK by title + year (no external ID). It is matched, in order, by:
+A row names a WORK by title + year (no external ID), and may name its creator (RYM: the
+album's artist; then a WORK or hit whose creators are known must agree). It is matched, in
+order, by:
 
 1. its IMPORT LINK from an earlier run (the SESSION it became);
 2. an IMPORT REVIEW MATCH decision: a library WORK, a searched hit (its WORK, created from
@@ -33,25 +35,32 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from mediary.config import Settings
 from mediary.covers.pipeline import CoverPipeline, cover_sources
 from mediary.covers.storage import CoverStore
+from mediary.imports.enrichment import IMPORTER as ENRICHMENT
 from mediary.imports.library_match import (
     IdIndex,
     LibraryWork,
     chosen_work,
     library_candidate,
     local_work,
+    work_creators,
 )
 from mediary.imports.links import ImportLink, load_links
 from mediary.imports.matching import (
     Decision,
     LocalWork,
     MatchSettings,
+    agrees_on_creator,
+    creator_keys,
     load_match_settings,
     match,
     normalise_title,
+    search_query,
 )
 from mediary.imports.report import ImportReport
 from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState, queue_review
+from mediary.library import locks
 from mediary.library.enums import DatePrecision, Medium, Status
+from mediary.library.media import load_media_settings
 from mediary.library.models import Entry, EntrySession, Period, Work, WorkExternalId
 from mediary.library.quick_add import complete_entry
 from mediary.library.rules import assign_period, queue_replay, representative_ratings
@@ -73,6 +82,7 @@ class RowWork:
     title: str
     year: int | None = None
     polish_title: str | None = None
+    creator: str | None = None  # its maker as the source credits it (RYM: the artist)
 
 
 @dataclass(frozen=True)
@@ -164,9 +174,19 @@ class LibraryRows:
             self._index(entry)
         self.periods = list(db.scalars(select(Period)))
         self.new_entries: list[NewEntry] = []
+        # WORKS the user kept unmatched in IMPORT REVIEW (enrichment): never searched again.
+        self.kept_unmatched = {
+            item.source_key
+            for item in db.scalars(
+                select(ImportReviewItem).where(
+                    ImportReviewItem.importer == ENRICHMENT,
+                    ImportReviewItem.state == ReviewState.UNMATCHED,
+                )
+            )
+        }
 
     def _index(self, entry: Entry) -> None:
-        work = LibraryWork(entry.work_id, local_work(entry.work))
+        work = LibraryWork(entry.work_id, local_work(entry.work), work_creators(entry.work))
         for key in work.local.keys:
             self.by_title[key].append(work)
 
@@ -185,6 +205,7 @@ class LibraryRows:
         for key in link_keys:
             linked = self.links.get(key)
             if linked is not None:
+                self._adopt(linked.entry, row)
                 return linked.entry
         decision = self.decisions.get((ReviewKind.MATCH, row.key))
         if decision is not None and decision.state is not ReviewState.OPEN:
@@ -206,10 +227,49 @@ class LibraryRows:
         return self.create(row, {"external_ids": free} if free else None)
 
     def needs_search(self, row: RowWork, link_keys: Sequence[str]) -> bool:
-        """`find_entry` would reach the SOURCE search (step 4) for this row."""
-        if any(key in self.links for key in link_keys):
-            return False
+        """`find_entry` would reach the SOURCE search (step 4) for this row, or the row's
+        linked WORK still has no external ID (searched again on every run, `_adopt`)."""
+        linked = next((self.links[key] for key in link_keys if key in self.links), None)
+        if linked is not None:
+            return self._unmatched(linked.entry, row)
         return (ReviewKind.MATCH, row.key) not in self.decisions and not self._exact(row)
+
+    def _unmatched(self, entry: Entry, row: RowWork) -> bool:
+        """An earlier run's WORK that no SOURCE matched (no external ID), which the user has
+        not kept unmatched (for this row or in enrichment review)."""
+        if entry.work.external_ids or str(entry.work_id) in self.kept_unmatched:
+            return False
+        decision = self.decisions.get((ReviewKind.MATCH, row.key))
+        return decision is None or decision.state is not ReviewState.UNMATCHED
+
+    def _adopt(self, entry: Entry, row: RowWork) -> None:
+        """Give a WORK an earlier run left without IDs those this run's search accepted
+        (`found`, e.g. after MusicBrainz was unavailable), then complete it like a new one."""
+        ids = self.found.get(row.key)
+        if not ids or not self._unmatched(entry, row):
+            return
+        work = entry.work
+        added = {
+            source: value
+            for source, value in valid_ids(ids, self.report.warn).items()
+            if (source, value) not in self.id_index and locks.may_add_id(work, source)
+        }
+        if not added:
+            if any(pair in self.id_index for pair in ids.items()):
+                self.report.warn(
+                    f"{work.original_title!r}: found again, but another entry already has its "
+                    "IDs (merge the two with Merge into… on the entry page)"
+                )
+            return
+        for source, value in added.items():
+            work.external_ids.append(WorkExternalId(source=source, value=value))
+            self.id_index[(source, value)] = work.id
+        creator_key = load_media_settings()[self.medium].creator_detail
+        if row.creator and creator_key and work.details == {creator_key: [row.creator]}:
+            work.details = {}  # the row's own name: the SOURCE's names replace it
+        if all(new.work_id != work.id for new in self.new_entries):
+            self.new_entries.append(NewEntry(work.id, entry.id, work.original_title))
+        self.report.count("earlier imports matched on a new search")
 
     def _exact(self, row: RowWork) -> list[LibraryWork]:
         tolerance = self.match_settings.year_tolerance
@@ -218,7 +278,7 @@ class LibraryRows:
             if not title:
                 continue
             for work in self.by_title.get(normalise_title(title), []):
-                if (
+                if work.made_by(row.creator) and (
                     row.year is None
                     or work.local.year is None
                     or abs(work.local.year - row.year) <= tolerance
@@ -238,6 +298,7 @@ class LibraryRows:
                 "title": row.title,
                 "polish_title": row.polish_title,
                 "year": row.year,
+                "creator": row.creator,
             },
             candidates=[library_candidate(1.0, work) for work in exact],
         )
@@ -266,6 +327,10 @@ class LibraryRows:
         year = hit.get("year") if hit and isinstance(hit.get("year"), int) else row.year
         raw_ids = {str(s): str(v) for s, v in ((hit or {}).get("external_ids") or {}).items()}
         ids = valid_ids(raw_ids, self.report.warn)
+        creator_key = load_media_settings()[self.medium].creator_detail
+        # With no SOURCE ID the row's creator is all there is (the Creator column); with one,
+        # completing the entry fills the SOURCE's own names.
+        details = {creator_key: [row.creator]} if row.creator and creator_key and not ids else {}
         work = Work(
             medium=self.medium,
             original_title=title,
@@ -273,6 +338,7 @@ class LibraryRows:
             release_date=date(year, 1, 1) if year else None,
             release_precision=DatePrecision.YEAR if year else DatePrecision.UNKNOWN,
             external_ids=[WorkExternalId(source=s, value=v) for s, v in ids.items()],
+            details=details,
         )
         entry = Entry(work=work, sessions=[EntrySession(sequence=1, status=Status.BACKLOG)])
         self.db.add(entry)
@@ -331,14 +397,24 @@ class LibraryRows:
 type Lookup = Callable[[RowWork], Mapping[str, str]]
 
 
-def source_lookup(sources: Sequence[MetadataSource], settings: MatchSettings) -> Lookup:
+def source_lookup(
+    sources: Sequence[MetadataSource], settings: MatchSettings, medium: Medium | None = None
+) -> Lookup:
     """The external IDs of the first SOURCE's exact title + year hit for a row (searched by
-    its title, then its Polish title); {} when none is exact. A SOURCE error counts as none."""
+    its title, then its Polish title; "creator title" where the MEDIUM's SOURCES search that
+    way, `search_with_creator`); a hit naming makers must share one with the row's creator.
+    {} when none is exact. A SOURCE error counts as none."""
     active = [source for source in sources if not source.disabled_reason]
+    medium_settings = load_media_settings()[medium] if medium is not None else None
+    creator_key = medium_settings.creator_detail if medium_settings else None
+    with_creator = bool(medium_settings and medium_settings.search_with_creator)
 
     def lookup(row: RowWork) -> Mapping[str, str]:
         local = LocalWork(row.title, row.year, row.polish_title)
-        queries = list(dict.fromkeys(t for t in (row.title, row.polish_title) if t))
+        creators = [row.creator] if row.creator else []
+        wanted = creator_keys(creators)
+        titles = (row.title, row.polish_title)
+        queries = list(dict.fromkeys(search_query(t, creators, with_creator) for t in titles if t))
         for source in active:
             for query in queries:
                 try:
@@ -346,6 +422,7 @@ def source_lookup(sources: Sequence[MetadataSource], settings: MatchSettings) ->
                 except SourceError as error:
                     log.warning("%s search for %r failed: %s", source.name, query, error)
                     continue
+                hits = [hit for hit in hits if agrees_on_creator(wanted, hit, creator_key)]
                 result = match(local, hits, settings)
                 if result.decision is Decision.ACCEPT and result.accepted is not None:
                     return dict(result.accepted.external_ids)
@@ -384,7 +461,7 @@ def search_new_works(
         return {}
     found: dict[str, Mapping[str, str]] = {}
     with create_http_client(settings.data_dir) as http:
-        lookup = source_lookup(match_sources(medium, http, settings.keys), match_settings)
+        lookup = source_lookup(match_sources(medium, http, settings.keys), match_settings, medium)
         for number, row in enumerate(pending):
             if progress is not None:
                 progress(0.1 * number / len(pending), f"searching {row.title}")

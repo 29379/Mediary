@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, useParams, useSearchParams } from 'react-router';
 
 import {
@@ -7,6 +7,7 @@ import {
   type Medium,
   type ViewOut,
 } from '../../shared/api/client.ts';
+import { readCurrentMedium, rememberMedium } from '../../shared/ui/currentMedium.ts';
 import { useIsPhone } from '../../shared/ui/useMediaQuery.ts';
 import { useStoredState } from '../../shared/ui/useStoredState.ts';
 import { BulkBar, RefetchToast } from './BulkActions.tsx';
@@ -16,7 +17,7 @@ import { countLabel } from './format.ts';
 import { LAYOUT_KEY, LAYOUTS, type Layout } from './layout.ts';
 import { useApiTask, usePolicies, useRowActions, useViews, viewsKey } from './libraryApi.ts';
 import { LibraryView } from './LibraryView.tsx';
-import { ITEM_NOUN, MEDIUM_CHIPS, enabledMedium } from './media.ts';
+import { ENABLED_MEDIA, ITEM_NOUN, MEDIUM_CHIPS, enabledMedium } from './media.ts';
 import { PolicyEditor } from './PolicyEditor.tsx';
 import { filterGroups } from './librarySearch.ts';
 import { previewItem } from './policyEditor.ts';
@@ -93,13 +94,15 @@ export function LibraryPage() {
   const { medium: param } = useParams();
   const medium = enabledMedium(param);
   if (medium === null) {
-    return <Navigate to="/library/game" replace />;
+    // `/library` (or an unknown MEDIUM) opens the MEDIUM the user last worked with.
+    return <Navigate to={`/library/${readCurrentMedium(ENABLED_MEDIA)}`} replace />;
   }
   return <MediumLibrary key={medium} medium={medium} />;
 }
 
 function MediumLibrary({ medium }: { medium: Medium }) {
   const isPhone = useIsPhone();
+  useEffect(() => rememberMedium(medium), [medium]);
   const [searchParams, setSearchParams] = useSearchParams();
   const viewId = searchParams.get('view');
   const [storedLayout, setStoredLayout] = useStoredState<Layout>(LAYOUT_KEY, 'table', LAYOUTS);

@@ -29,6 +29,11 @@ export const MORE_ITEMS: readonly NavItem[] = SIDEBAR_ITEMS.filter(
   (item) => !PHONE_TABS.some((tab) => tab.to === item.to),
 );
 
+/** Every section a nav link leads to, on the desktop and the phone (each once). */
+export const NAV_SECTIONS: readonly NavItem[] = [...SIDEBAR_ITEMS, ...PHONE_TABS].filter(
+  (item, index, all) => all.findIndex((other) => other.to === item.to) === index,
+);
+
 /** Placeholder pages: path → title. */
 export const PLACEHOLDER_PAGES: readonly { path: string; title: string }[] = [
   { path: 'friends', title: 'Friends' },

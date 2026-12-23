@@ -33,3 +33,4 @@ filmweb = '^(?:film|serial|game|games|videogame)/[^\s/?#\\]{1,200}$'
 musicbrainz_release_group = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 openlibrary = '^OL\d{1,12}[AMW]$'
 tvmaze = '^\d{1,10}$'
+rym = '^\d{1,12}$'                       # a RYM album id (the RYM importer's row key; not stored)

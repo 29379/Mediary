@@ -1,0 +1,74 @@
+# RateYourMusic's own export (Profile → "export your data" → /musicexport), README §7.
+# Mediary never contacts RYM. Headers are data: each column lists the header names it may
+# have (the first one present wins; case and surrounding spaces are ignored).
+#
+# Checked against a real export (530 rows, 23/12/2026): the header line is
+#   RYM Album, First Name,Last Name,First Name localized, Last Name localized,Title,
+#   Release_Date,Rating,Ownership,Purchase Date,Media Type
+# (stray spaces included), cells are HTML-escaped ("&amp;", "&#34;"), ratings are whole
+# numbers 0-10 (0 = not rated), and the file has no review column.
+
+label = "RateYourMusic"
+
+# The rating scale: "1-10" (RYM's export: 1-10, i.e. half stars × 2), "0.5-5" (stars as
+# is), or "auto" (a value above 5, or one that isn't a half step, means 1-10; otherwise
+# 0.5-5). Confirmed on the real file: 1-10.
+scale = "1-10"
+zero_unrated = true                     # 0 / empty = not rated
+
+# Per-cell caps (stage 28 file caps): a row with a longer title, artist or media type is
+# skipped; a longer review is cut. Every cell is also capped at 1 MB by the CSV reader.
+max_text_chars = 500
+max_review_chars = 50000
+
+# Columns that must be present.
+required = ["id", "title", "rating"]
+
+[columns]
+id = ["RYM Album", "rym_album", "album_id"]
+first_name = ["First Name"]
+last_name = ["Last Name"]
+first_name_localized = ["First Name localized"]
+last_name_localized = ["Last Name localized"]
+title = ["Title"]
+year = ["Release_Date", "Release Date", "Year"]
+rating = ["Rating"]
+ownership = ["Ownership"]
+media_type = ["Media Type", "Media_Type", "Format"]
+review = ["Review", "Your Review"]      # not in the 2026 export; read when a file has one
+
+# The Ownership column (RYM's codes): what each value means in Mediary.
+[ownership]
+owned = ["o"]                           # a COPY on the Media Type's PLATFORM
+wanted = ["w"]                          # a WANT line on it ("Either" without a Media Type)
+none = ["n", "u", ""]                   # not owned / used to own: nothing
+
+# Media Type → the album PLATFORM it means (README §5 PLATFORM). A PLATFORM missing from the
+# database is added (album only, with the format given here) and reported.
+[media_types.CD]
+platform = "CD"
+format = "physical"
+
+[media_types.LP]
+platform = "Vinyl"
+format = "physical"
+
+[media_types.Vinyl]
+platform = "Vinyl"
+format = "physical"
+
+[media_types.Cassette]
+platform = "Cassette"
+format = "physical"
+
+[media_types.MP3]
+platform = "Digital (music files)"
+format = "digital"
+
+[media_types.FLAC]
+platform = "Digital (music files)"
+format = "digital"
+
+[media_types.Digital]
+platform = "Digital (music files)"
+format = "digital"

@@ -7,7 +7,7 @@ import {
   type QuickAddOut,
   type SearchHit,
 } from '../../shared/api/client.ts';
-import { useStoredState } from '../../shared/ui/useStoredState.ts';
+import { useCurrentMedium } from '../../shared/ui/currentMedium.ts';
 import { HalfStarInput } from '../entry/index.ts';
 import { MEDIUM_CHIPS, PRIORITY_VALUES, STATUS_LABELS } from '../library/index.ts';
 import { coverMessage, useFollowUp, useQuickAdd } from './quickAddApi.ts';
@@ -312,11 +312,12 @@ function Added({ added, onAnother }: { added: QuickAddOut; onAnother: () => void
 }
 
 /**
- * QUICK-ADD (README §11): pick a MEDIUM (remembered), search its SOURCES, then add the hit (or
+ * QUICK-ADD (README §11): pick a MEDIUM (the one last worked with), search its SOURCES, then add the hit (or
  * a title typed by hand) to the backlog or as done. Metadata and the cover follow in a job.
  */
 export function QuickAddPage() {
-  const [medium, setMedium] = useStoredState<Medium>('mediary.quickAdd.medium', 'game', MEDIA);
+  // The MEDIUM last worked with (e.g. the library's Albums table), shared with the library.
+  const [medium, setMedium] = useCurrentMedium(MEDIA);
   const [target, setTarget] = useState<QuickAddTarget | null>(null);
   const [manualTitle, setManualTitle] = useState('');
   const [added, setAdded] = useState<QuickAddOut | null>(null);

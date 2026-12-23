@@ -43,7 +43,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Navigate to="/library" replace />} />
-        <Route path="library" element={<Navigate to="/library/game" replace />} />
+        <Route path="library" element={<LibraryPage />} />
         <Route path="library/:medium" element={<LibraryPage />} />
         <Route path="entries/:entryId" element={<EntryPage />} />
         <Route path="covers/to-check" element={<ToCheckPage />} />

@@ -561,6 +561,48 @@
         }
       }
     },
+    "/api/imports/rym": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Import Rym",
+        "description": "Import RateYourMusic's `/musicexport` CSV into the albums (a job; its result is the\nImportReport). New albums then get MusicBrainz metadata and a cover; unsure matches and\nrating conflicts go to IMPORT REVIEW.",
+        "operationId": "import_rym_api_imports_rym_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilmImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entries/{entry_id}/cover/fetch": {
       "post": {
         "tags": [

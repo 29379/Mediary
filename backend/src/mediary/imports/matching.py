@@ -103,6 +103,49 @@ def normalise_title(title: str) -> str:
     return " ".join(words)
 
 
+# Between the names of one credit: "A, B & C", "A and B", "A feat. B", "A x B", "A / B".
+_CREDIT_SPLIT = re.compile(
+    r"\s*[,&+/;]\s*|\s+(?:and|feat\.?|ft\.?|featuring|with|x|vs\.?)\s+", re.IGNORECASE
+)
+
+
+def creator_keys(names: Iterable[str]) -> set[str]:
+    """Normalised keys of creator credits (album artists): each whole credit and each name
+    in it, so "21 Savage, Offset & Metro Boomin" meets a list of the three names."""
+    keys: set[str] = set()
+    for name in names:
+        for part in (name, *_CREDIT_SPLIT.split(name)):
+            key = normalise_title(part)
+            if key:
+                keys.add(key)
+    return keys
+
+
+def detail_names(details: Mapping[str, object], key: str | None) -> list[str]:
+    """The names in a WORK's or hit's creator detail (a list of names, or one string)."""
+    value = details.get(key) if key else None
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list | tuple):
+        return [name for name in value if isinstance(name, str)]
+    return []
+
+
+def agrees_on_creator(wanted: set[str], hit: WorkCandidate, creator_key: str | None) -> bool:
+    """Whether a hit may match a WORK whose makers' `creator_keys` are `wanted`: true when
+    either side names none, else they must share a name."""
+    if not wanted:
+        return True
+    names = creator_keys(detail_names(hit.details, creator_key))
+    return not names or not names.isdisjoint(wanted)
+
+
+def search_query(title: str, creators: Sequence[str], with_creator: bool) -> str:
+    """ "creator title" for a MEDIUM whose SOURCES search that way (`search_with_creator`,
+    media.toml), else the title alone."""
+    return f"{' '.join(creators)} {title}" if with_creator and creators else title
+
+
 def candidate_keys(candidate: WorkCandidate) -> set[str]:
     titles = [candidate.title, candidate.polish_title or "", *candidate.aliases]
     return {key for key in map(normalise_title, titles) if key}

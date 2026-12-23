@@ -275,3 +275,16 @@ def test_an_unmatched_film_goes_to_review_with_its_medium(sessions: sessionmaker
         "year": 2020,
         "medium": "film",
     }
+
+
+def test_a_film_with_another_director_is_not_accepted_and_titles_stay_the_query(
+    sessions: sessionmaker[Session],
+) -> None:
+    # After stage 35: makers must agree when both are known; TMDB still searches by title.
+    film = add_work(sessions, "Arrival", Medium.FILM, 2016, details={"directors": ["Someone Else"]})
+    tmdb = FakeTmdb([arrival()])
+
+    run_enrichment(sessions, [tmdb], None, medium=Medium.FILM)
+
+    assert tmdb.searches == ["Arrival"]
+    assert "tmdb_movie" not in load(sessions, film)[1]

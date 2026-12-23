@@ -11,6 +11,7 @@ from mediary.imports import (
     enrichment,
     filmweb,
     letterboxd,
+    rym,
     saved_pages,
     side_dataset,
     spreadsheet,
@@ -204,3 +205,21 @@ def import_filmweb(body: FilmImport, request: Request, jobs: Jobs) -> JobStarted
         return report.as_result()
 
     return JobStarted(job_id=jobs.submit("import:filmweb", run))
+
+
+@router.post("/rym", status_code=status.HTTP_202_ACCEPTED)
+def import_rym(body: FilmImport, request: Request, jobs: Jobs) -> JobStarted:
+    """Import RateYourMusic's `/musicexport` CSV into the albums (a job; its result is the
+    ImportReport). New albums then get MusicBrainz metadata and a cover; unsure matches and
+    rating conflicts go to IMPORT REVIEW."""
+    path = _import_path(body.path, request)
+    sessions = request.app.state.sessions
+    settings = request.app.state.settings
+
+    def run(context: JobContext) -> dict[str, Any]:
+        report = rym.run_rym_import(
+            sessions, settings, path, dry_run=body.dry_run, progress=context.report
+        )
+        return report.as_result()
+
+    return JobStarted(job_id=jobs.submit("import:rym", run))

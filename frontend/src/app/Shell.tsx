@@ -2,12 +2,21 @@ import { NavLink, Outlet } from 'react-router';
 
 import { useTheme } from '../shared/theme/theme.ts';
 import { useIsPhone } from '../shared/ui/useMediaQuery.ts';
-import { PHONE_TABS, SIDEBAR_ITEMS, type NavItem } from './navigation.ts';
+import { NAV_SECTIONS, PHONE_TABS, SIDEBAR_ITEMS, type NavItem } from './navigation.ts';
+import { useSectionMemory } from './sectionMemory.ts';
 import './Shell.css';
 
-function NavLinks({ items, className }: { items: readonly NavItem[]; className: string }) {
+function NavLinks({
+  items,
+  className,
+  target,
+}: {
+  items: readonly NavItem[];
+  className: string;
+  target: (item: NavItem) => string;
+}) {
   return items.map((item) => (
-    <NavLink key={item.to} to={item.to} className={className}>
+    <NavLink key={item.to} to={target(item)} className={className}>
       <span className="nav-icon" aria-hidden="true">
         {item.icon}
       </span>
@@ -34,6 +43,7 @@ export function ThemeToggle() {
 /** The app frame: a left sidebar on desktop, bottom tabs on the phone. */
 export function Shell() {
   const isPhone = useIsPhone();
+  const target = useSectionMemory(NAV_SECTIONS);
   return (
     <div className={isPhone ? 'shell shell-phone' : 'shell'}>
       {isPhone ? (
@@ -48,7 +58,7 @@ export function Shell() {
             <ThemeToggle />
           </div>
           <nav aria-label="Main" className="sidebar-nav">
-            <NavLinks items={SIDEBAR_ITEMS} className="sidebar-link" />
+            <NavLinks items={SIDEBAR_ITEMS} className="sidebar-link" target={target} />
           </nav>
         </aside>
       )}
@@ -57,7 +67,7 @@ export function Shell() {
       </main>
       {isPhone && (
         <nav aria-label="Main" className="bottom-tabs">
-          <NavLinks items={PHONE_TABS} className="bottom-tab" />
+          <NavLinks items={PHONE_TABS} className="bottom-tab" target={target} />
         </nav>
       )}
     </div>

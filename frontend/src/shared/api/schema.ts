@@ -266,6 +266,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/imports/rym': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Rym
+     * @description Import RateYourMusic's `/musicexport` CSV into the albums (a job; its result is the
+     *     ImportReport). New albums then get MusicBrainz metadata and a cover; unsure matches and
+     *     rating conflicts go to IMPORT REVIEW.
+     */
+    post: operations['import_rym_api_imports_rym_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/cover/fetch': {
     parameters: {
       query?: never;
@@ -4816,6 +4838,39 @@ export interface operations {
     };
   };
   import_filmweb_api_imports_filmweb_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FilmImport'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobStarted'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  import_rym_api_imports_rym_post: {
     parameters: {
       query?: never;
       header?: never;

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { apiRequest, type Medium, type Schemas } from '../../shared/api/client.ts';
+import { readCurrentMedium } from '../../shared/ui/currentMedium.ts';
 import { MEDIUM_CHIPS } from '../library/index.ts';
 import { EMPTY_SCOPE, scopeOf, type ScopeDraft } from './scope.ts';
 import { ScopeFields } from './ScopeFields.tsx';
@@ -25,7 +26,7 @@ function CreateForm() {
   const client = useQueryClient();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<TierListKind>('tier_list');
-  const [medium, setMedium] = useState<Medium>(MEDIA[0]?.key ?? 'game');
+  const [medium, setMedium] = useState<Medium>(() => readCurrentMedium(MEDIA.map((m) => m.key)));
   const [scope, setScope] = useState<ScopeDraft>(EMPTY_SCOPE);
   const [problem, setProblem] = useState<string | null>(null);
   const create = useMutation({

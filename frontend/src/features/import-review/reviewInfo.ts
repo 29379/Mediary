@@ -94,6 +94,7 @@ export const IMPORTER_MEDIUM: Readonly<Record<string, Medium>> = {
   hltb: 'game',
   letterboxd: 'film',
   metacritic: 'game',
+  rym: 'album',
   spreadsheet: 'game',
   steam_owned: 'game',
 };

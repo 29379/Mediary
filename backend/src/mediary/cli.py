@@ -24,6 +24,7 @@ from mediary.imports import (
     enrichment,
     filmweb,
     letterboxd,
+    rym,
     saved_pages,
     side_dataset,
     spreadsheet,
@@ -187,11 +188,11 @@ def _import_saved_pages(args: argparse.Namespace) -> None:
 def _import_films(args: argparse.Namespace) -> None:
     settings = load_settings()
     engine = create_db_engine(database_url(settings.data_dir))
-    run = (
-        letterboxd.run_letterboxd_import
-        if args.importer == "letterboxd"
-        else filmweb.run_filmweb_import
-    )
+    run = {
+        "letterboxd": letterboxd.run_letterboxd_import,
+        "filmweb": filmweb.run_filmweb_import,
+        "rym": rym.run_rym_import,
+    }[args.importer]
 
     def progress(share: float, title: str) -> None:
         print(f"[{share:4.0%}] {title}", flush=True)
@@ -205,7 +206,12 @@ def _import_films(args: argparse.Namespace) -> None:
             dry_run=args.dry_run,
             progress=progress if args.verbose else None,
         )
-    except (NotMigratedError, letterboxd.LetterboxdError, filmweb.FilmwebError) as error:
+    except (
+        NotMigratedError,
+        letterboxd.LetterboxdError,
+        filmweb.FilmwebError,
+        rym.RymError,
+    ) as error:
         sys.exit(f"error: {error}")
     finally:
         engine.dispose()
@@ -345,6 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
     for name, what, path_help in (
         ("letterboxd", "films from the Letterboxd export ZIP", "the export .zip (or its folder)"),
         ("filmweb", "films from the filmweb-export CSV", "the .csv file"),
+        ("rym", "albums from the RateYourMusic /musicexport CSV", "the .csv file"),
     ):
         films = importers.add_parser(name, help=what)
         films.add_argument("path", help=path_help)

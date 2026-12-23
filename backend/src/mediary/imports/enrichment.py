@@ -33,9 +33,13 @@ from mediary.imports.matching import (
     MatchSettings,
     Reason,
     Scored,
+    agrees_on_creator,
+    creator_keys,
+    detail_names,
     load_match_settings,
     match,
     rank,
+    search_query,
     work_with_shared_id,
 )
 from mediary.imports.report import ImportReport
@@ -79,6 +83,8 @@ class WorkSnapshot:
     release_precision: DatePrecision
     length: float | None
     medium: Medium = Medium.GAME
+    # Its makers' names (`creator_detail`, media.toml): a hit naming others is not accepted.
+    creators: tuple[str, ...] = ()
 
 
 @dataclass
@@ -135,15 +141,24 @@ class Enricher:
         self.id_index = id_index
 
     def search(self, work: WorkSnapshot) -> Outcome:
+        """Search every SOURCE ("creator title" where the MEDIUM searches that way) and
+        accept exact hits whose makers agree with the WORK's; else rank every hit for review."""
         outcome = Outcome()
         hits: dict[str, list[WorkCandidate]] = {}
+        medium = load_media_settings()[work.medium]
+        query = search_query(work.local.title, work.creators, medium.search_with_creator)
         for source in self.sources:
             try:
                 hits[source.name] = source.search(
-                    work.local.title, self.settings.search_limit, year=work.local.year
+                    query, self.settings.search_limit, year=work.local.year
                 )
             except SourceError as error:
                 outcome.errors.append(str(error))
+        wanted = creator_keys(work.creators)
+        agreeing = {
+            name: [hit for hit in found if agrees_on_creator(wanted, hit, medium.creator_detail)]
+            for name, found in hits.items()
+        }
         known = dict(work.local.external_ids)
         pending = list(hits)
         # Repeat while something is accepted: a later hit's IDs can confirm an earlier one.
@@ -152,7 +167,7 @@ class Enricher:
             progress = False
             for name in list(pending):
                 local = LocalWork(work.local.title, work.local.year, work.local.polish_title, known)
-                result = match(local, hits[name], self.settings)
+                result = match(local, agreeing[name], self.settings)
                 if result.decision is not Decision.ACCEPT or result.accepted is None:
                     continue
                 pending.remove(name)
@@ -295,6 +310,7 @@ def _snapshot(work: Work) -> WorkSnapshot:
         else None
     )
     ids = {external.source: external.value for external in work.external_ids}
+    creator_key = load_media_settings()[work.medium].creator_detail
     return WorkSnapshot(
         id=work.id,
         local=LocalWork(work.original_title, year, work.polish_title, ids),
@@ -302,6 +318,7 @@ def _snapshot(work: Work) -> WorkSnapshot:
         release_precision=work.release_precision,
         length=work.length,
         medium=work.medium,
+        creators=tuple(detail_names(work.details or {}, creator_key)),
     )
 
 

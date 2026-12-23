@@ -3,10 +3,18 @@ IMPORTERS): similar-title candidates for IMPORT REVIEW, and the WORK a review de
 
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
-from mediary.imports.matching import LocalWork, MatchSettings, normalise_title, similarity
+from mediary.imports.matching import (
+    LocalWork,
+    MatchSettings,
+    creator_keys,
+    detail_names,
+    normalise_title,
+    similarity,
+)
+from mediary.library.media import load_media_settings
 from mediary.library.models import Work
 
 LIBRARY = "library"  # the candidate source of a game already in the library
@@ -20,6 +28,14 @@ class LibraryWork:
 
     id: uuid.UUID
     local: LocalWork
+    # Normalised names of its makers (albums: the artists), for rows that name them (RYM).
+    creators: frozenset[str] = field(default_factory=frozenset)
+
+    def made_by(self, creator: str | None) -> bool:
+        """The row's creator agrees with this WORK's, or one of them is unknown."""
+        if not creator or not self.creators:
+            return True
+        return not self.creators.isdisjoint(creator_keys([creator]))
 
 
 def local_work(work: Work) -> LocalWork:
@@ -29,6 +45,12 @@ def local_work(work: Work) -> LocalWork:
         polish_title=work.polish_title,
         external_ids={external.source: external.value for external in work.external_ids},
     )
+
+
+def work_creators(work: Work) -> frozenset[str]:
+    """The normalised names in the WORK's creator detail (`media.toml creator_detail`)."""
+    key = load_media_settings()[work.medium].creator_detail
+    return frozenset(creator_keys(detail_names(work.details or {}, key)))
 
 
 def similar_works(

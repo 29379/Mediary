@@ -1,11 +1,11 @@
 // The dashboards' MEDIUM (README §6): one choice for the preset dashboard and YEAR IN REVIEW,
-// remembered in the browser.
+// the same remembered MEDIUM as the library and QUICK-ADD (`shared/ui/currentMedium.ts`).
 import type { Medium } from '../../shared/api/client.ts';
-import { useStoredState } from '../../shared/ui/useStoredState.ts';
+import { CURRENT_MEDIUM_KEY, useCurrentMedium } from '../../shared/ui/currentMedium.ts';
 import { ENABLED_MEDIA } from '../library/index.ts';
 
-export const DASHBOARD_MEDIUM_KEY = 'mediary.dashboards.medium';
+export const DASHBOARD_MEDIUM_KEY = CURRENT_MEDIUM_KEY;
 
 export function useDashboardMedium(): [Medium, (medium: Medium) => void] {
-  return useStoredState<Medium>(DASHBOARD_MEDIUM_KEY, 'game', ENABLED_MEDIA);
+  return useCurrentMedium(ENABLED_MEDIA);
 }

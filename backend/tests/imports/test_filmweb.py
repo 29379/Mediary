@@ -263,6 +263,22 @@ def test_only_tmdb_and_wikidata_are_asked(
         assert {e.source: e.value for e in work.external_ids}["tmdb_movie"] == "329865"
 
 
+def test_a_rerun_searches_again_for_films_left_without_ids(
+    sessions: sessionmaker[Session],
+) -> None:
+    # After stage 35: a film the first run's search couldn't match gets its IDs later.
+    run_import(sessions, read_csv(CSV))
+    report, new_entries = run_import(
+        sessions, read_csv(CSV), found={"101": {"tmdb_movie": "329865"}}
+    )
+
+    assert report.counts["earlier imports matched on a new search"] == 1
+    assert [new.title for new in new_entries] == ["Arrival"]
+    with sessions() as db:
+        work = films_by_title(db)["Arrival"].work
+        assert {e.source: e.value for e in work.external_ids} == {"tmdb_movie": "329865"}
+
+
 def test_cli_and_api(
     settings: Settings,
     sessions: sessionmaker[Session],
