@@ -14,6 +14,7 @@ import { coverMessage, useFollowUp, useQuickAdd } from './quickAddApi.ts';
 import {
   DONE_STATUSES,
   formProblems,
+  MANUAL_EXTRAS,
   hitLabel,
   quickAddBody,
   startForm,
@@ -64,10 +65,12 @@ function duplicateEntry(error: Error | null): { entryId: string; byTitle: boolea
 }
 
 function TargetSummary({
+  medium,
   target,
   form,
   onChange,
 }: {
+  medium: Medium;
   target: QuickAddTarget;
   form: QuickAddState;
   onChange: (patch: Partial<QuickAddState>) => void;
@@ -88,6 +91,7 @@ function TargetSummary({
       </div>
     );
   }
+  const extras = MANUAL_EXTRAS[medium];
   return (
     <div className="manual-fields">
       <label>
@@ -118,6 +122,29 @@ function TargetSummary({
           }}
         />
       </label>
+      {extras && (
+        <>
+          <label>
+            {extras.creatorLabel}
+            <input
+              value={form.creator}
+              onChange={(event) => {
+                onChange({ creator: event.target.value });
+              }}
+            />
+          </label>
+          <label>
+            {extras.lengthLabel}
+            <input
+              inputMode="numeric"
+              value={form.length}
+              onChange={(event) => {
+                onChange({ length: event.target.value });
+              }}
+            />
+          </label>
+        </>
+      )}
       <p className="hint muted">
         Metadata is searched for in the background; unsure matches go to the import review.
       </p>
@@ -159,7 +186,7 @@ function QuickAddForm({
       }}
     >
       <div className="form-row">
-        <TargetSummary target={target} form={form} onChange={change} />
+        <TargetSummary medium={medium} target={target} form={form} onChange={change} />
         <button type="button" onClick={onBack}>
           Change
         </button>

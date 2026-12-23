@@ -128,6 +128,57 @@ describe('QuickAddPage', () => {
     });
   });
 
+  it('adds a book by hand with its author, pages and year (stage 36)', async () => {
+    const { calls } = stubApi({ 'GET /api/search': searchOut([]) });
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Books' }));
+    search('Ksiega');
+    expect(await screen.findByText('No results for “Ksiega”.')).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/api/search')?.search).toBe('?medium=book&q=Ksiega');
+    fireEvent.click(screen.getByRole('button', { name: 'Add it by hand' }));
+    const form = screen.getByRole('form', { name: 'Add' });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Author' }), {
+      target: { value: ' Jan Kowalski ' },
+    });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Pages' }), {
+      target: { value: '40O' },
+    });
+    expect(within(form).getByRole('button', { name: 'Add to backlog' })).toBeDisabled();
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Pages' }), {
+      target: { value: '400' },
+    });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Year' }), {
+      target: { value: '2019' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add to backlog' }));
+
+    await screen.findByText(/Added/);
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      medium: 'book',
+      details: { authors: ['Jan Kowalski'] },
+      length: 400,
+      force: false,
+      title: 'Ksiega',
+      polish_title: null,
+      release_date: '2019-01-01',
+      release_precision: 'year',
+      external_ids: {},
+      priority: null,
+    });
+  });
+
+  it('asks a game typed by hand for no author or pages', async () => {
+    stubApi({ 'GET /api/search': searchOut([]) });
+    renderPage();
+
+    search('P.T.');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add it by hand' }));
+    const form = screen.getByRole('form', { name: 'Add' });
+    expect(within(form).queryByRole('textbox', { name: 'Author' })).not.toBeInTheDocument();
+    expect(within(form).queryByRole('textbox', { name: 'Pages' })).not.toBeInTheDocument();
+  });
+
   it('links to the entry that already holds the id on a 409', async () => {
     stubApi({
       'POST /api/quick-add': () =>

@@ -83,6 +83,17 @@ film = [
   "Q93204",      # documentary film
   "Q226730",     # silent film
 ]
+book = [
+  "Q7725634",    # literary work
+  "Q47461344",   # written work
+  "Q571",        # book
+  "Q8261",       # novel
+  "Q149537",     # novella
+  "Q49084",      # short story
+  "Q1279564",    # short story collection
+  "Q12106333",   # poetry collection
+  "Q725377",     # graphic novel
+]
 album = [
   "Q482994",     # album
   "Q208569",     # studio album
@@ -120,6 +131,21 @@ max_genres = 5
 base_url = "https://coverartarchive.org"
 cover_size = "1200"           # front-1200: the cover candidate (1000x1000 album cover)
 thumbnail_size = "250"        # front-250: the picture on a search hit
+
+# Open Library (no key, 3 req/s with the identifying User-Agent in sources.toml). The SOURCE
+# name is `openlibrary` everywhere: the work OLID ("OL27482W") as the external ID, Wikidata
+# P648, the link template, the ID pattern. Covers are fetched by CoverID only, never by ISBN
+# (README §7: ISBN cover lookups are capped at 100 per 5 min).
+[openlibrary]
+base_url = "https://openlibrary.org"
+covers_url = "https://covers.openlibrary.org/b/id/"
+cover_size = "L"              # the large image: the cover candidates
+thumbnail_size = "M"          # a search hit's picture
+max_covers = 3                # the work's first covers as COVER CANDIDATES
+max_authors = 3               # author records read when the search index has no names
+# search.json fields read: the work key, title, authors, first publish year, the median page
+# count of its editions and its main CoverID.
+search_fields = ["key", "title", "author_name", "first_publish_year", "number_of_pages_median", "cover_i"]
 
 # Data a SOURCE's terms let Mediary keep only so long (days). An entry page opened after that
 # refreshes it in the background (design tree A5). TMDB: at most 6 months.

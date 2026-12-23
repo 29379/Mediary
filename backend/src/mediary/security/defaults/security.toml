@@ -31,6 +31,6 @@ imdb = '^tt\d{1,10}$'
 igdb = '^[a-z0-9]+(?:-[a-z0-9]+)*$'
 filmweb = '^(?:film|serial|game|games|videogame)/[^\s/?#\\]{1,200}$'
 musicbrainz_release_group = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-openlibrary = '^OL\d{1,12}[AMW]$'
+openlibrary = '^OL\d{1,12}W$'                # a work OLID (not an edition or author)
 tvmaze = '^\d{1,10}$'
 rym = '^\d{1,12}$'                       # a RYM album id (the RYM importer's row key; not stored)

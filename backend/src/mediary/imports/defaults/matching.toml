@@ -23,4 +23,5 @@ detail_keys = [
   "developers", "publishers", "genres", "platforms",   # games
   "directors", "tmdb_movie_fetched_on",                # films
   "artists", "artist_credit", "tracks",                # albums
+  "authors",                                           # books
 ]

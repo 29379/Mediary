@@ -9,6 +9,20 @@ export const DONE_STATUSES: readonly DoneStatus[] = ['finished', 'dropped'];
 /** The WORK being added: a search hit, or one typed by hand ("not found"). */
 export type QuickAddTarget = { readonly hit: SearchHit } | { readonly manual: true };
 
+/**
+ * Extra manual-entry fields of a MEDIUM (stage 36: books): its makers, sent under the MEDIUM's
+ * `creator_detail` (backend `library/defaults/media.toml`), and its LENGTH in its own unit.
+ */
+export interface ManualExtras {
+  readonly creatorLabel: string;
+  readonly creatorDetail: string;
+  readonly lengthLabel: string;
+}
+
+export const MANUAL_EXTRAS: Partial<Record<Medium, ManualExtras>> = {
+  book: { creatorLabel: 'Author', creatorDetail: 'authors', lengthLabel: 'Pages' },
+};
+
 export interface QuickAddState {
   readonly mode: QuickAddMode;
   readonly priority: number | null; // backlog only
@@ -20,6 +34,8 @@ export interface QuickAddState {
   readonly title: string;
   readonly polishTitle: string;
   readonly year: string;
+  readonly creator: string; // MANUAL_EXTRAS only
+  readonly length: string;
 }
 
 export const INITIAL_FORM: QuickAddState = {
@@ -32,6 +48,8 @@ export const INITIAL_FORM: QuickAddState = {
   title: '',
   polishTitle: '',
   year: '',
+  creator: '',
+  length: '',
 };
 
 /** A form for a new target; a manual entry starts with the search text as its title. */
@@ -40,6 +58,7 @@ export function startForm(target: QuickAddTarget, query = ''): QuickAddState {
 }
 
 const YEAR = /^\d{4}$/;
+const WHOLE = /^\d+$/;
 
 /** What stops the form from being sent; empty when it is ready. */
 export function formProblems(state: QuickAddState, target: QuickAddTarget): string[] {
@@ -52,11 +71,15 @@ export function formProblems(state: QuickAddState, target: QuickAddTarget): stri
     if (year !== '' && !YEAR.test(year)) {
       problems.push('The year has four digits.');
     }
+    const length = state.length.trim();
+    if (length !== '' && (!WHOLE.test(length) || Number(length) === 0)) {
+      problems.push('The length is a whole number above 0.');
+    }
   }
   return problems;
 }
 
-function work(target: QuickAddTarget, state: QuickAddState) {
+function work(medium: Medium, target: QuickAddTarget, state: QuickAddState) {
   if ('hit' in target) {
     const { hit } = target;
     return {
@@ -65,15 +88,21 @@ function work(target: QuickAddTarget, state: QuickAddState) {
       release_date: hit.release_date,
       release_precision: hit.release_precision,
       external_ids: hit.external_ids,
+      details: {},
     };
   }
   const year = state.year.trim();
+  const extras = MANUAL_EXTRAS[medium];
+  const creator = state.creator.trim();
+  const length = state.length.trim();
   return {
     title: state.title.trim(),
     polish_title: state.polishTitle.trim() || null,
     release_date: year ? `${year}-01-01` : null,
     release_precision: year ? ('year' as const) : ('unknown' as const),
     external_ids: {},
+    details: extras && creator ? { [extras.creatorDetail]: [creator] } : {},
+    ...(extras && length ? { length: Number(length) } : {}),
   };
 }
 
@@ -83,7 +112,7 @@ export function quickAddBody(
   target: QuickAddTarget,
   state: QuickAddState,
 ): QuickAddIn {
-  const base = { medium, details: {}, force: false, ...work(target, state) };
+  const base = { medium, force: false, ...work(medium, target, state) };
   if (state.mode === 'backlog') {
     return { ...base, priority: state.priority };
   }

@@ -151,7 +151,7 @@ def test_api_search_merges_and_marks_entries_already_in_the_library(
 def test_api_search_rejects_unsupported_media_and_short_queries(
     app_client: TestClient, fake_sources: list[FakeSource]
 ) -> None:
-    # No book SOURCES yet (stage 33).
-    assert app_client.get("/api/search", params={"medium": "book", "q": "Up"}).status_code == 422
+    # No TV SOURCES yet (stage 38).
+    assert app_client.get("/api/search", params={"medium": "tv", "q": "Up"}).status_code == 422
     assert app_client.get("/api/search", params={"medium": "game", "q": "H"}).status_code == 422
     assert fake_sources[0].queries == []

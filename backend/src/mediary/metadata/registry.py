@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from mediary.config import ApiKeys
 from mediary.library.enums import Medium
 from mediary.metadata.albums import album_cover_sources, album_match_sources
+from mediary.metadata.books import book_match_sources
 from mediary.metadata.films import film_match_sources
 from mediary.metadata.games import game_length_source, game_match_sources
 from mediary.metadata.http import HttpClient
@@ -29,6 +30,7 @@ class MediumSources:
 MEDIUM_SOURCES: dict[Medium, MediumSources] = {
     Medium.GAME: MediumSources(game_match_sources, game_length_source),
     Medium.FILM: MediumSources(film_match_sources),
+    Medium.BOOK: MediumSources(book_match_sources),
     Medium.ALBUM: MediumSources(album_match_sources, covers=album_cover_sources),
 }
 

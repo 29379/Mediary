@@ -83,9 +83,12 @@ const ALBUM_COLUMNS: readonly ColumnId[] = [
   'note',
 ];
 
+const BOOK_COLUMNS: readonly ColumnId[] = FILM_COLUMNS; // title, year, Author, Pages, ...
+
 /** Default columns per medium; media without their own set use the games set until their stage. */
 export const DEFAULT_COLUMNS: Partial<Record<Medium, readonly ColumnId[]>> = {
   game: GAME_COLUMNS,
+  book: BOOK_COLUMNS,
   film: FILM_COLUMNS,
   album: ALBUM_COLUMNS,
 };
@@ -93,6 +96,7 @@ export const DEFAULT_COLUMNS: Partial<Record<Medium, readonly ColumnId[]>> = {
 /** Column names a medium words its own way (the creator is a film's director, an album's artist). */
 const MEDIUM_LABELS: Partial<Record<Medium, Partial<Record<ColumnId, string>>>> = {
   game: { creator: 'Developer' },
+  book: { creator: 'Author', length: 'Pages' },
   film: { creator: 'Director', length: 'Runtime' },
   album: { creator: 'Artist', parts: 'Tracks', length: 'Runtime' },
 };
@@ -101,6 +105,7 @@ const MEDIUM_LABELS: Partial<Record<Medium, Partial<Record<ColumnId, string>>>> 
 export const COMPACT_FIELDS: readonly ColumnId[] = ['status', 'enjoyment', 'score'];
 
 const MEDIUM_COMPACT_FIELDS: Partial<Record<Medium, readonly ColumnId[]>> = {
+  book: ['status', 'enjoyment', 'creator'],
   film: ['status', 'enjoyment', 'creator'],
   album: ['status', 'enjoyment', 'creator'],
 };

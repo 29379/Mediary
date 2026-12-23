@@ -17,6 +17,8 @@ hof_period_cap = 10
 [book]
 length_unit = "pages"
 pages_per_hour = 40
+creator_detail = "authors"
+search_with_creator = true              # Open Library's search.json q takes "author title"
 cover_ratio = [2, 3]
 cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
 hof_all_time_cap = 10

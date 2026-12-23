@@ -61,7 +61,7 @@ margin = 0.08
 [pipeline]
 # COVER CANDIDATES per MEDIUM: SOURCE names in order. Only sources the WORK has an ID for are asked
 # (IDs come from enrichment); each source lists its own images in its own order.
-sources = { game = ["steam", "rawg", "wikidata"], film = ["tmdb_movie", "wikidata"], album = ["coverartarchive", "wikidata"] }
+sources = { game = ["steam", "rawg", "wikidata"], film = ["tmdb_movie", "wikidata"], album = ["coverartarchive", "wikidata"], book = ["openlibrary", "wikidata"] }
 # Candidate kinds that always land in COVERS TO CHECK, however well they crop: RAWG's
 # background and every screenshot are often in-game shots, not box art (round 4, K.3).
 check_kinds = ["background", "screenshot"]
@@ -82,3 +82,6 @@ wikidata = ["commons.wikimedia.org", "upload.wikimedia.org"]
 # CAA's front-<size> answers with a redirect to archive.org, which redirects to a storage node
 # (e.g. dn720706.ca.archive.org); every hop is checked against this list.
 coverartarchive = ["coverartarchive.org", "archive.org", ".archive.org"]
+# Open Library covers by CoverID: newer ones come from covers.openlibrary.org itself, older ones
+# redirect to an archive.org download (and on to a storage node). Never an ISBN URL (README §7).
+openlibrary = ["covers.openlibrary.org", "archive.org", ".archive.org"]

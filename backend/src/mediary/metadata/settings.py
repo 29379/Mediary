@@ -71,6 +71,16 @@ class CoverArtArchiveSettings(_Frozen):
     thumbnail_size: str  # front-<size>: a search hit's picture
 
 
+class OpenLibrarySettings(_Frozen):
+    base_url: str
+    covers_url: str  # + CoverID + "-" + size + ".jpg" (covers by CoverID only, never by ISBN)
+    cover_size: str  # the cover candidates
+    thumbnail_size: str  # a search hit's picture
+    max_covers: PositiveInt
+    max_authors: PositiveInt  # author records read when the search index lacks the names
+    search_fields: tuple[str, ...]
+
+
 class HltbSettings(_Frozen):
     minimum_similarity: float
     host: str
@@ -84,6 +94,7 @@ class MetadataSettings(_Frozen):
     tmdb: TmdbSettings
     musicbrainz: MusicBrainzSettings
     coverartarchive: CoverArtArchiveSettings
+    openlibrary: OpenLibrarySettings
     hltb: HltbSettings
     # SOURCE name → days its data may be kept; an entry page opened later refreshes it (A5).
     refresh_days: dict[str, PositiveInt] = {}
