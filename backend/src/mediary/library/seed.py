@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from mediary.library.enums import CopyFormat, Medium, PeriodKind
+from mediary.library.enums import CopyFormat, HardwareState, Medium, PeriodKind, PlatformKind
 from mediary.library.models import Period, Platform
 from mediary.library.period_settings import load_period_settings
 
@@ -20,6 +20,12 @@ class DefaultPlatform(BaseModel):
     name: str = Field(min_length=1)
     media: tuple[Medium, ...] = ()
     format: CopyFormat | None = None
+    kind: PlatformKind = PlatformKind.PLATFORM
+    drm_free: bool = False
+    hardware_state: HardwareState | None = None
+
+
+ANY_PLATFORM = "Any platform"
 
 
 def default_platforms() -> list[DefaultPlatform]:
@@ -37,7 +43,15 @@ def seed_platforms(db: Session) -> list[str]:
     existing = set(db.scalars(select(Platform.name)))
     added = [platform for platform in default_platforms() if platform.name not in existing]
     db.add_all(
-        Platform(name=p.name, media=[m.value for m in p.media], format=p.format) for p in added
+        Platform(
+            name=p.name,
+            media=[m.value for m in p.media],
+            format=p.format,
+            kind=p.kind,
+            drm_free=p.drm_free,
+            hardware_state=p.hardware_state,
+        )
+        for p in added
     )
     return [platform.name for platform in added]
 

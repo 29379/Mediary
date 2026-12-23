@@ -6,6 +6,7 @@
   --surface: #1a1d23;
   --surface-raised: #22262e;
   --border: #2e333c;
+  --column-rule: rgb(255 255 255 / 4.5%);
   --text: #e7e9ec;
   --text-muted: #9aa2ad;
   --accent: #7aa7ff;
@@ -37,6 +38,7 @@
   --surface: #ffffff;
   --surface-raised: #ffffff;
   --border: #d9dde3;
+  --column-rule: rgb(20 30 50 / 7%);
   --text: #1b1f24;
   --text-muted: #5d6673;
   --accent: #2f62d6;

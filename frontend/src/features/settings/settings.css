@@ -52,3 +52,64 @@
   padding-left: 18px;
   overflow-wrap: anywhere;
 }
+
+/* Platforms page (stage 31) */
+.platforms-page section {
+  margin-top: 20px;
+}
+
+.platforms-page h2 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+
+.platform-table {
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.platform-table th,
+.platform-table td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.platform-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.platforms-page input:not([type='checkbox']),
+.platforms-page select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 6px;
+}
+
+.platforms-page label.inline-check,
+.media-picks label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+}
+
+.media-picks {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.add-platform {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}

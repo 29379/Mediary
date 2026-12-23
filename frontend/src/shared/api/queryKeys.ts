@@ -8,13 +8,18 @@ export const HALL_OF_FAME_KEY = 'hall-of-fame';
 export const DASHBOARDS_KEY = 'dashboards';
 export const IMPORT_REVIEW_KEY = ['import-review'] as const;
 export const COVERS_KEY = 'covers';
+/** The Wanted page (stage 31): every want line. */
+export const WANTED_KEY = 'wanted';
+/** The PLATFORMS list (pickers, the Platforms settings page). */
+export const PLATFORMS_KEY = ['platforms'] as const;
 
-/** Everything derived from entries, sessions and the HALL OF FAME. */
+/** Everything derived from entries, sessions, want lines and the HALL OF FAME. */
 export const LIBRARY_DATA_KEYS: readonly (readonly unknown[])[] = [
   LIBRARY_KEY,
   [ENTRY_KEY],
   [HALL_OF_FAME_KEY],
   [DASHBOARDS_KEY],
+  [WANTED_KEY],
 ];
 
 /** Marks every view of the library data stale; the ones on screen refetch at once. */

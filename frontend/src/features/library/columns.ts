@@ -13,6 +13,7 @@ export type ColumnId =
   | 'quality'
   | 'enjoyment'
   | 'hof'
+  | 'want'
   | 'note';
 
 export interface Column {
@@ -33,6 +34,7 @@ export const COLUMNS: Record<ColumnId, Column> = {
   quality: { id: 'quality', label: 'Quality', numeric: true },
   enjoyment: { id: 'enjoyment', label: 'Enjoyment', numeric: true },
   hof: { id: 'hof', label: 'HoF', numeric: false },
+  want: { id: 'want', label: 'Want', numeric: false },
   note: { id: 'note', label: 'Note', numeric: false },
 };
 

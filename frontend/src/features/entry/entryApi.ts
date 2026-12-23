@@ -18,6 +18,8 @@ import {
   IMPORT_REVIEW_KEY,
   LIBRARY_DATA_KEYS,
   LIBRARY_KEY,
+  PLATFORMS_KEY,
+  WANTED_KEY,
   refreshLibraryData,
 } from '../../shared/api/queryKeys.ts';
 import { hofConflict, type HofTarget } from './hof.ts';
@@ -48,7 +50,7 @@ export function usePeriods() {
 
 export function usePlatforms() {
   return useQuery({
-    queryKey: ['platforms'],
+    queryKey: [...PLATFORMS_KEY],
     queryFn: ({ signal }) => apiRequest('get', '/api/platforms', { signal }),
     staleTime: Infinity,
   });
@@ -63,9 +65,10 @@ export function useHallOfFame(medium: Medium, enabled: boolean) {
 }
 
 /**
- * Entry writes (sessions, copies, WANT, PRIORITY): each returns the whole entry, which replaces
- * the cached one; the library refetches so it re-sorts, and the HALL OF FAME and dashboards
- * follow (a status or date change moves a session between their lists).
+ * Entry writes (sessions, copies, want lines, PRIORITY): each returns the whole entry, which
+ * replaces the cached one; the library refetches so it re-sorts, and the HALL OF FAME,
+ * dashboards and the Wanted page follow (a status or date change moves a session between their
+ * lists); the PLATFORMS list refetches for its usage counts.
  */
 export function useEntryWrite(entryId: string) {
   const client = useQueryClient();
@@ -75,7 +78,13 @@ export function useEntryWrite(entryId: string) {
       client.setQueryData(entryKey(entryId), entry);
     },
     onSettled: () =>
-      refreshLibraryData(client, [LIBRARY_KEY, [HALL_OF_FAME_KEY], [DASHBOARDS_KEY]]),
+      refreshLibraryData(client, [
+        LIBRARY_KEY,
+        [HALL_OF_FAME_KEY],
+        [DASHBOARDS_KEY],
+        [WANTED_KEY],
+        PLATFORMS_KEY,
+      ]),
   });
 }
 

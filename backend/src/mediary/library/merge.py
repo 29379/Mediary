@@ -30,7 +30,7 @@ from mediary.hall_of_fame.service import renumber_all_time, renumber_period
 from mediary.imports.links import ImportLink
 from mediary.imports.review import ImportReviewItem
 from mediary.library import locks
-from mediary.library.enums import DatePrecision, Status, Want
+from mediary.library.enums import DatePrecision, Status
 from mediary.library.models import Entry, EntrySession, WorkExternalId
 from mediary.library.service import delete_entry
 from mediary.side_datasets.models import SideSubject
@@ -99,8 +99,6 @@ def _merge_work(db: Session, source: Entry, target: Entry, report: MergeReport) 
 def _merge_entry_fields(source: Entry, target: Entry, report: MergeReport) -> None:
     if target.priority is None:
         target.priority = source.priority
-    if target.want is Want.NO:
-        target.want = source.want
     if target.pin_position is None:
         target.pin_position = source.pin_position
     names = {tag.name for tag in target.tags}
@@ -114,6 +112,12 @@ def _merge_entry_fields(source: Entry, target: Entry, report: MergeReport) -> No
             copy.entry = target
             owned.add((copy.platform_id, copy.format))
             report.count("copies")
+    wanted = {(line.platform_id, line.format) for line in target.want_lines}
+    for line in list(source.want_lines):
+        if (line.platform_id, line.format) not in wanted:
+            line.entry = target
+            wanted.add((line.platform_id, line.format))
+            report.count("want lines")
 
 
 def _merge_sessions(db: Session, source: Entry, target: Entry, report: MergeReport) -> None:

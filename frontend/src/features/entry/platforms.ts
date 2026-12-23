@@ -1,5 +1,5 @@
-// Which PLATFORMS an entry may pick (round 4, S26 note 4): its MEDIUM's, plus any it already
-// uses, so an older pick still shows.
+// Which PLATFORMS an entry may pick (round 4, S26 note 4): its MEDIUM's (never hardware, stage
+// 31), plus any it already uses, so an older pick still shows.
 import type { CopyFormat, EntryOut, Medium, PlatformOut } from '../../shared/api/client.ts';
 
 export function platformFits(platform: PlatformOut, medium: Medium): boolean {
@@ -13,10 +13,13 @@ export function platformsForEntry(
 ): readonly PlatformOut[] {
   const used = new Set<string>([
     ...entry.copies.map((copy) => copy.platform_id),
+    ...entry.want_lines.map((line) => line.platform_id),
     ...entry.sessions.flatMap((session) => (session.platform_id ? [session.platform_id] : [])),
   ]);
   return platforms.filter(
-    (platform) => platformFits(platform, entry.work.medium) || used.has(platform.id),
+    (platform) =>
+      used.has(platform.id) ||
+      (platform.kind !== 'hardware' && platformFits(platform, entry.work.medium)),
   );
 }
 

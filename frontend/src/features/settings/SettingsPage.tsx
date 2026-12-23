@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 
 import { apiGet, apiRequest, type Preferences, type TitleFirst } from '../../shared/api/client.ts';
 import { allCredits } from '../entry/credits.ts';
@@ -51,7 +52,8 @@ function Credits() {
   );
 }
 
-/** Settings (README §11): which title is shown first and sorted by, data safety, credits. */
+/** Settings (README §11): which title is shown first and sorted by, the Platforms page, data
+ * safety, credits. */
 export function SettingsPage() {
   const settings = useSettings();
   const save = useSaveSettings();
@@ -89,6 +91,12 @@ export function SettingsPage() {
           {save.error.message}
         </p>
       )}
+      <section aria-labelledby="settings-platforms">
+        <h2 id="settings-platforms">Platforms</h2>
+        <p>
+          <Link to="/settings/platforms">Edit platforms, formats, stores and hardware →</Link>
+        </p>
+      </section>
       <DataSafety />
       <Credits />
     </section>

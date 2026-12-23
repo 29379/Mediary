@@ -38,11 +38,21 @@ class CopyFormat(StrEnum):
     DIGITAL = "digital"
 
 
-class Want(StrEnum):
-    PHYSICAL = "physical"
-    DIGITAL = "digital"
-    EITHER = "either"
-    NO = "no"
+class PlatformKind(StrEnum):
+    """What a PLATFORM is (stage 31): a device or system to play / watch / read on, a format
+    (Blu-ray, paperback, vinyl), a hardware item (owned or wanted), or a store (Steam, GOG)."""
+
+    PLATFORM = "platform"
+    FORMAT = "format"
+    HARDWARE = "hardware"
+    STORE = "store"
+
+
+class HardwareState(StrEnum):
+    """Whether a hardware PLATFORM is owned or wanted (only hardware has one)."""
+
+    OWNED = "owned"
+    WANTED = "wanted"
 
 
 class CustomFieldType(StrEnum):

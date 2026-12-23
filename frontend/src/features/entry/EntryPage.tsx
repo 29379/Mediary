@@ -11,7 +11,7 @@ import {
   type PlatformOut,
   type SessionIn,
   type SessionOut,
-  type Want,
+  type WantLineOut,
 } from '../../shared/api/client.ts';
 import { CoverTab } from '../covers/index.ts';
 import { SideDatasetCards, useLinkedSubjects } from '../side-datasets/index.ts';
@@ -137,11 +137,6 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   };
 
   const detailsActions: DetailsActions = {
-    setWant: (want: Want) => {
-      run(() =>
-        apiRequest('patch', '/api/entries/{entry_id}', { params: entryParams, body: { want } }),
-      );
-    },
     addCopy: (platformId: string, format: CopyFormat) => {
       run(() =>
         apiRequest('post', '/api/entries/{entry_id}/copies', {
@@ -160,6 +155,27 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
     },
     removeCopy: (copy: CopyOut) => {
       run(() => apiRequest('delete', '/api/copies/{copy_id}', { params: { copy_id: copy.id } }));
+    },
+    addWantLine: (platformId: string, format: CopyFormat) => {
+      run(() =>
+        apiRequest('post', '/api/entries/{entry_id}/want-lines', {
+          params: entryParams,
+          body: { platform_id: platformId, format },
+        }),
+      );
+    },
+    updateWantLine: (line: WantLineOut, changes) => {
+      run(() =>
+        apiRequest('patch', '/api/want-lines/{line_id}', {
+          params: { line_id: line.id },
+          body: { platform_id: changes.platformId ?? null, format: changes.format ?? null },
+        }),
+      );
+    },
+    removeWantLine: (line: WantLineOut) => {
+      run(() =>
+        apiRequest('delete', '/api/want-lines/{line_id}', { params: { line_id: line.id } }),
+      );
     },
     pending,
   };

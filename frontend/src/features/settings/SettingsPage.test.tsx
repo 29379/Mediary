@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { fakeApi } from '../../shared/api/__fixtures__/fakeApi.ts';
@@ -22,7 +23,9 @@ describe('SettingsPage', () => {
     client.setQueryData(['library', 'game'], { groups: [] });
     render(
       <QueryClientProvider client={client}>
-        <SettingsPage />
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
 
@@ -44,7 +47,9 @@ describe('SettingsPage', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <SettingsPage />
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
 

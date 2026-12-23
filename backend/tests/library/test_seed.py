@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from mediary.library.enums import CopyFormat, Medium
+from mediary.library.enums import CopyFormat, Medium, PlatformKind
 from mediary.library.models import Period, Platform
 from mediary.library.seed import default_platform_names, seed_periods, seed_platforms
 
@@ -16,9 +16,27 @@ def test_seeding_platforms_is_idempotent(db: Session) -> None:
     db.flush()
 
     assert "PC" not in added
-    assert len(default_platform_names()) == 20
+    assert len(default_platform_names()) == 24  # stage 31: + Any platform, Steam, GOG, Epic
     assert seed_platforms(db) == []
-    assert db.scalar(select(func.count()).select_from(Platform)) == 20
+    assert db.scalar(select(func.count()).select_from(Platform)) == 24
+
+
+def test_seeded_stores_and_any_platform(db: Session) -> None:
+    """Stage 31: stores imply digital and carry the DRM-free flag; "Any platform" fits every
+    MEDIUM; the formats are kind `format`."""
+    seed_platforms(db)
+    db.flush()
+    rows = {p.name: p for p in db.scalars(select(Platform))}
+    assert (rows["GOG"].kind, rows["GOG"].drm_free, rows["GOG"].format) == (
+        PlatformKind.STORE,
+        True,
+        CopyFormat.DIGITAL,
+    )
+    assert (rows["Steam"].drm_free, rows["Epic Games Store"].drm_free) == (False, False)
+    assert rows["Any platform"].kind is PlatformKind.PLATFORM
+    assert all(rows["Any platform"].fits(medium) for medium in Medium)
+    assert rows["Blu-ray"].kind is PlatformKind.FORMAT
+    assert rows["PC"].kind is PlatformKind.PLATFORM
 
 
 def test_seeded_platforms_belong_to_their_medium(db: Session) -> None:

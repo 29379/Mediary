@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from mediary.covers.models import Cover
 from mediary.covers.service import derivative_url
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
-from mediary.library.enums import Medium, Want
+from mediary.library.enums import CopyFormat, Medium
 from mediary.library.media import load_media_settings
-from mediary.library.models import Entry, EntrySession, Work
+from mediary.library.models import Entry, EntrySession, WantLine, Work
 from mediary.library.rules import latest_session, representative_ratings
 from mediary.preferences.service import Preferences, display_title, load_preferences
 from mediary.sorting.policy import (
@@ -45,13 +45,21 @@ class CoverUrls:
 
 
 @dataclass(frozen=True)
+class WantBrief:
+    """A want line as the table shows it."""
+
+    platform: str
+    format: CopyFormat
+
+
+@dataclass(frozen=True)
 class RowInfo:
     """What the table shows beyond the `SortItem`."""
 
     work_id: uuid.UUID
     original_title: str
     polish_title: str | None
-    want: Want
+    want_lines: tuple[WantBrief, ...]  # WANT (stage 31); empty = not wanted
     tags: tuple[str, ...]
     creators: tuple[str, ...]  # the MEDIUM's creator detail (README §6 columns)
     platform: str | None  # the latest SESSION's PLATFORM
@@ -177,6 +185,7 @@ def load_library(
             joinedload(Entry.work),
             selectinload(Entry.sessions).selectinload(EntrySession.platform),
             selectinload(Entry.copies),
+            selectinload(Entry.want_lines).selectinload(WantLine.platform),
             selectinload(Entry.tags),
         )
     )
@@ -208,7 +217,12 @@ def load_library(
             work_id=entry.work.id,
             original_title=entry.work.original_title,
             polish_title=entry.work.polish_title,
-            want=entry.want,
+            want_lines=tuple(
+                sorted(
+                    (WantBrief(line.platform.name, line.format) for line in entry.want_lines),
+                    key=lambda w: (w.platform.casefold(), w.format.value),
+                )
+            ),
             tags=tuple(sorted(tag.name for tag in entry.tags)),
             creators=creators(entry.work),
             platform=latest.platform.name if latest.platform else None,

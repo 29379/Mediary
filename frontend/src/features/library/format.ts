@@ -1,5 +1,5 @@
 // Pure display helpers for library items.
-import type { LibraryItem, Status } from '../../shared/api/client.ts';
+import type { CopyFormat, LibraryItem, Status, WantBrief } from '../../shared/api/client.ts';
 import { LENGTH_SUFFIX } from './media.ts';
 
 export const STATUS_LABELS: Record<Status, string> = {
@@ -14,6 +14,19 @@ export const NONE = '–';
 
 /** PRIORITY values, 1 = most wanted (README §5). */
 export const PRIORITY_VALUES: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+export const FORMAT_LABELS: Record<CopyFormat, string> = {
+  physical: 'Physical',
+  digital: 'Digital',
+};
+
+/** WANT lines as text (stage 31): "PS5 physical, GOG digital"; NONE when not wanted. */
+export function wantSummary(lines: readonly WantBrief[]): string {
+  if (lines.length === 0) {
+    return NONE;
+  }
+  return lines.map((line) => `${line.platform} ${line.format}`).join(', ');
+}
 
 /** Up to two decimals, trailing zeros dropped: 6.75, 1.9, 12. */
 export function formatNumber(value: number): string {

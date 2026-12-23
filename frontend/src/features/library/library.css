@@ -131,6 +131,12 @@
   vertical-align: middle;
 }
 
+/* Faint column rules (owner's request, 23/12/2026): enough to see where a column runs, softer
+   than the row lines. Every data column but the title, which reads as one with its cover. */
+.library-table :is(th, td)[class*='col-']:not(.col-drag, .col-check, .col-cover, .col-title) {
+  border-left: 1px solid var(--column-rule);
+}
+
 .item-row:hover {
   background: var(--accent-soft);
 }

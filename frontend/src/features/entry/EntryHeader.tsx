@@ -1,5 +1,11 @@
 import type { EntryOut } from '../../shared/api/client.ts';
-import { COVER_RATIO, NONE, PRIORITY_VALUES, STATUS_LABELS } from '../library/index.ts';
+import {
+  COVER_RATIO,
+  NONE,
+  PRIORITY_VALUES,
+  STATUS_LABELS,
+  wantSummary,
+} from '../library/index.ts';
 import { StarsDisplay } from './HalfStarInput.tsx';
 import { newestFirst } from './sessionDraft.ts';
 
@@ -18,7 +24,11 @@ function ownership(entry: EntryOut): string {
   if (entry.copies.length > 0) {
     return entry.copies.map((copy) => `${copy.platform_name} (${copy.format})`).join(', ');
   }
-  return entry.want === 'no' ? 'Not owned' : `Not owned · want ${entry.want}`;
+  return entry.want_lines.length === 0
+    ? 'Not owned'
+    : `Not owned · want ${wantSummary(
+        entry.want_lines.map((line) => ({ platform: line.platform_name, format: line.format })),
+      )}`;
 }
 
 export interface HeaderActions {

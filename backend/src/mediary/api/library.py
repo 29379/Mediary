@@ -1,4 +1,5 @@
-"""The library list and the reference data the UI needs: PERIODS, PLATFORMS, settings."""
+"""The library list and the reference data the UI needs: PERIODS, settings (PLATFORMS:
+`api/platforms.py`)."""
 
 import uuid
 from datetime import date
@@ -9,7 +10,7 @@ from pydantic import BaseModel
 from mediary.api.deps import Db
 from mediary.api.entries import CoverUrlsOut, stars
 from mediary.library import service
-from mediary.library.enums import CopyFormat, DatePrecision, Medium, PeriodKind, Status, Want
+from mediary.library.enums import CopyFormat, DatePrecision, Medium, PeriodKind, Status
 from mediary.library.listing import PolicyNotFoundError, load_library
 from mediary.preferences.service import (
     Preferences,
@@ -36,6 +37,13 @@ class BreakdownOut(BaseModel):
     total: float
 
 
+class WantBriefOut(BaseModel):
+    """A want line as the table shows it (stage 31)."""
+
+    platform: str
+    format: CopyFormat
+
+
 class LibraryItemOut(BaseModel):
     entry_id: uuid.UUID
     work_id: uuid.UUID
@@ -51,7 +59,7 @@ class LibraryItemOut(BaseModel):
     priority: int | None
     pin_position: int | None
     owned: bool
-    want: Want
+    want_lines: list[WantBriefOut]  # WANT; empty = not wanted
     tags: list[str]
     creators: list[str]  # film directors, game developers (`creator_detail`, media.toml)
     status: Status
@@ -90,13 +98,6 @@ class PeriodOut(BaseModel):
     end_date: date | None
 
 
-class PlatformOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    media: list[Medium]  # the MEDIUMS it is for; empty = any
-    format: CopyFormat | None  # the COPY format it implies; None = the copy picks it
-
-
 @router.get("/library", responses={404: {"description": "unknown view or policy"}})
 def get_library(
     db: Db,
@@ -129,7 +130,7 @@ def get_library(
             priority=item.priority,
             pin_position=item.pin_position,
             owned=item.owned,
-            want=row.want,
+            want_lines=[WantBriefOut(platform=w.platform, format=w.format) for w in row.want_lines],
             tags=list(row.tags),
             creators=list(row.creators),
             status=item.status,
@@ -181,15 +182,6 @@ def list_periods(db: Db) -> list[PeriodOut]:
     return [
         PeriodOut(id=p.id, name=p.name, kind=p.kind, start_date=p.start_date, end_date=p.end_date)
         for p in service.list_periods(db)
-    ]
-
-
-@router.get("/platforms")
-def list_platforms(db: Db, medium: Medium | None = None) -> list[PlatformOut]:
-    """Every PLATFORM, or only those for `medium` (round 4: films get film formats)."""
-    return [
-        PlatformOut(id=p.id, name=p.name, media=[Medium(m) for m in p.media], format=p.format)
-        for p in service.list_platforms(db, medium)
     ]
 
 

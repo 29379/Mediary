@@ -1,4 +1,4 @@
-"""ENTRY, SESSION, COPY and PIN routes (thin; logic in mediary.library.service).
+"""ENTRY, SESSION, COPY, WANT line and PIN routes (thin; logic in mediary.library.service).
 
 Every change returns the whole entry as the entry page shows it.
 """
@@ -21,12 +21,12 @@ from mediary.covers import service as covers
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.imports import refresh
 from mediary.jobs import JobContext
-from mediary.library import locks, service
-from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status, Want
+from mediary.library import locks, service, wanted
+from mediary.library.enums import CopyFormat, DatePrecision, Medium, Status
 from mediary.library.listing import build_item, cover_urls
 from mediary.library.media import load_media_settings
 from mediary.library.merge import MergeError, merge_entries
-from mediary.library.models import Copy, Entry, EntrySession
+from mediary.library.models import Copy, Entry, EntrySession, WantLine
 from mediary.library.quick_add import run_complete_entry
 from mediary.library.rules import latest_session, rating_to_stars, representative_ratings
 from mediary.preferences.service import display_title, load_preferences
@@ -34,6 +34,7 @@ from mediary.preferences.service import display_title, load_preferences
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 session_router = APIRouter(prefix="/api/sessions", tags=["entries"])
 copy_router = APIRouter(prefix="/api/copies", tags=["entries"])
+want_line_router = APIRouter(prefix="/api/want-lines", tags=["entries"])
 pin_router = APIRouter(prefix="/api/pins", tags=["entries"])
 
 Stars = Annotated[float, Field(ge=0.5, le=5, multiple_of=0.5)]
@@ -102,6 +103,16 @@ class CopyOut(BaseModel):
     format: CopyFormat
 
 
+class WantLineOut(BaseModel):
+    """A WANT line (stage 31): the ENTRY is wanted on this PLATFORM in this format."""
+
+    id: uuid.UUID
+    platform_id: uuid.UUID
+    platform_name: str
+    format: CopyFormat
+    drm_free: bool
+
+
 class HofFavouriteOut(BaseModel):
     period_id: uuid.UUID
     period_name: str
@@ -125,7 +136,7 @@ class EntryOut(BaseModel):
     work: WorkOut
     priority: int | None
     pin_position: int | None
-    want: Want
+    want_lines: list[WantLineOut]  # WANT; empty = not wanted
     tags: list[str]
     custom_fields: dict[str, Any]
     status: Status
@@ -230,7 +241,18 @@ def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
         ),
         priority=entry.priority,
         pin_position=entry.pin_position,
-        want=entry.want,
+        want_lines=[
+            WantLineOut(
+                id=line.id,
+                platform_id=line.platform_id,
+                platform_name=line.platform.name,
+                format=line.format,
+                drm_free=line.platform.drm_free,
+            )
+            for line in sorted(
+                entry.want_lines, key=lambda w: (w.platform.name.casefold(), w.format.value)
+            )
+        ],
         tags=sorted(tag.name for tag in entry.tags),
         custom_fields=entry.custom_fields,
         status=latest_session(entry.sessions).status,
@@ -285,7 +307,6 @@ class EntryPatch(BaseModel):
 
     priority: Priority | None = None
     tags: list[str] | None = None
-    want: Want | None = None
 
 
 class SessionIn(BaseModel):
@@ -328,7 +349,7 @@ class PinOut(BaseModel):
 
 
 # Fields that cannot be null: a null for them means "leave as is".
-_NOT_NULL = {"status", "start_precision", "finish_precision", "confirm_split", "tags", "want"}
+_NOT_NULL = {"status", "start_precision", "finish_precision", "confirm_split", "tags"}
 
 
 def changes_of(body: BaseModel) -> dict[str, Any]:
@@ -535,6 +556,64 @@ def update_copy(copy_id: uuid.UUID, body: CopyPatch, db: Db) -> EntryOut:
 def delete_copy(copy_id: uuid.UUID, db: Db) -> EntryOut:
     copy, entry_id = _copy_entry(db, copy_id)
     service.delete_copy(db, copy)
+    return entry_out(db, entry_id)
+
+
+# --- WANT lines (stage 31) -------------------------------------------------------------------
+
+
+class WantLineIn(BaseModel):
+    platform_id: uuid.UUID
+    format: CopyFormat  # a PLATFORM that implies one (a Blu-ray) overrides it
+
+
+class WantLinePatch(BaseModel):
+    platform_id: uuid.UUID | None = None
+    format: CopyFormat | None = None
+
+
+@contextmanager
+def _want_line_errors() -> Iterator[None]:
+    """A line the ENTRY already has → 409; a bad PLATFORM → 422."""
+    try:
+        yield
+    except wanted.WantLineExistsError as error:
+        raise HTTPException(409, str(error)) from error
+    except (service.NotFoundError, ValueError) as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@router.post(
+    "/{entry_id}/want-lines", status_code=201, responses={409: {"description": "already wanted"}}
+)
+def add_want_line(entry_id: uuid.UUID, body: WantLineIn, db: Db) -> EntryOut:
+    entry = _entry(db, entry_id)
+    with _want_line_errors():
+        wanted.add_want_line(db, entry, body.platform_id, body.format)
+    return entry_out(db, entry_id)
+
+
+def _want_line(db: Session, line_id: uuid.UUID) -> WantLine:
+    try:
+        return wanted.get_want_line(db, line_id)
+    except service.NotFoundError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@want_line_router.patch("/{line_id}", responses={409: {"description": "already wanted"}})
+def update_want_line(line_id: uuid.UUID, body: WantLinePatch, db: Db) -> EntryOut:
+    line = _want_line(db, line_id)
+    entry_id = line.entry_id
+    with _want_line_errors():
+        wanted.update_want_line(db, line, body.platform_id, body.format)
+    return entry_out(db, entry_id)
+
+
+@want_line_router.delete("/{line_id}")
+def delete_want_line(line_id: uuid.UUID, db: Db) -> EntryOut:
+    line = _want_line(db, line_id)
+    entry_id = line.entry_id
+    wanted.delete_want_line(db, line)
     return entry_out(db, entry_id)
 
 

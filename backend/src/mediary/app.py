@@ -22,11 +22,13 @@ from mediary.api import (
     imports,
     jobs,
     library,
+    platforms,
     quick_add,
     search,
     side_datasets,
     tierlists,
     views,
+    wanted,
     works,
 )
 from mediary.config import Settings, load_settings
@@ -87,6 +89,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(entries.router)
     app.include_router(entries.session_router)
     app.include_router(entries.copy_router)
+    app.include_router(entries.want_line_router)
+    app.include_router(platforms.router)
+    app.include_router(wanted.router)
     app.include_router(entries.pin_router)
     app.include_router(works.router)
     app.include_router(hall_of_fame.router)

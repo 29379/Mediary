@@ -19,7 +19,14 @@ from sqlalchemy.orm import Session, selectinload
 from mediary.hall_of_fame.models import PeriodFavourite
 from mediary.hall_of_fame.service import renumber_all_time, renumber_period
 from mediary.imports.matching import normalise_title
-from mediary.library.enums import CopyFormat, DatePrecision, Medium, PeriodKind, Status, Want
+from mediary.library.enums import (
+    CopyFormat,
+    DatePrecision,
+    Medium,
+    PeriodKind,
+    PlatformKind,
+    Status,
+)
 from mediary.library.models import (
     Copy,
     Entry,
@@ -27,6 +34,7 @@ from mediary.library.models import (
     Period,
     Platform,
     Tag,
+    WantLine,
     Work,
     WorkExternalId,
 )
@@ -148,6 +156,7 @@ def load_entry(db: Session, entry_id: uuid.UUID) -> Entry:
                 selectinload(EntrySession.imported_scores),
             ),
             selectinload(Entry.copies).selectinload(Copy.platform),
+            selectinload(Entry.want_lines).selectinload(WantLine.platform),
             selectinload(Entry.tags),
         )
     ).one_or_none()
@@ -267,11 +276,10 @@ def _tags(db: Session, names: list[str]) -> list[Tag]:
 
 
 def update_entry(db: Session, entry: Entry, changes: Mapping[str, Any]) -> Entry:
-    """Apply the given fields among priority (None clears it), tags (names) and want."""
+    """Apply the given fields among priority (None clears it) and tags (names). WANT is its
+    own lines (`mediary.library.wanted`, stage 31)."""
     if "priority" in changes:
         entry.priority = changes["priority"]
-    if "want" in changes:
-        entry.want = Want(changes["want"])
     if "tags" in changes:
         entry.tags = _tags(db, list(changes["tags"]))
     db.flush()
@@ -377,7 +385,7 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
         session.platform = (
             None
             if platform_id is None
-            else _platform_for(db, platform_id, session.entry.work.medium)
+            else platform_for(db, platform_id, session.entry.work.medium)
         )
     if "period_id" in changes:
         period_id = changes["period_id"]
@@ -425,8 +433,12 @@ def get_copy(db: Session, copy_id: uuid.UUID) -> Copy:
     return _get(db, Copy, copy_id, "copy")
 
 
-def _platform_for(db: Session, platform_id: uuid.UUID, medium: Medium) -> Platform:
+def platform_for(db: Session, platform_id: uuid.UUID, medium: Medium) -> Platform:
+    """The PLATFORM a COPY, SESSION or want line of a `medium` ENTRY may point at: one of that
+    MEDIUM, never hardware (stage 31)."""
     platform = _get(db, Platform, platform_id, "platform")
+    if platform.kind is PlatformKind.HARDWARE:
+        raise PlatformMediumError(f"{platform.name} is hardware, not a platform for an entry")
     if not platform.fits(medium):
         raise PlatformMediumError(f"{platform.name} is not a platform for {medium.value}s")
     return platform
@@ -434,7 +446,7 @@ def _platform_for(db: Session, platform_id: uuid.UUID, medium: Medium) -> Platfo
 
 def add_copy(db: Session, entry: Entry, platform_id: uuid.UUID, fmt: CopyFormat) -> Copy:
     """A new COPY. A PLATFORM that implies its format (a Blu-ray is physical) sets it."""
-    platform = _platform_for(db, platform_id, entry.work.medium)
+    platform = platform_for(db, platform_id, entry.work.medium)
     copy = Copy(entry=entry, platform=platform, format=platform.format or fmt)
     db.add(copy)
     db.flush()
@@ -445,7 +457,7 @@ def update_copy(
     db: Session, copy: Copy, platform_id: uuid.UUID | None, fmt: CopyFormat | None
 ) -> Copy:
     if platform_id is not None:
-        copy.platform = _platform_for(db, platform_id, copy.entry.work.medium)
+        copy.platform = platform_for(db, platform_id, copy.entry.work.medium)
     if fmt is not None:
         copy.format = fmt
     if copy.platform.format is not None:

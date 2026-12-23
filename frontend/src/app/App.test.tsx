@@ -35,6 +35,7 @@ describe('App shell', () => {
       '▤Library',
       '◔Dashboards',
       '≡Tier lists',
+      '★Wanted',
       '⚑Covers to check',
       '◫Side datasets',
       '☺Friends',

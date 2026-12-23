@@ -528,6 +528,7 @@ def test_0014_marks_old_platforms_as_games_and_adds_the_other_formats(
 
     from sqlalchemy import text
 
+    from mediary.library.enums import PlatformKind
     from mediary.library.seed import default_platforms
 
     command.upgrade(alembic_config, "0013")
@@ -541,7 +542,7 @@ def test_0014_marks_old_platforms_as_games_and_adds_the_other_formats(
         )
         _owned_copy(connection, "a" * 32)  # a COPY points at Steam (the real database's case)
 
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "0014")
     with engine.connect() as connection:
         rows = {
             name: (json.loads(media) if isinstance(media, str) else media, fmt)
@@ -552,7 +553,7 @@ def test_0014_marks_old_platforms_as_games_and_adds_the_other_formats(
     assert rows["Steam"] == (["game"], None)
     assert rows["DVD"] == (["game"], None)  # it existed: left as a game platform, not doubled
     for seeded in default_platforms():
-        if seeded.media != ("game",) and seeded.name != "DVD":
+        if seeded.kind is PlatformKind.FORMAT and seeded.name != "DVD":
             media = [m.value for m in seeded.media]
             fmt = None if seeded.format is None else seeded.format.value
             assert rows[seeded.name] == (media, fmt), seeded.name
@@ -561,4 +562,96 @@ def test_0014_marks_old_platforms_as_games_and_adds_the_other_formats(
     with engine.connect() as connection:
         names = set(connection.execute(text("SELECT name FROM platforms")).scalars())
     assert names == {"Steam", "DVD"}
+    engine.dispose()
+
+
+def test_0015_turns_want_values_into_lines_and_back(
+    alembic_config: Config, engine: Engine, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Stage 31: each old WANT value becomes lines on "Any platform" (either = two, no =
+    none); Steam becomes a store; down rebuilds the values, nothing lost (acceptance 2)."""
+    import logging
+
+    from sqlalchemy import text
+
+    command.upgrade(alembic_config, "0014")
+    stamp = "'2026-01-01', '2026-01-01'"
+    wants = {"physical": "1", "digital": "2", "either": "3", "no": "4"}
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO platforms (id, name, media, created_at, updated_at)"
+                f" VALUES (:id, 'Steam', '[\"game\"]', {stamp})"
+            ),
+            {"id": "a" * 32},
+        )
+        _owned_copy(connection, "a" * 32)
+        for want, digit in wants.items():
+            connection.execute(
+                text(
+                    "INSERT INTO works (id, medium, original_title, release_precision, details,"
+                    f" created_at, updated_at) VALUES (:id, 'game', :title, 'unknown', '{{}}',"
+                    f" {stamp})"
+                ),
+                {"id": digit * 32, "title": want},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO entries (id, work_id, want, custom_fields, created_at,"
+                    f" updated_at) VALUES (:id, :work, :want, '{{}}', {stamp})"
+                ),
+                {"id": "c" + digit * 31, "work": digit * 32, "want": want},
+            )
+
+    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
+        command.upgrade(alembic_config, "head")
+    assert "3 WANT values became 4 want lines" in caplog.text
+    with engine.connect() as connection:
+        lines = sorted(
+            connection.execute(
+                text(
+                    "SELECT w.original_title, p.name, l.format FROM want_lines l"
+                    " JOIN entries e ON e.id = l.entry_id JOIN works w ON w.id = e.work_id"
+                    " JOIN platforms p ON p.id = l.platform_id"
+                )
+            ).all()
+        )
+        kinds = dict(connection.execute(text("SELECT name, kind FROM platforms")).all())
+        steam = connection.execute(
+            text("SELECT format, drm_free FROM platforms WHERE name = 'Steam'")
+        ).one()
+        gog = connection.execute(text("SELECT drm_free FROM platforms WHERE name = 'GOG'")).one()
+        columns = {c["name"] for c in inspect(connection).get_columns("entries")}
+    assert lines == [
+        ("digital", "Any platform", "digital"),
+        ("either", "Any platform", "digital"),
+        ("either", "Any platform", "physical"),
+        ("physical", "Any platform", "physical"),
+    ]
+    assert kinds["Steam"] == "store"
+    assert kinds["Any platform"] == "platform"
+    assert kinds["Blu-ray"] == "format"
+    assert tuple(steam) == ("digital", 0)
+    assert tuple(gog) == (1,)
+    assert "want" not in columns
+
+    command.downgrade(alembic_config, "0014")
+    with engine.connect() as connection:
+        restored = dict(
+            connection.execute(
+                text(
+                    "SELECT w.original_title, e.want FROM entries e"
+                    " JOIN works w ON w.id = e.work_id WHERE w.original_title != 'Hades'"
+                )
+            ).all()
+        )
+        names = set(connection.execute(text("SELECT name FROM platforms")).scalars())
+    assert restored == {want: want for want in wants}
+    assert "Steam" in names  # a COPY uses it
+    assert not names & {"Any platform", "GOG", "Epic Games Store"}
+
+    command.upgrade(alembic_config, "head")  # and up again
+    with engine.connect() as connection:
+        count = connection.execute(text("SELECT count(*) FROM want_lines")).scalar_one()
+    assert count == 4
     engine.dispose()

@@ -1735,60 +1735,6 @@
         }
       }
     },
-    "/api/platforms": {
-      "get": {
-        "tags": [
-          "library"
-        ],
-        "summary": "List Platforms",
-        "description": "Every PLATFORM, or only those for `medium` (round 4: films get film formats).",
-        "operationId": "list_platforms_api_platforms_get",
-        "parameters": [
-          {
-            "name": "medium",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Medium"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Medium"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PlatformOut"
-                  },
-                  "title": "Response List Platforms Api Platforms Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/settings": {
       "get": {
         "tags": [
@@ -2237,6 +2183,62 @@
         }
       }
     },
+    "/api/entries/{entry_id}/want-lines": {
+      "post": {
+        "tags": [
+          "entries"
+        ],
+        "summary": "Add Want Line",
+        "operationId": "add_want_line_api_entries__entry_id__want_lines_post",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WantLineIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already wanted"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entries/{entry_id}/pin": {
       "put": {
         "tags": [
@@ -2497,6 +2499,412 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/want-lines/{line_id}": {
+      "patch": {
+        "tags": [
+          "entries"
+        ],
+        "summary": "Update Want Line",
+        "operationId": "update_want_line_api_want_lines__line_id__patch",
+        "parameters": [
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WantLinePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already wanted"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "entries"
+        ],
+        "summary": "Delete Want Line",
+        "operationId": "delete_want_line_api_want_lines__line_id__delete",
+        "parameters": [
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platforms": {
+      "get": {
+        "tags": [
+          "platforms"
+        ],
+        "summary": "List Platforms",
+        "description": "Every PLATFORM by name, or only those for `medium`, with how much uses each.",
+        "operationId": "list_platforms_api_platforms_get",
+        "parameters": [
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Medium"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformOut"
+                  },
+                  "title": "Response List Platforms Api Platforms Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "platforms"
+        ],
+        "summary": "Create Platform",
+        "operationId": "create_platform_api_platforms_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the name is taken"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platforms/{platform_id}": {
+      "patch": {
+        "tags": [
+          "platforms"
+        ],
+        "summary": "Update Platform",
+        "operationId": "update_platform_api_platforms__platform_id__patch",
+        "parameters": [
+          {
+            "name": "platform_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Platform Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "the name is taken"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "platforms"
+        ],
+        "summary": "Delete Platform",
+        "description": "Delete a PLATFORM no COPY, SESSION or want line uses; one in use answers 409 with the\ncounts (move them to another platform first).",
+        "operationId": "delete_platform_api_platforms__platform_id__delete",
+        "parameters": [
+          {
+            "name": "platform_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Platform Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InUseResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wanted": {
+      "get": {
+        "tags": [
+          "wanted"
+        ],
+        "summary": "Get Wanted",
+        "description": "Every want line, filtered by MEDIUM, PLATFORM, format and DRM-free, sorted by PRIORITY\n(1 first, none last) or title. A fixed number of queries.",
+        "operationId": "get_wanted_api_wanted_get",
+        "parameters": [
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Medium"
+            }
+          },
+          {
+            "name": "platform_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Platform Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CopyFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Format"
+            }
+          },
+          {
+            "name": "drm_free",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drm Free"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WantedSort",
+              "default": "priority"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WantedOut"
+                  },
+                  "title": "Response Get Wanted Api Wanted Get"
                 }
               }
             }
@@ -6292,8 +6700,12 @@
             ],
             "title": "Pin Position"
           },
-          "want": {
-            "$ref": "#/components/schemas/Want"
+          "want_lines": {
+            "items": {
+              "$ref": "#/components/schemas/WantLineOut"
+            },
+            "type": "array",
+            "title": "Want Lines"
           },
           "tags": {
             "items": {
@@ -6370,7 +6782,7 @@
           "work",
           "priority",
           "pin_position",
-          "want",
+          "want_lines",
           "tags",
           "custom_fields",
           "status",
@@ -6413,16 +6825,6 @@
               }
             ],
             "title": "Tags"
-          },
-          "want": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Want"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -6715,6 +7117,15 @@
           "favourites_by_period"
         ],
         "title": "HallOfFameOut"
+      },
+      "HardwareState": {
+        "type": "string",
+        "enum": [
+          "owned",
+          "wanted"
+        ],
+        "title": "HardwareState",
+        "description": "Whether a hardware PLATFORM is owned or wanted (only hardware has one)."
       },
       "Health": {
         "properties": {
@@ -7013,6 +7424,46 @@
           "rated_on"
         ],
         "title": "ImportedScoreOut"
+      },
+      "InUseOut": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "want_lines": {
+            "type": "integer",
+            "title": "Want Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "copies",
+          "sessions",
+          "want_lines"
+        ],
+        "title": "InUseOut"
+      },
+      "InUseResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/InUseOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "InUseResponse"
       },
       "ItemChange": {
         "properties": {
@@ -7373,8 +7824,12 @@
             "type": "boolean",
             "title": "Owned"
           },
-          "want": {
-            "$ref": "#/components/schemas/Want"
+          "want_lines": {
+            "items": {
+              "$ref": "#/components/schemas/WantBriefOut"
+            },
+            "type": "array",
+            "title": "Want Lines"
           },
           "tags": {
             "items": {
@@ -7484,7 +7939,7 @@
           "priority",
           "pin_position",
           "owned",
-          "want",
+          "want_lines",
           "tags",
           "creators",
           "status",
@@ -7904,6 +8359,69 @@
         ],
         "title": "PlacementOut"
       },
+      "PlatformIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PlatformKind",
+            "default": "platform"
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/Medium"
+            },
+            "type": "array",
+            "title": "Media",
+            "default": []
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drm_free": {
+            "type": "boolean",
+            "title": "Drm Free",
+            "default": false
+          },
+          "hardware_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HardwareState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PlatformIn"
+      },
+      "PlatformKind": {
+        "type": "string",
+        "enum": [
+          "platform",
+          "format",
+          "hardware",
+          "store"
+        ],
+        "title": "PlatformKind",
+        "description": "What a PLATFORM is (stage 31): a device or system to play / watch / read on, a format\n(Blu-ray, paperback, vinyl), a hardware item (owned or wanted), or a store (Steam, GOG)."
+      },
       "PlatformOut": {
         "properties": {
           "id": {
@@ -7914,6 +8432,9 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PlatformKind"
           },
           "media": {
             "items": {
@@ -7931,16 +8452,123 @@
                 "type": "null"
               }
             ]
+          },
+          "drm_free": {
+            "type": "boolean",
+            "title": "Drm Free"
+          },
+          "hardware_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HardwareState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "want_lines": {
+            "type": "integer",
+            "title": "Want Lines"
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
+          "kind",
           "media",
-          "format"
+          "format",
+          "drm_free",
+          "hardware_state",
+          "copies",
+          "sessions",
+          "want_lines"
         ],
         "title": "PlatformOut"
+      },
+      "PlatformPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlatformKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "media": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drm_free": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drm Free"
+          },
+          "hardware_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HardwareState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "PlatformPatch",
+        "description": "Only the fields sent change. `format: null` clears the implied format."
       },
       "PolicyIn": {
         "properties": {
@@ -11403,15 +12031,193 @@
         "title": "Visibility",
         "description": "Who may see a field or dataset (README §9): never leaves the PC, or goes into the\nFRIENDS FILE."
       },
-      "Want": {
+      "WantBriefOut": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "format": {
+            "$ref": "#/components/schemas/CopyFormat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "format"
+        ],
+        "title": "WantBriefOut",
+        "description": "A want line as the table shows it (stage 31)."
+      },
+      "WantLineIn": {
+        "properties": {
+          "platform_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Platform Id"
+          },
+          "format": {
+            "$ref": "#/components/schemas/CopyFormat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform_id",
+          "format"
+        ],
+        "title": "WantLineIn"
+      },
+      "WantLineOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "platform_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Platform Id"
+          },
+          "platform_name": {
+            "type": "string",
+            "title": "Platform Name"
+          },
+          "format": {
+            "$ref": "#/components/schemas/CopyFormat"
+          },
+          "drm_free": {
+            "type": "boolean",
+            "title": "Drm Free"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform_id",
+          "platform_name",
+          "format",
+          "drm_free"
+        ],
+        "title": "WantLineOut",
+        "description": "A WANT line (stage 31): the ENTRY is wanted on this PLATFORM in this format."
+      },
+      "WantLinePatch": {
+        "properties": {
+          "platform_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Id"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CopyFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "WantLinePatch"
+      },
+      "WantedOut": {
+        "properties": {
+          "line_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Line Id"
+          },
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/CoverUrlsOut"
+          },
+          "platform_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Platform Id"
+          },
+          "platform_name": {
+            "type": "string",
+            "title": "Platform Name"
+          },
+          "platform_kind": {
+            "$ref": "#/components/schemas/PlatformKind"
+          },
+          "format": {
+            "$ref": "#/components/schemas/CopyFormat"
+          },
+          "drm_free": {
+            "type": "boolean",
+            "title": "Drm Free"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line_id",
+          "entry_id",
+          "medium",
+          "title",
+          "release_year",
+          "cover",
+          "platform_id",
+          "platform_name",
+          "platform_kind",
+          "format",
+          "drm_free",
+          "priority"
+        ],
+        "title": "WantedOut"
+      },
+      "WantedSort": {
         "type": "string",
         "enum": [
-          "physical",
-          "digital",
-          "either",
-          "no"
+          "priority",
+          "title"
         ],
-        "title": "Want"
+        "title": "WantedSort"
       },
       "WidgetKind": {
         "type": "string",

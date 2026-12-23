@@ -89,15 +89,14 @@ def test_same_title_is_409_unless_forced(app_client: TestClient) -> None:
     assert app_client.post("/api/entries", json=other_medium).status_code == 201
 
 
-def test_update_entry_priority_tags_want(app_client: TestClient) -> None:
+def test_update_entry_priority_tags(app_client: TestClient) -> None:
     entry = add_game(app_client, "Hades", priority=3)
     patched = app_client.patch(
-        f"/api/entries/{entry['id']}",
-        json={"tags": ["roguelike", "co-op", "roguelike"], "want": "digital"},
+        f"/api/entries/{entry['id']}", json={"tags": ["roguelike", "co-op", "roguelike"]}
     ).json()
     assert patched["priority"] == 3  # untouched
     assert patched["tags"] == ["co-op", "roguelike"]
-    assert patched["want"] == "digital"
+    assert patched["want_lines"] == []  # WANT is its own lines (stage 31)
     cleared = app_client.patch(f"/api/entries/{entry['id']}", json={"priority": None}).json()
     assert cleared["priority"] is None
     assert app_client.patch(f"/api/entries/{entry['id']}", json={"priority": 11}).status_code == 422

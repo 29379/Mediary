@@ -215,7 +215,11 @@ export function LibraryTable({
               <span className="visually-hidden">Cover</span>
             </th>
             {columns.map((id) => (
-              <th key={id} scope="col" className={COLUMNS[id].numeric ? 'numeric' : undefined}>
+              <th
+                key={id}
+                scope="col"
+                className={`col-${id}${COLUMNS[id].numeric ? ' numeric' : ''}`}
+              >
                 {columnLabel(id, medium)}
               </th>
             ))}

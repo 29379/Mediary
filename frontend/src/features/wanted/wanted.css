@@ -1,0 +1,84 @@
+/* The Wanted page (stage 31). */
+.wanted-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+}
+
+.wanted-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+
+.wanted-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.wanted-filters select {
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 8px;
+}
+
+.wanted-sort {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.wanted-sort button {
+  padding: 6px 12px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.wanted-sort button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.wanted-table {
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.wanted-table th,
+.wanted-table td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.wanted-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.wanted-table .numeric {
+  text-align: right;
+}
+
+.wanted-hardware {
+  margin-top: 24px;
+}
+
+.wanted-hardware h2 {
+  font-size: 1.1rem;
+  margin: 0 0 6px;
+}

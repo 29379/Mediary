@@ -1,8 +1,15 @@
 # PLATFORMS seeded into a new database. Seeding only adds missing names, so it is safe to run
-# again. `media`: the MEDIUMS a platform is offered for (empty = any). `format`: the COPY format
-# the platform implies ("physical" | "digital"); without it a copy picks one (a PC game can be
-# boxed or digital). Round 4 (S26 note 4, 23/12/2026): every MEDIUM has its own formats.
-# Migration 0014 adds the same list to an existing database (a test keeps the two equal).
+# again; the user edits them on the Platforms settings page (stage 31). `media`: the MEDIUMS a
+# platform is offered for (empty = any). `format`: the COPY format the platform implies
+# ("physical" | "digital"); without it a copy picks one (a PC game can be boxed or digital).
+# Round 4 (S26 note 4, 23/12/2026): every MEDIUM has its own formats.
+# Stage 31: `kind` ("platform" default | "format" | "hardware" | "store"), `drm_free` (stores),
+# `hardware_state` ("owned" | "wanted"; hardware only).
+# Migrations 0014 and 0015 add the same list to an existing database (tests keep them equal).
+
+# WANT lines converted from the old single WANT value point here (stage 31).
+[[platform]]
+name = "Any platform"
 
 # Games: the ones used in the games spreadsheet.
 [[platform]]
@@ -37,65 +44,97 @@ media = ["game"]
 name = "PSP"
 media = ["game"]
 
+# Stores (stage 31): digital, with a DRM-free flag.
+[[platform]]
+name = "Steam"
+media = ["game"]
+format = "digital"
+kind = "store"
+
+[[platform]]
+name = "GOG"
+media = ["game"]
+format = "digital"
+kind = "store"
+drm_free = true
+
+[[platform]]
+name = "Epic Games Store"
+media = ["game"]
+format = "digital"
+kind = "store"
+
 # Films and TV shows.
 [[platform]]
 name = "Digital (files)"
 media = ["film", "tv"]
 format = "digital"
+kind = "format"
 
 [[platform]]
 name = "Digital (store)"
 media = ["film", "tv"]
 format = "digital"
+kind = "format"
 
 [[platform]]
 name = "VHS"
 media = ["film", "tv"]
 format = "physical"
+kind = "format"
 
 [[platform]]
 name = "DVD"
 media = ["film", "tv"]
 format = "physical"
+kind = "format"
 
 [[platform]]
 name = "Blu-ray"
 media = ["film", "tv"]
 format = "physical"
+kind = "format"
 
 [[platform]]
 name = "Blu-ray 4K"
 media = ["film", "tv"]
 format = "physical"
+kind = "format"
 
 # Books.
 [[platform]]
 name = "Hardback"
 media = ["book"]
 format = "physical"
+kind = "format"
 
 [[platform]]
 name = "Paperback"
 media = ["book"]
 format = "physical"
+kind = "format"
 
 [[platform]]
 name = "E-book (licence)"
 media = ["book"]
 format = "digital"
+kind = "format"
 
 [[platform]]
 name = "E-book (file)"
 media = ["book"]
 format = "digital"
+kind = "format"
 
 # Albums.
 [[platform]]
 name = "CD"
 media = ["album"]
 format = "physical"
+kind = "format"
 
 [[platform]]
 name = "Vinyl"
 media = ["album"]
 format = "physical"
+kind = "format"

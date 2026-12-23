@@ -641,26 +641,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/platforms': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * List Platforms
-     * @description Every PLATFORM, or only those for `medium` (round 4: films get film formats).
-     */
-    get: operations['list_platforms_api_platforms_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/settings': {
     parameters: {
       query?: never;
@@ -808,6 +788,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/entries/{entry_id}/want-lines': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Want Line */
+    post: operations['add_want_line_api_entries__entry_id__want_lines_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/pin': {
     parameters: {
       query?: never;
@@ -866,6 +863,88 @@ export interface paths {
     head?: never;
     /** Update Copy */
     patch: operations['update_copy_api_copies__copy_id__patch'];
+    trace?: never;
+  };
+  '/api/want-lines/{line_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Want Line */
+    delete: operations['delete_want_line_api_want_lines__line_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Want Line */
+    patch: operations['update_want_line_api_want_lines__line_id__patch'];
+    trace?: never;
+  };
+  '/api/platforms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Platforms
+     * @description Every PLATFORM by name, or only those for `medium`, with how much uses each.
+     */
+    get: operations['list_platforms_api_platforms_get'];
+    put?: never;
+    /** Create Platform */
+    post: operations['create_platform_api_platforms_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/platforms/{platform_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Platform
+     * @description Delete a PLATFORM no COPY, SESSION or want line uses; one in use answers 409 with the
+     *     counts (move them to another platform first).
+     */
+    delete: operations['delete_platform_api_platforms__platform_id__delete'];
+    options?: never;
+    head?: never;
+    /** Update Platform */
+    patch: operations['update_platform_api_platforms__platform_id__patch'];
+    trace?: never;
+  };
+  '/api/wanted': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Wanted
+     * @description Every want line, filtered by MEDIUM, PLATFORM, format and DRM-free, sorted by PRIORITY
+     *     (1 first, none last) or title. A fixed number of queries.
+     */
+    get: operations['get_wanted_api_wanted_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/pins/order': {
@@ -2127,7 +2206,8 @@ export interface components {
       priority: number | null;
       /** Pin Position */
       pin_position: number | null;
-      want: components['schemas']['Want'];
+      /** Want Lines */
+      want_lines: components['schemas']['WantLineOut'][];
       /** Tags */
       tags: string[];
       /** Custom Fields */
@@ -2159,7 +2239,6 @@ export interface components {
       priority?: number | null;
       /** Tags */
       tags?: string[] | null;
-      want?: components['schemas']['Want'] | null;
     };
     /** ExternalIdOut */
     ExternalIdOut: {
@@ -2255,6 +2334,12 @@ export interface components {
       /** Favourites By Period */
       favourites_by_period: components['schemas']['PeriodFavouritesOut'][];
     };
+    /**
+     * HardwareState
+     * @description Whether a hardware PLATFORM is owned or wanted (only hardware has one).
+     * @enum {string}
+     */
+    HardwareState: 'owned' | 'wanted';
     /** Health */
     Health: {
       /** Status */
@@ -2365,6 +2450,21 @@ export interface components {
       scale_max: number;
       /** Rated On */
       rated_on: string | null;
+    };
+    /** InUseOut */
+    InUseOut: {
+      /** Message */
+      message: string;
+      /** Copies */
+      copies: number;
+      /** Sessions */
+      sessions: number;
+      /** Want Lines */
+      want_lines: number;
+    };
+    /** InUseResponse */
+    InUseResponse: {
+      detail: components['schemas']['InUseOut'];
     };
     /**
      * ItemChange
@@ -2491,7 +2591,8 @@ export interface components {
       pin_position: number | null;
       /** Owned */
       owned: boolean;
-      want: components['schemas']['Want'];
+      /** Want Lines */
+      want_lines: components['schemas']['WantBriefOut'][];
       /** Tags */
       tags: string[];
       /** Creators */
@@ -2660,6 +2761,32 @@ export interface components {
       /** Position */
       position: number;
     };
+    /** PlatformIn */
+    PlatformIn: {
+      /** Name */
+      name: string;
+      /** @default platform */
+      kind: components['schemas']['PlatformKind'];
+      /**
+       * Media
+       * @default []
+       */
+      media: components['schemas']['Medium'][];
+      format?: components['schemas']['CopyFormat'] | null;
+      /**
+       * Drm Free
+       * @default false
+       */
+      drm_free: boolean;
+      hardware_state?: components['schemas']['HardwareState'] | null;
+    };
+    /**
+     * PlatformKind
+     * @description What a PLATFORM is (stage 31): a device or system to play / watch / read on, a format
+     *     (Blu-ray, paperback, vinyl), a hardware item (owned or wanted), or a store (Steam, GOG).
+     * @enum {string}
+     */
+    PlatformKind: 'platform' | 'format' | 'hardware' | 'store';
     /** PlatformOut */
     PlatformOut: {
       /**
@@ -2669,9 +2796,34 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+      kind: components['schemas']['PlatformKind'];
       /** Media */
       media: components['schemas']['Medium'][];
       format: components['schemas']['CopyFormat'] | null;
+      /** Drm Free */
+      drm_free: boolean;
+      hardware_state: components['schemas']['HardwareState'] | null;
+      /** Copies */
+      copies: number;
+      /** Sessions */
+      sessions: number;
+      /** Want Lines */
+      want_lines: number;
+    };
+    /**
+     * PlatformPatch
+     * @description Only the fields sent change. `format: null` clears the implied format.
+     */
+    PlatformPatch: {
+      /** Name */
+      name?: string | null;
+      kind?: components['schemas']['PlatformKind'] | null;
+      /** Media */
+      media?: components['schemas']['Medium'][] | null;
+      format?: components['schemas']['CopyFormat'] | null;
+      /** Drm Free */
+      drm_free?: boolean | null;
+      hardware_state?: components['schemas']['HardwareState'] | null;
     };
     /** PolicyIn */
     PolicyIn: {
@@ -3814,10 +3966,87 @@ export interface components {
      */
     Visibility: 'private' | 'friends';
     /**
-     * Want
+     * WantBriefOut
+     * @description A want line as the table shows it (stage 31).
+     */
+    WantBriefOut: {
+      /** Platform */
+      platform: string;
+      format: components['schemas']['CopyFormat'];
+    };
+    /** WantLineIn */
+    WantLineIn: {
+      /**
+       * Platform Id
+       * Format: uuid
+       */
+      platform_id: string;
+      format: components['schemas']['CopyFormat'];
+    };
+    /**
+     * WantLineOut
+     * @description A WANT line (stage 31): the ENTRY is wanted on this PLATFORM in this format.
+     */
+    WantLineOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Platform Id
+       * Format: uuid
+       */
+      platform_id: string;
+      /** Platform Name */
+      platform_name: string;
+      format: components['schemas']['CopyFormat'];
+      /** Drm Free */
+      drm_free: boolean;
+    };
+    /** WantLinePatch */
+    WantLinePatch: {
+      /** Platform Id */
+      platform_id?: string | null;
+      format?: components['schemas']['CopyFormat'] | null;
+    };
+    /** WantedOut */
+    WantedOut: {
+      /**
+       * Line Id
+       * Format: uuid
+       */
+      line_id: string;
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      medium: components['schemas']['Medium'];
+      /** Title */
+      title: string;
+      /** Release Year */
+      release_year: number | null;
+      cover: components['schemas']['CoverUrlsOut'];
+      /**
+       * Platform Id
+       * Format: uuid
+       */
+      platform_id: string;
+      /** Platform Name */
+      platform_name: string;
+      platform_kind: components['schemas']['PlatformKind'];
+      format: components['schemas']['CopyFormat'];
+      /** Drm Free */
+      drm_free: boolean;
+      /** Priority */
+      priority: number | null;
+    };
+    /**
+     * WantedSort
      * @enum {string}
      */
-    Want: 'physical' | 'digital' | 'either' | 'no';
+    WantedSort: 'priority' | 'title';
     /**
      * WidgetKind
      * @enum {string}
@@ -5095,37 +5324,6 @@ export interface operations {
       };
     };
   };
-  list_platforms_api_platforms_get: {
-    parameters: {
-      query?: {
-        medium?: components['schemas']['Medium'] | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['PlatformOut'][];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
   get_settings_api_settings_get: {
     parameters: {
       query?: never;
@@ -5450,6 +5648,48 @@ export interface operations {
       };
     };
   };
+  add_want_line_api_entries__entry_id__want_lines_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WantLineIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description already wanted */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   pin_entry_api_entries__entry_id__pin_put: {
     parameters: {
       query?: never;
@@ -5638,6 +5878,265 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_want_line_api_want_lines__line_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        line_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_want_line_api_want_lines__line_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        line_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WantLinePatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntryOut'];
+        };
+      };
+      /** @description already wanted */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_platforms_api_platforms_get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'] | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_platform_api_platforms_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlatformIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformOut'];
+        };
+      };
+      /** @description the name is taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_platform_api_platforms__platform_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        platform_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InUseResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_platform_api_platforms__platform_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        platform_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlatformPatch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformOut'];
+        };
+      };
+      /** @description the name is taken */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_wanted_api_wanted_get: {
+    parameters: {
+      query?: {
+        medium?: components['schemas']['Medium'] | null;
+        platform_id?: string | null;
+        format?: components['schemas']['CopyFormat'] | null;
+        drm_free?: boolean | null;
+        sort?: components['schemas']['WantedSort'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WantedOut'][];
         };
       };
       /** @description Validation Error */

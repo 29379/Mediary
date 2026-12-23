@@ -1,30 +1,38 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 
-import type { CopyFormat, CopyOut, EntryOut, PlatformOut, Want } from '../../shared/api/client.ts';
+import type {
+  CopyFormat,
+  CopyOut,
+  EntryOut,
+  PlatformOut,
+  WantLineOut,
+} from '../../shared/api/client.ts';
+import { FORMAT_LABELS } from '../library/index.ts';
 import { creditsFor } from './credits.ts';
 import { impliedFormat } from './platforms.ts';
 import { EnrichPanel, ExternalIdsEditor, WorkMetadata } from './WorkEditor.tsx';
 
+export interface LineChanges {
+  readonly platformId?: string;
+  readonly format?: CopyFormat;
+}
+
 export interface DetailsActions {
-  readonly setWant: (want: Want) => void;
   readonly addCopy: (platformId: string, format: CopyFormat) => void;
   readonly updateCopy: (
     copy: CopyOut,
     changes: { platformId?: string; format?: CopyFormat },
   ) => void;
   readonly removeCopy: (copy: CopyOut) => void;
+  /** WANT lines (stage 31): like copies, PLATFORM + physical | digital. */
+  readonly addWantLine: (platformId: string, format: CopyFormat) => void;
+  readonly updateWantLine: (line: WantLineOut, changes: LineChanges) => void;
+  readonly removeWantLine: (line: WantLineOut) => void;
   readonly pending: boolean;
 }
 
 const FORMATS: readonly CopyFormat[] = ['physical', 'digital'];
-const FORMAT_LABELS: Record<CopyFormat, string> = { physical: 'Physical', digital: 'Digital' };
-const WANTS: readonly Want[] = ['no', 'either', 'physical', 'digital'];
-const WANT_LABELS: Record<Want, string> = {
-  no: 'No',
-  either: 'Either',
-  physical: 'Physical',
-  digital: 'Digital',
-};
 
 function ExternalLinks({ entry }: { entry: EntryOut }) {
   const ids = entry.work.external_ids;
@@ -128,12 +136,17 @@ function FormatSelect({
   );
 }
 
-function AddCopy({
+/** A PLATFORM + format form that adds a COPY or a want line (`noun`: "copy", "want line"). */
+function AddLine({
+  noun,
   platforms,
-  actions,
+  pending,
+  onAdd,
 }: {
+  noun: string;
   platforms: readonly PlatformOut[];
-  actions: DetailsActions;
+  pending: boolean;
+  onAdd: (platformId: string, format: CopyFormat) => void;
 }) {
   const [platformId, setPlatformId] = useState(platforms[0]?.id ?? '');
   const [format, setFormat] = useState<CopyFormat>('digital');
@@ -143,26 +156,26 @@ function AddCopy({
   return (
     <form
       className="add-copy"
-      aria-label="Add a copy"
+      aria-label={`Add a ${noun}`}
       onSubmit={(event) => {
         event.preventDefault();
-        actions.addCopy(platformId, impliedFormat(platforms, platformId) ?? format);
+        onAdd(platformId, impliedFormat(platforms, platformId) ?? format);
       }}
     >
       <PlatformSelect
-        label="New copy platform"
+        label={`New ${noun} platform`}
         value={platformId}
         platforms={platforms}
         onChange={setPlatformId}
       />
       <FormatSelect
-        label="New copy format"
+        label={`New ${noun} format`}
         value={format}
         implied={impliedFormat(platforms, platformId)}
         onChange={setFormat}
       />
-      <button type="submit" disabled={actions.pending || platformId === ''}>
-        Add copy
+      <button type="submit" disabled={pending || platformId === ''}>
+        Add {noun}
       </button>
     </form>
   );
@@ -216,26 +229,76 @@ function Ownership({
           ))}
         </ul>
       )}
-      <AddCopy platforms={platforms} actions={actions} />
-      <label className="want-field">
-        Want
-        <select
-          value={entry.want}
-          disabled={actions.pending}
-          onChange={(event) => {
-            actions.setWant(event.target.value as Want);
-          }}
-        >
-          {WANTS.map((want) => (
-            <option key={want} value={want}>
-              {WANT_LABELS[want]}
-            </option>
+      <AddLine
+        noun="copy"
+        platforms={platforms}
+        pending={actions.pending}
+        onAdd={actions.addCopy}
+      />
+    </section>
+  );
+}
+
+/** WANT lines (stage 31): each a PLATFORM + format; "either" is two lines, none = not wanted. */
+function WantLines({
+  entry,
+  platforms,
+  actions,
+}: {
+  entry: EntryOut;
+  platforms: readonly PlatformOut[];
+  actions: DetailsActions;
+}) {
+  return (
+    <section aria-labelledby="details-want">
+      <h2 id="details-want">Want</h2>
+      {entry.want_lines.length === 0 ? (
+        <p className="muted">Not wanted.</p>
+      ) : (
+        <ul className="copy-list">
+          {entry.want_lines.map((line) => (
+            <li key={line.id}>
+              <PlatformSelect
+                label={`Platform of ${line.platform_name} want line`}
+                value={line.platform_id}
+                platforms={platforms}
+                onChange={(platformId) => {
+                  actions.updateWantLine(line, { platformId });
+                }}
+              />
+              <FormatSelect
+                label={`Format of ${line.platform_name} want line`}
+                value={line.format}
+                implied={impliedFormat(platforms, line.platform_id)}
+                onChange={(format) => {
+                  actions.updateWantLine(line, { format });
+                }}
+              />
+              {line.drm_free && <span className="badge">DRM-free</span>}
+              <button
+                type="button"
+                className="danger"
+                disabled={actions.pending}
+                onClick={() => {
+                  actions.removeWantLine(line);
+                }}
+              >
+                Remove
+              </button>
+            </li>
           ))}
-        </select>
-      </label>
-      {entry.copies.length > 0 && entry.want !== 'no' && (
-        <p className="muted hint">You own a copy; Want only matters for entries you don't own.</p>
+        </ul>
       )}
+      <AddLine
+        noun="want line"
+        platforms={platforms}
+        pending={actions.pending}
+        onAdd={actions.addWantLine}
+      />
+      <p className="muted hint">
+        For either format, add two lines. Every line is listed on the{' '}
+        <Link to="/wanted">Wanted</Link> page.
+      </p>
     </section>
   );
 }
@@ -255,6 +318,7 @@ export function DetailsTab({
       <EnrichPanel entry={entry} />
       <ExternalLinks entry={entry} />
       <Ownership entry={entry} platforms={platforms} actions={actions} />
+      <WantLines entry={entry} platforms={platforms} actions={actions} />
     </div>
   );
 }

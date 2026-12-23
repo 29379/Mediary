@@ -9,6 +9,7 @@ import {
   formatNumber,
   formatStars,
   formatYear,
+  wantSummary,
 } from './format.ts';
 import type { RowActions } from './libraryApi.ts';
 import { NoteCell } from './NoteCell.tsx';
@@ -31,6 +32,8 @@ export function ColumnCell({
       return formatYear(item);
     case 'platform':
       return item.platform ?? NONE;
+    case 'want':
+      return wantSummary(item.want_lines);
     case 'creator':
       return item.creators.length > 0 ? item.creators.join(', ') : NONE;
     case 'length':

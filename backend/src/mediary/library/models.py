@@ -14,10 +14,11 @@ from mediary.library.enums import (
     CopyFormat,
     CustomFieldType,
     DatePrecision,
+    HardwareState,
     Medium,
     PeriodKind,
+    PlatformKind,
     Status,
-    Want,
 )
 
 entry_tags = Table(
@@ -77,7 +78,6 @@ class Entry(Record):
     priority: Mapped[int | None]
     # PIN: pinned items lead their group in ascending pin_position; None = not pinned.
     pin_position: Mapped[int | None]
-    want: Mapped[Want] = mapped_column(default=Want.NO)
     # CUSTOM FIELD values keyed by CustomFieldDefinition.key.
     custom_fields: Mapped[dict[str, Any]] = mapped_column(default=dict)
 
@@ -86,6 +86,10 @@ class Entry(Record):
         back_populates="entry", cascade="all, delete-orphan", order_by="EntrySession.sequence"
     )
     copies: Mapped[list[Copy]] = relationship(back_populates="entry", cascade="all, delete-orphan")
+    # WANT lines (stage 31): no lines = not wanted.
+    want_lines: Mapped[list[WantLine]] = relationship(
+        back_populates="entry", cascade="all, delete-orphan"
+    )
     tags: Mapped[list[Tag]] = relationship(secondary=entry_tags)
 
 
@@ -163,13 +167,22 @@ class Period(Record):
 class Platform(Record):
     """A platform or format (PC, Switch 2, vinyl, ...). `media` lists the MEDIUMS it is for
     (empty = any); `format` is the COPY format it implies (Blu-ray: physical), None when a
-    copy picks it (a PC game can be boxed or digital). Round 4, S26 note 4."""
+    copy picks it (a PC game can be boxed or digital). Round 4, S26 note 4.
+
+    Stage 31: `kind` (platform / format / hardware / store), `drm_free` (stores: GOG yes) and
+    `hardware_state` (owned / wanted; hardware only). Hardware is never a COPY's, SESSION's or
+    want line's PLATFORM."""
 
     __tablename__ = "platforms"
 
     name: Mapped[str] = mapped_column(unique=True)
     media: Mapped[list[str]] = mapped_column(default=list, server_default=text("'[]'"))
     format: Mapped[CopyFormat | None] = mapped_column(default=None)
+    kind: Mapped[PlatformKind] = mapped_column(
+        default=PlatformKind.PLATFORM, server_default=text("'platform'")
+    )
+    drm_free: Mapped[bool] = mapped_column(default=False, server_default=text("0"))
+    hardware_state: Mapped[HardwareState | None] = mapped_column(default=None)
 
     def fits(self, medium: Medium) -> bool:
         return not self.media or medium.value in self.media
@@ -187,6 +200,23 @@ class Copy(Record):
     format: Mapped[CopyFormat]
 
     entry: Mapped[Entry] = relationship(back_populates="copies")
+    platform: Mapped[Platform] = relationship()
+
+
+class WantLine(Record):
+    """A WANT line (stage 31, ADR-0004): the ENTRY is wanted on a PLATFORM in one format.
+    "Either" is two lines; no lines = not wanted."""
+
+    __tablename__ = "want_lines"
+    __table_args__ = (UniqueConstraint("entry_id", "platform_id", "format"),)
+
+    entry_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("entries.id", ondelete="CASCADE"), index=True
+    )
+    platform_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("platforms.id"), index=True)
+    format: Mapped[CopyFormat]
+
+    entry: Mapped[Entry] = relationship(back_populates="want_lines")
     platform: Mapped[Platform] = relationship()
 
 

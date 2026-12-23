@@ -341,16 +341,29 @@ describe('EntryPage', () => {
     ]);
   });
 
-  it('edits copies and WANT in the details tab', async () => {
+  it('edits copies and want lines in the details tab (stage 31)', async () => {
+    const wanted = makeEntry({
+      want_lines: [
+        {
+          id: 'w-1',
+          platform_id: 'pl-gog',
+          platform_name: 'GOG',
+          format: 'digital',
+          drm_free: true,
+        },
+      ],
+    });
     const { calls } = stubApi({
       'POST /api/entries/e-1/copies': makeEntry(),
-      'PATCH /api/entries/e-1': makeEntry(),
+      'POST /api/entries/e-1/want-lines': wanted,
+      'DELETE /api/want-lines/w-1': makeEntry(),
     });
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: 'Details' }));
-    await screen.findByRole('option', { name: 'Switch' });
-    // Round 4 (S26 note 4): a game is offered game platforms only.
+    await screen.findAllByRole('option', { name: 'Switch' });
+    // Round 4 (S26 note 4): a game is offered game platforms only; stage 31: never hardware.
     expect(screen.queryByRole('option', { name: 'Blu-ray' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'DualSense' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'New copy platform' }), {
       target: { value: 'pl-switch' },
     });
@@ -361,15 +374,23 @@ describe('EntryPage', () => {
     await waitFor(() => {
       expect(writes(calls)).toHaveLength(1);
     });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Want' }), {
-      target: { value: 'digital' },
+
+    const want = screen.getByRole('region', { name: 'Want' });
+    expect(within(want).getByText('Not wanted.')).toBeInTheDocument();
+    fireEvent.change(within(want).getByRole('combobox', { name: 'New want line platform' }), {
+      target: { value: 'pl-gog' },
     });
-    await waitFor(() => {
-      expect(writes(calls)).toHaveLength(2);
-    });
-    expect(writes(calls).map((call) => call.body)).toEqual([
-      { platform_id: 'pl-switch', format: 'physical' },
-      { want: 'digital' },
+    // A store implies digital: the format is shown, not picked.
+    expect(within(want).getByLabelText('New want line format')).toHaveTextContent('Digital');
+    fireEvent.click(within(want).getByRole('button', { name: 'Add want line' }));
+    expect(await within(want).findByText('DRM-free')).toBeInTheDocument();
+    fireEvent.click(within(want).getByRole('button', { name: 'Remove' }));
+    expect(await within(want).findByText('Not wanted.')).toBeInTheDocument();
+
+    expect(writes(calls).map((call) => [call.method, call.path, call.body])).toEqual([
+      ['POST', '/api/entries/e-1/copies', { platform_id: 'pl-switch', format: 'physical' }],
+      ['POST', '/api/entries/e-1/want-lines', { platform_id: 'pl-gog', format: 'digital' }],
+      ['DELETE', '/api/want-lines/w-1', undefined],
     ]);
   });
 });

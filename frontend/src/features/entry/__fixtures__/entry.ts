@@ -21,10 +21,40 @@ export const PERIODS: PeriodOut[] = [
   PERIOD_2023,
 ];
 
+export function makePlatform(overrides: Partial<PlatformOut> & { id: string; name: string }) {
+  const platform: PlatformOut = {
+    kind: 'platform',
+    media: [],
+    format: null,
+    drm_free: false,
+    hardware_state: null,
+    copies: 0,
+    sessions: 0,
+    want_lines: 0,
+    ...overrides,
+  };
+  return platform;
+}
+
 export const PLATFORMS: PlatformOut[] = [
-  { id: 'pl-pc', name: 'PC', media: ['game'], format: null },
-  { id: 'pl-switch', name: 'Switch', media: ['game'], format: null },
-  { id: 'pl-bluray', name: 'Blu-ray', media: ['film', 'tv'], format: 'physical' },
+  makePlatform({ id: 'pl-pc', name: 'PC', media: ['game'] }),
+  makePlatform({ id: 'pl-switch', name: 'Switch', media: ['game'] }),
+  makePlatform({
+    id: 'pl-bluray',
+    name: 'Blu-ray',
+    kind: 'format',
+    media: ['film', 'tv'],
+    format: 'physical',
+  }),
+  makePlatform({
+    id: 'pl-gog',
+    name: 'GOG',
+    kind: 'store',
+    media: ['game'],
+    format: 'digital',
+    drm_free: true,
+  }),
+  makePlatform({ id: 'pl-pad', name: 'DualSense', kind: 'hardware', hardware_state: 'owned' }),
 ];
 
 export function makeSession(overrides: Partial<SessionOut> = {}): SessionOut {
@@ -73,7 +103,7 @@ export function makeEntry(overrides: Partial<EntryOut> = {}): EntryOut {
     },
     priority: 2,
     pin_position: null,
-    want: 'no',
+    want_lines: [],
     tags: [],
     custom_fields: {},
     status: 'finished',
