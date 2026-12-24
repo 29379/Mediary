@@ -64,5 +64,6 @@ export function ownerState(state: PartyState, partyId = 'p-1'): OwnerPartyState 
     guest_url: 'https://pc.tail.ts.net:8443/p/TOKENTOKENTOKENTOKEN12/',
     entry_ids: ['e-1'],
     new_works: [],
+    seconds_left: 600,
   };
 }

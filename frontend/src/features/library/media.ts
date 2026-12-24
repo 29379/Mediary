@@ -13,7 +13,7 @@ export const MEDIUM_CHIPS: readonly MediumChip[] = [
   { key: 'all', label: 'All', enabled: false },
   { key: 'game', label: 'Games', enabled: true },
   { key: 'book', label: 'Books', enabled: true },
-  { key: 'film', label: 'Films', enabled: true },
+  { key: 'film', label: 'Movies', enabled: true },
   { key: 'tv', label: 'TV', enabled: true },
   { key: 'album', label: 'Albums', enabled: true },
 ];
@@ -23,7 +23,7 @@ export const ENABLED_MEDIA: readonly Medium[] = MEDIUM_CHIPS.flatMap((chip) =>
   chip.enabled && chip.key !== 'all' ? [chip.key] : [],
 );
 
-/** "Games", "Films": a medium's chip label. */
+/** "Games", "Movies": a medium's chip label (the `film` MEDIUM is labelled Movies, beta round). */
 export function mediumLabel(medium: Medium): string {
   return MEDIUM_CHIPS.find((chip) => chip.key === medium)?.label ?? medium;
 }

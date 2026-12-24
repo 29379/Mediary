@@ -141,8 +141,8 @@ def agrees_on_creator(wanted: set[str], hit: WorkCandidate, creator_key: str | N
 
 
 def search_query(title: str, creators: Sequence[str], with_creator: bool) -> str:
-    """ "creator title" for a MEDIUM whose SOURCES search that way (`search_with_creator`,
-    media.toml), else the title alone."""
+    """ "creator title" when the MEDIUM searches that way (`search_with_creator`, media.toml)
+    and the SOURCE takes it (`metadata.types.takes_creator`), else the title alone."""
     return f"{' '.join(creators)} {title}" if with_creator and creators else title
 
 

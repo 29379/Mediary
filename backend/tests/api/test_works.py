@@ -58,6 +58,18 @@ def test_edits_lock_the_fields_and_revert_unlocks(app_client: TestClient) -> Non
     assert bad.status_code == 422
 
 
+def test_creators_are_edited_locked_and_shown(app_client: TestClient) -> None:
+    # Beta round, global observation 5: the creator is editable on the Details tab.
+    entry = add_game(app_client, "Celeste")
+    assert (entry["work"]["creators"], entry["work"]["creator_detail"]) == ([], "developers")
+
+    work = patch_work(app_client, entry, creators=["Maddy Makes Games"]).json()["work"]
+
+    assert work["creators"] == ["Maddy Makes Games"]
+    assert work["locks"] == {"creators": []}
+    assert library_item(app_client, "Celeste")["creators"] == ["Maddy Makes Games"]
+
+
 def test_a_typed_length_drives_the_priority_score(app_client: TestClient) -> None:
     """AC2, the score side."""
     entry = add_game(app_client, "Celeste")

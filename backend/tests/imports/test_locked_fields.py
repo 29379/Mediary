@@ -144,6 +144,38 @@ def test_a_manual_enrich_replaces_details_and_only_fills_the_rest(
     assert work.length == 3.0
 
 
+def test_edited_creators_survive_enrich_and_revert_brings_the_fetched_ones(
+    sessions: sessionmaker[Session],
+) -> None:
+    # Beta round, global observation 5: the creator (an album's artist) is editable + locked.
+    work_id = add_work(sessions, "Super Mario Odyssey", 2017, ids={"steam": "494420"})
+    edit(sessions, work_id, creators=[" Nintendo ", "", "Nintendo"])
+    steam, hltb = sources()
+
+    report = enrich_work(sessions, [steam], hltb, work_id, manual=True)
+
+    work, _ = load(sessions, work_id)
+    assert work.details["developers"] == ["Nintendo"]  # trimmed, blank and repeat dropped
+    assert report.counts[locks.KEPT] == 1
+    assert locks.locks(work) == {"creators": ["Nintendo EPD"]}  # the latest fetched value
+
+    revert(sessions, work_id, "creators")
+    work, _ = load(sessions, work_id)
+    assert (work.details["developers"], locks.locks(work)) == (["Nintendo EPD"], {})
+
+
+def test_cleared_creators_stay_cleared(sessions: sessionmaker[Session]) -> None:
+    work_id = add_work(sessions, "Super Mario Odyssey", 2017, ids={"steam": "494420"})
+    edit(sessions, work_id, creators=[])
+    steam, hltb = sources()
+
+    run_enrichment(sessions, [steam], hltb)
+    enrich_work(sessions, [steam], hltb, work_id, manual=True)
+
+    work, _ = load(sessions, work_id)
+    assert "developers" not in work.details
+
+
 def test_a_removed_id_is_not_added_back(sessions: sessionmaker[Session]) -> None:
     wrong = candidate("steam", "1", "Super Mario Odyssey", date(2017, 1, 1))
     work_id = add_work(sessions, "Super Mario Odyssey", 2017, ids={"steam": "1"})

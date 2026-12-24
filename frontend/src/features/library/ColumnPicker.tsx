@@ -2,7 +2,7 @@ import { useCallback, useId, useRef, useState } from 'react';
 
 import { useDismiss } from '../../shared/ui/useDismiss.ts';
 import type { Medium } from '../../shared/api/client.ts';
-import { ALL_COLUMN_IDS, REQUIRED_COLUMN, columnLabel, type ColumnId } from './columns.ts';
+import { REQUIRED_COLUMN, availableColumnIds, columnLabel, type ColumnId } from './columns.ts';
 import { moveColumn, toggleColumn } from './columnState.ts';
 
 /** Show, hide and reorder table columns. Shown columns come first, in table order. */
@@ -23,7 +23,7 @@ export function ColumnPicker({
   }, []);
   useDismiss(open, wrapper, close);
 
-  const hidden = ALL_COLUMN_IDS.filter((id) => !columns.includes(id));
+  const hidden = availableColumnIds(medium).filter((id) => !columns.includes(id));
   const ordered = [...columns, ...hidden];
 
   return (

@@ -20,7 +20,6 @@ from mediary.metadata.musicbrainz import (
     MusicBrainzClient,
     artist_credit,
     artist_names,
-    plain_query,
     representative_tracks,
 )
 from mediary.metadata.search import merge_candidates
@@ -58,9 +57,11 @@ def test_search_is_one_request_with_artist_and_title(mb_site: Any, http: HttpCli
 
     assert len(mb_site.requests) == 1
     params = mb_site.requests[0].url.params
-    assert (params["query"], params["limit"], params["fmt"]) == (
+    # Indexed search (dismax): artist and title words both count, no Lucene syntax.
+    assert (params["query"], params["dismax"], params["limit"], params["fmt"]) == (
         "Radiohead OK Computer",
-        "5",
+        "true",
+        "10",  # twice the limit: singles are dropped afterwards
         "json",
     )
     assert mb_site.requests[0].headers["user-agent"].startswith("Mediary/")
@@ -114,8 +115,27 @@ def test_a_failing_search_is_a_source_error_without_the_url(site: Any, http: Htt
     assert "musicbrainz.org" not in str(raised.value)
 
 
-def test_plain_query_escapes_lucene_syntax() -> None:
-    assert plain_query("AC/DC: Back in Black!") == "AC\\/DC\\: Back in Black\\!"
+def test_search_drops_singles_and_keeps_the_limit(site: Any, http: HttpClient) -> None:
+    # Global observation 3: "thank u, next" the single cluttered the album search.
+    def group(n: int, kind: str | None) -> dict[str, Any]:
+        return {
+            "id": f"00000000-0000-0000-0000-00000000000{n}",
+            "title": f"T{n}",
+            "primary-type": kind,
+        }
+
+    groups = [
+        group(1, "Single"),
+        group(2, "Album"),
+        group(3, "EP"),
+        group(4, None),
+        group(5, "single"),
+        group(6, "Album"),
+    ]
+    site.route(lambda r: httpx.Response(200, json={"release-groups": groups}))
+    found = MusicBrainzClient(http).search("thank u, next", limit=3)
+
+    assert [c.title for c in found] == ["T2", "T3", "T4"]
 
 
 def test_artist_credit_keeps_join_phrases_and_artist_names() -> None:

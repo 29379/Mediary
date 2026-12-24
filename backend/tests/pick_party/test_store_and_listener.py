@@ -27,22 +27,24 @@ class Clock:
         return self.now
 
 
-def test_parties_expire_after_the_idle_ttl_and_activity_keeps_them() -> None:
+def test_parties_expire_their_lifetime_after_the_start_whatever_happens() -> None:
+    # K.37 (beta round): 15 minutes from the start, activity doesn't extend it.
     clock = Clock()
-    store = PartyStore(ttl_seconds=60, max_parties=2, clock=clock)
+    store = PartyStore(lifetime_seconds=60, max_parties=2, clock=clock)
     party = store.create(Medium.GAME, (CARD,))
     clock.now += 50
-    assert store.by_token(party.token) is party  # activity: the idle time starts again
-    clock.now += 50
-    assert store.get(party.id) is party
-    clock.now += 61
+    assert store.by_token(party.token) is party
+    assert store.seconds_left(party) == 10
+    assert store.live() == [party]
+    clock.now += 11
     assert store.get(party.id) is None
+    assert store.live() == []
     assert store.by_token(party.token) is None
     assert len(store) == 0
 
 
 def test_the_store_caps_parties_and_tokens_are_128_bit() -> None:
-    store = PartyStore(ttl_seconds=60, max_parties=2)
+    store = PartyStore(lifetime_seconds=60, max_parties=2)
     first = store.create(Medium.GAME, (CARD,))
     second = store.create(Medium.GAME, (CARD,))
     with pytest.raises(PartyLimitError):

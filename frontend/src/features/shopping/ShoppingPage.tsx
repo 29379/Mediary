@@ -10,16 +10,64 @@ import {
   type PlatformOut,
   type ShopOut,
   type ShoppingItemOut,
+  type WantedOut,
 } from '../../shared/api/client.ts';
-import { PLATFORMS_KEY } from '../../shared/api/queryKeys.ts';
+import { PLATFORMS_KEY, WANTED_KEY } from '../../shared/api/queryKeys.ts';
 import { wantedHardware } from '../wanted/wantedFilters.ts';
-import { formatAmount, offersAt, onTheList, parseAmount, remainingTone } from './shopping.ts';
+import {
+  formatAmount,
+  linkableLines,
+  offersAt,
+  onTheList,
+  parseAmount,
+  remainingTone,
+  wantLineLabel,
+} from './shopping.ts';
 import { useShopping, useShoppingWrite } from './shoppingApi.ts';
 import './shopping.css';
 
 type Write = ReturnType<typeof useShoppingWrite>;
 
 const EMPTY_PLATFORMS: readonly PlatformOut[] = [];
+const EMPTY_WANTED: readonly WantedOut[] = [];
+
+/** Links an item the sheet import left unlinked (e.g. a title two entries share) to a want
+ * line (K.24, beta round). A wanted entry without a want line gets one on its page first. */
+function LinkPicker({
+  item,
+  lines,
+  write,
+}: {
+  item: ShoppingItemOut;
+  lines: readonly WantedOut[];
+  write: Write;
+}) {
+  return (
+    <select
+      aria-label={`Link ${item.label} to a want line`}
+      value=""
+      disabled={write.isPending || lines.length === 0}
+      onChange={(event) => {
+        const lineId = event.target.value;
+        if (lineId) {
+          write.mutate(() =>
+            apiRequest('patch', '/api/shopping/items/{item_id}', {
+              params: { item_id: item.id },
+              body: { want_line_id: lineId },
+            }),
+          );
+        }
+      }}
+    >
+      <option value="">{lines.length === 0 ? 'No want lines to link' : 'Link to…'}</option>
+      {lines.map((line) => (
+        <option key={line.line_id} value={line.line_id}>
+          {wantLineLabel(line)}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /** An amount input that commits a valid amount on blur / Enter; with `allowEmpty`, empty = none. */
 function AmountInput({
@@ -253,18 +301,27 @@ function AddOffer({
 function ItemRow({
   item,
   shops,
+  lines,
   write,
 }: {
   item: ShoppingItemOut;
   shops: readonly ShopOut[];
+  lines: readonly WantedOut[];
   write: Write;
 }) {
+  const unlinked = item.want_line_id === null && item.platform_id === null;
   return (
     <tr>
       <th scope="row">
         {item.entry_id ? <Link to={`/entries/${item.entry_id}`}>{item.label}</Link> : item.label}
         {item.platform_name && <span className="muted"> · {item.platform_name}</span>}
         {item.platform_id && <span className="badge">Hardware</span>}
+        {unlinked && (
+          <>
+            {' '}
+            <LinkPicker item={item} lines={lines} write={write} />
+          </>
+        )}
       </th>
       {shops.map((shop) => (
         <td key={shop.id}>
@@ -410,6 +467,15 @@ export function ShoppingPage() {
     (platform) => !listed.platforms.has(platform.id),
   );
   const shops = shopping.data?.shops ?? [];
+  const anyUnlinked = (shopping.data?.items ?? []).some(
+    (item) => item.want_line_id === null && item.platform_id === null,
+  );
+  const wanted = useQuery({
+    queryKey: [WANTED_KEY, 'all'],
+    queryFn: ({ signal }) => apiRequest('get', '/api/wanted', { signal }),
+    enabled: anyUnlinked,
+  });
+  const lines = linkableLines(wanted.data ?? EMPTY_WANTED, listed.lines);
   return (
     <section className="page shopping-page">
       <p>
@@ -466,7 +532,7 @@ export function ShoppingPage() {
                 </thead>
                 <tbody>
                   {shopping.data.items.map((item) => (
-                    <ItemRow key={item.id} item={item} shops={shops} write={write} />
+                    <ItemRow key={item.id} item={item} shops={shops} lines={lines} write={write} />
                   ))}
                 </tbody>
               </table>

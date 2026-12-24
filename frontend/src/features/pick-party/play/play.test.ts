@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { lengthLabel, tierProgress } from './format.ts';
 import { dragTransform, keyVote, nextCard, swipeDecision } from './gesture.ts';
-import { allPlaced, forSurvivors, inTier, place, unplaced } from './tierPlacement.ts';
+import {
+  allPlaced,
+  dropTier,
+  forSurvivors,
+  inTier,
+  place,
+  tierDropId,
+  TRAY_DROP,
+  unplaced,
+} from './tierPlacement.ts';
 
 describe('swipe gesture', () => {
   it('decides on distance past 30 % of the card', () => {
@@ -70,5 +79,15 @@ describe('card text', () => {
     const progress = { swiped: 4, total: 4, tiers_placed: 1, tiers_total: 3, tiers_done: false };
     expect(tierProgress(progress)).toBe('1 / 3 placed');
     expect(tierProgress({ ...progress, tiers_done: true })).toBe('tiers done');
+  });
+});
+
+describe('drop targets (dnd-kit, global observation 1)', () => {
+  it('maps a tier row to its tier, the tray to null and anything else to nowhere', () => {
+    expect(dropTier(tierDropId('A'))).toBe('A');
+    expect(dropTier(tierDropId('D'))).toBe('D');
+    expect(dropTier(TRAY_DROP)).toBeNull();
+    expect(dropTier(null)).toBeUndefined();
+    expect(dropTier('tier:X')).toBeUndefined();
   });
 });

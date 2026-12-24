@@ -194,7 +194,7 @@ def test_end_party_and_expiry_add_nothing(
     state = create(party_client, library)
     store = runtime_of(party_client).store
     now = store.clock()
-    store.clock = lambda: now + store.ttl_seconds + 1
+    store.clock = lambda: now + store.lifetime_seconds + 1
     assert party_client.post(f"/api/pick-party/{state['party_id']}/finish").status_code == 404
     assert guest.get(f"/p/{token_of(state)}/").status_code == 404
     assert counts(sessions) == before
@@ -435,3 +435,17 @@ def test_the_built_guest_page_and_its_assets_are_served(
     assert guest.get(f"/p/{'A' * 22}/assets/guest-abc.js").status_code == 404
     # The page doesn't take the seat (a link preview can't); the first state request does.
     assert runtime_of(party_client).store.get(uuid.UUID(state["party_id"])).seat is None  # type: ignore[union-attr]
+
+
+def test_live_parties_are_listed_for_resuming_after_a_reload(
+    party_client: TestClient, library: dict[str, str]
+) -> None:
+    # K.37 (beta round): a reload of the owner page used to lose the party for good.
+    assert party_client.get("/api/pick-party").json() == []
+    state = create(party_client, library)
+
+    [live] = party_client.get("/api/pick-party").json()
+
+    assert (live["party_id"], live["medium"], live["phase"]) == (state["party_id"], "game", "swipe")
+    assert 0 < live["seconds_left"] <= 15 * 60
+    assert 0 < state["seconds_left"] <= 15 * 60

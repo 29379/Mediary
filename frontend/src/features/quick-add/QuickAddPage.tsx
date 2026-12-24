@@ -148,6 +148,7 @@ function TargetSummary({
       <p className="hint muted">
         Metadata is searched for in the background; unsure matches go to the import review.
       </p>
+      {extras && <p className="hint muted">{extras.matchHint}</p>}
     </div>
   );
 }

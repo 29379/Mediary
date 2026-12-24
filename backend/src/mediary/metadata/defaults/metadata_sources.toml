@@ -133,6 +133,9 @@ base_url = "https://musicbrainz.org/ws/2"
 release_status = "official"   # releases considered for the track count and runtime
 max_releases = 100            # one browse page (MusicBrainz's maximum)
 max_genres = 5
+# Search hits of these primary types are dropped: the library holds albums and EPs, never
+# singles (beta round, global observation 3). A looked-up ID is never filtered.
+excluded_primary_types = ["Single"]
 
 # Cover Art Archive (no key): the front image of a release group, by its MusicBrainz ID. It
 # redirects to archive.org, whose hosts are in covers.toml [pipeline.image_hosts].

@@ -17,12 +17,26 @@ export interface ManualExtras {
   readonly creatorLabel: string;
   readonly creatorDetail: string;
   readonly lengthLabel: string;
+  // Why a hand-typed one may not be matched (K.28): exact title + year is needed to accept a hit.
+  readonly matchHint: string;
 }
 
 export const MANUAL_EXTRAS: Partial<Record<Medium, ManualExtras>> = {
-  book: { creatorLabel: 'Author', creatorDetail: 'authors', lengthLabel: 'Pages' },
+  book: {
+    creatorLabel: 'Author',
+    creatorDetail: 'authors',
+    lengthLabel: 'Pages',
+    matchHint:
+      'Without a year the book always goes to Import review. Type the author as Open Library ' +
+      'spells it (“J.R.R. Tolkien”, not “Tolkien”), or the match is not accepted.',
+  },
   // A show's LENGTH is its whole runtime (episodes x episode runtime), in minutes.
-  tv: { creatorLabel: 'Creator', creatorDetail: 'creators', lengthLabel: 'Total runtime (min)' },
+  tv: {
+    creatorLabel: 'Creator',
+    creatorDetail: 'creators',
+    lengthLabel: 'Total runtime (min)',
+    matchHint: 'Without a year the show always goes to Import review.',
+  },
 };
 
 export interface QuickAddState {

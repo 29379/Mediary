@@ -63,6 +63,7 @@ from mediary.metadata.types import (
     WorkCandidate,
     best_release,
     lookup_id,
+    takes_creator,
 )
 from mediary.security.ids import is_valid_id
 from mediary.sorting.score import length_from_hours
@@ -147,8 +148,9 @@ class Enricher:
         outcome = Outcome()
         hits: dict[str, list[WorkCandidate]] = {}
         medium = load_media_settings()[work.medium]
-        query = search_query(work.local.title, work.creators, medium.search_with_creator)
         for source in self.sources:
+            with_creator = medium.search_with_creator and takes_creator(source)
+            query = search_query(work.local.title, work.creators, with_creator)
             try:
                 hits[source.name] = source.search(
                     query, self.settings.search_limit, year=work.local.year
@@ -355,13 +357,18 @@ def _store(
         dated = (release.release_date, release.release_precision)
         changed |= locks.write(work, "release_date", dated, kept)
     details = dict(work.details)
+    fetched_creators = None  # for creators the user edited (kept, only their fetched value)
     for key in settings.detail_keys:
         detail = next((c.details[key] for c in outcome.accepted if c.details.get(key)), None)
-        if detail is not None and (overwrite or key not in details):
+        if detail is not None and locks.is_creator_locked(work, key):
+            fetched_creators = detail
+        elif detail is not None and (overwrite or key not in details):
             details[key] = detail
     if details != work.details:
         work.details = details
         changed = True
+    if fetched_creators is not None:
+        locks.write(work, locks.CREATORS, fetched_creators, kept)
     length_hit = outcome.found_length()
     hours = length_hit.length_hours if length_hit is not None else None
     if hours and work.length is None:

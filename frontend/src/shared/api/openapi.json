@@ -3543,7 +3543,7 @@
           "works"
         ],
         "summary": "Update Work",
-        "description": "Edit the title, Polish title, release date (+ precision) or LENGTH; each sent field is\nlocked against enrichment, the refresh and importers.",
+        "description": "Edit the title, Polish title, release date (+ precision), LENGTH or creators; each sent\nfield is locked against enrichment, the refresh and importers.",
         "operationId": "update_work_api_works__work_id__patch",
         "parameters": [
           {
@@ -7080,6 +7080,30 @@
       }
     },
     "/api/pick-party": {
+      "get": {
+        "tags": [
+          "pick-party"
+        ],
+        "summary": "List Parties",
+        "description": "The parties still in memory, oldest first: the owner page lists them after a reload.",
+        "operationId": "list_parties_api_pick_party_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LivePartyOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Parties Api Pick Party Get"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "pick-party"
@@ -10676,6 +10700,40 @@
         ],
         "title": "LibraryOut"
       },
+      "LivePartyOut": {
+        "properties": {
+          "party_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Party Id"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase"
+          },
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
+          "seconds_left": {
+            "type": "integer",
+            "title": "Seconds Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "party_id",
+          "medium",
+          "phase",
+          "round",
+          "seconds_left"
+        ],
+        "title": "LivePartyOut",
+        "description": "A party still in memory, for resuming it after a reload of the owner page (K.37)."
+      },
       "Medium": {
         "type": "string",
         "enum": [
@@ -10906,6 +10964,10 @@
             },
             "type": "array",
             "title": "New Works"
+          },
+          "seconds_left": {
+            "type": "integer",
+            "title": "Seconds Left"
           }
         },
         "type": "object",
@@ -10924,7 +10986,8 @@
           "party_id",
           "guest_url",
           "entry_ids",
-          "new_works"
+          "new_works",
+          "seconds_left"
         ],
         "title": "OwnerPartyStateOut",
         "description": "The owner's view: the shared state plus the setup (for \"New set\" with the ticks kept)\nand the guest invite."
@@ -12363,7 +12426,7 @@
           "field"
         ],
         "title": "RevertIn",
-        "description": "A locked field: `original_title`, `polish_title`, `release_date`, `length` or\n`ids:<source>`."
+        "description": "A locked field: `original_title`, `polish_title`, `release_date`, `length`,\n`creators` or `ids:<source>`."
       },
       "ReviewAction": {
         "type": "string",
@@ -16169,6 +16232,24 @@
             "type": "object",
             "title": "Details"
           },
+          "creators": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Creators"
+          },
+          "creator_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator Detail"
+          },
           "external_ids": {
             "items": {
               "$ref": "#/components/schemas/ExternalIdOut"
@@ -16196,6 +16277,8 @@
           "progress_unit",
           "progress_total",
           "details",
+          "creators",
+          "creator_detail",
           "external_ids",
           "locks"
         ],
@@ -16259,6 +16342,21 @@
               }
             ],
             "title": "Length"
+          },
+          "creators": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creators"
           }
         },
         "type": "object",

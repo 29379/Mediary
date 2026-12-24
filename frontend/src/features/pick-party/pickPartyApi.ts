@@ -10,6 +10,16 @@ export type PartyCandidate = Schemas['PartyCandidateOut'];
 export type PartyNewWorkIn = Schemas['PartyNewWorkIn'];
 export type PartySetupIn = Schemas['PartySetupIn'];
 export type PartyFinish = Schemas['PartyFinishOut'];
+export type LiveParty = Schemas['LivePartyOut'];
+
+/** The parties still in server memory: after a reload the owner resumes one (K.37). */
+export function useLiveParties(enabled: boolean) {
+  return useQuery({
+    queryKey: [PICK_PARTY_KEY, 'live'],
+    queryFn: ({ signal }) => apiRequest('get', '/api/pick-party', { signal }),
+    enabled,
+  });
+}
 
 export function useCandidates(medium: Medium) {
   return useQuery({

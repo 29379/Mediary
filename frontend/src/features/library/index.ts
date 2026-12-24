@@ -12,6 +12,7 @@ export {
   formatNumber,
   wantSummary,
 } from './format.ts';
+export { columnLabel } from './columns.ts';
 export { COVER_ASPECT, COVER_RATIO } from './media.ts';
 export { ENABLED_MEDIA, MEDIUM_CHIPS, PLAYED_VERB, REPLAY_NOUN, mediumLabel } from './media.ts';
 export { MediumSelect } from './MediumSelect.tsx';

@@ -63,6 +63,7 @@ class MusicBrainzSettings(_Frozen):
     release_status: str  # the releases a release group's track count / runtime come from
     max_releases: PositiveInt
     max_genres: PositiveInt
+    excluded_primary_types: tuple[str, ...]  # search hits of these types are dropped
 
 
 class CoverArtArchiveSettings(_Frozen):

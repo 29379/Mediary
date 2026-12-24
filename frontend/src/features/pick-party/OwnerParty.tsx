@@ -43,6 +43,10 @@ function Invite({ state, onState }: { state: OwnerPartyState; onState: (s: Party
           </button>
         </p>
         <p className="muted">
+          The party ends {Math.max(1, Math.ceil(state.seconds_left / 60))} min from now (15 min
+          after it started).
+        </p>
+        <p className="muted">
           {state.guest_joined
             ? 'Your guest has joined.'
             : 'Waiting for your guest to open the link…'}

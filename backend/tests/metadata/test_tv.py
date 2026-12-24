@@ -122,7 +122,9 @@ def test_tvmaze_details_count_regular_episodes(tv_site: Any, http: HttpClient) -
     assert show.external_ids == {"tvmaze": TWIN_PEAKS, "imdb": "tt0098936"}
     [cover] = show.covers
     assert cover.source == "tvmaze" and cover.url.startswith("https://static.tvmaze.com/")
-    assert tv_site.requests[-1].url.params["embed"] == "episodes"
+    # Episodes, crew and AKAs in one request (K.30); the recorded show has neither of the two.
+    assert tv_site.requests[-1].url.params.get_list("embed[]") == ["episodes", "crew", "akas"]
+    assert "creators" not in show.details and show.polish_title is None
 
 
 def test_tvmaze_looks_a_show_up_by_its_imdb_id(tv_site: Any, http: HttpClient) -> None:
@@ -150,6 +152,42 @@ def test_tvmaze_search_completes_each_hit(tv_site: Any, http: HttpClient) -> Non
     assert [(c.source, c.source_id, c.details["episodes"]) for c in found] == [
         ("tvmaze", TWIN_PEAKS, 48)
     ]
+
+
+def _show(show_id: int, premiered: str, **embedded: Any) -> dict[str, Any]:
+    return {"id": show_id, "name": f"Show {show_id}", "premiered": premiered, "_embedded": embedded}
+
+
+def test_tvmaze_reads_creators_and_a_polish_title(site: Any, http: HttpClient) -> None:
+    # K.30 (beta round): without a TMDB key, creators and the Polish title came only from Wikidata.
+    crew = [
+        {"type": "Executive Producer", "person": {"name": "Ann Producer"}},
+        {"type": "Creator", "person": {"name": "Jan Twórca"}},
+        {"type": "Creator", "person": {"name": "Jan Twórca"}},
+    ]
+    akas = [
+        {"name": "Serial", "country": {"code": "DE"}},
+        {"name": "Serial PL", "country": {"code": "PL"}},
+    ]
+    site.json(lambda r: r.url.path == "/shows/7", _show(7, "2001-01-01", crew=crew, akas=akas))
+
+    show = TvmazeClient(http).details("7")
+
+    assert show is not None
+    assert (show.details["creators"], show.polish_title) == (["Jan Twórca"], "Serial PL")
+
+
+def test_tvmaze_search_puts_the_wanted_year_first(site: Any, http: HttpClient) -> None:
+    # K.30: TVmaze's search ignores the year, so a remake used to win over the original.
+    hits = [{"show": _show(1, "2020-05-01")}, {"show": _show(2, "1999-09-01")}]
+    site.json(lambda r: r.url.path == "/search/shows", hits)
+    site.json(lambda r: r.url.path == "/shows/1", _show(1, "2020-05-01"))
+    site.json(lambda r: r.url.path == "/shows/2", _show(2, "1999-09-01"))
+
+    client = TvmazeClient(http)
+
+    assert [c.source_id for c in client.search("show", year=1999)] == ["2", "1"]
+    assert [c.source_id for c in client.search("show")] == ["1", "2"]
 
 
 # --- the TV SOURCES -----------------------------------------------------------------------------

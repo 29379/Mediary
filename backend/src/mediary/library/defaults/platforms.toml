@@ -7,7 +7,8 @@
 # Stage 31: `kind` ("platform" default | "format" | "hardware" | "store" | "any"), `drm_free`
 # (stores),
 # `hardware_state` ("owned" | "wanted"; hardware only).
-# Migrations 0014, 0015 and 0016 add the same list to an existing database (tests keep them equal).
+# Migrations 0014, 0015 and 0016 add the same list to an existing database (tests keep them equal);
+# 0021 adds "Digital (music files)" (beta round, K.25).
 
 # The want-only "Either" option (any platform, any format); WANT lines converted from the old
 # single WANT value point here (stage 31, migration 0016).
@@ -149,4 +150,11 @@ kind = "format"
 name = "Vinyl"
 media = ["album"]
 format = "physical"
+kind = "format"
+
+# Beta round (K.25): the format the RYM import gives MP3 / FLAC rows; migration 0021.
+[[platform]]
+name = "Digital (music files)"
+media = ["album"]
+format = "digital"
 kind = "format"

@@ -142,8 +142,23 @@ export function columnLabel(id: ColumnId, medium: Medium): string {
   return MEDIUM_LABELS[medium]?.[id] ?? COLUMNS[id].label;
 }
 
-/** Every column the picker offers, in its default order. */
+/** Every column, in its default order. */
 export const ALL_COLUMN_IDS = Object.keys(COLUMNS) as readonly ColumnId[];
+
+/** Columns a MEDIUM has no data for (media.toml has no `sections_detail` / `parts_detail`
+ * for it), so the picker doesn't offer them (K.23, beta round). */
+const MISSING_COLUMNS: Partial<Record<Medium, readonly ColumnId[]>> = {
+  game: ['sections', 'parts'],
+  book: ['sections', 'parts'],
+  film: ['sections', 'parts'],
+  album: ['sections'],
+};
+
+/** The columns the picker offers for a MEDIUM. */
+export function availableColumnIds(medium: Medium): readonly ColumnId[] {
+  const missing = MISSING_COLUMNS[medium] ?? [];
+  return ALL_COLUMN_IDS.filter((id) => !missing.includes(id));
+}
 
 /** The column that can't be hidden. */
 export const REQUIRED_COLUMN: ColumnId = 'title';

@@ -129,6 +129,17 @@ def test_friend_pages_are_read_only_views_of_their_data(app_client: TestClient, 
     assert [p["title"] for p in result["picks"]] == ["Hotel"]
 
 
+def test_a_friends_library_is_ordered_by_my_sort_policy(app_client: TestClient, anna: str) -> None:
+    # K.33 (beta round): Anna has my games with the same data, so her rows come in my order.
+    mine = app_client.get("/api/library", params={"medium": "game"}).json()
+    my_order = [i["title"] for group in mine["groups"] for i in group["items"]]
+    library = app_client.get(f"/api/friends/{anna}/library", params={"medium": "game"}).json()
+    hers = [i["title"] for i in library["items"]]
+
+    assert [title for title in hers if title != "Hotel"] == my_order
+    assert hers != sorted(hers)  # not by title
+
+
 def test_add_to_my_backlog_then_409(
     app_client: TestClient, anna: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

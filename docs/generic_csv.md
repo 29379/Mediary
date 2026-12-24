@@ -81,6 +81,11 @@ Every score is turned into half stars (0.5–5) and rounded half up.
   (letters, digits, `_`, `.`, `-`; e.g. `goodreads`). Re-running the same file with the same
   file id updates the rows it imported before and adds nothing twice. A different file id is a
   different file.
+- A row without a `key` is known by medium + title + year: if you later fix its title or year
+  in the file, the next run sees a new row. The report counts such rows ("rows without a key");
+  fill the `key` column for rows you expect to edit.
+- A `backlog` row for something you have already played or watched queues a replay: a new
+  Backlog session is added once (a re-run doesn't add another).
 - A row is matched, in order: its earlier import; a library entry of that medium that has one
   of the row's IDs; your decision in Import review; an exact title (original, Polish or the
   other title) + year in the library; then the medium's metadata sources (exact title + year).

@@ -39,8 +39,8 @@ export function HofBadges({ item }: { item: LibraryItem }) {
       {item.hidden_from_friends && (
         <span
           className="badge badge-hidden"
-          title="Hidden from friends"
-          aria-label="Hidden from friends"
+          title="Hidden from export"
+          aria-label="Hidden from export"
         >
           🔒
         </span>
@@ -68,20 +68,24 @@ export function TitleCell({
   const other = secondaryTitle(item);
   const pinned = item.pin_position !== null;
   return (
+    // The pin sits beside both title lines, so the original and Polish titles line up
+    // (global observation 4, beta round).
     <span className="title-cell">
-      <span className="title">
-        {actions ? (
-          <PinButton item={item} actions={actions} />
-        ) : (
-          pinned && (
-            <span className="pin" title="Pinned" aria-label="Pinned">
-              📌
-            </span>
-          )
-        )}
-        <EntryLink item={item} />
+      {actions ? (
+        <PinButton item={item} actions={actions} />
+      ) : (
+        pinned && (
+          <span className="pin" title="Pinned" aria-label="Pinned">
+            📌
+          </span>
+        )
+      )}
+      <span className="title-texts">
+        <span className="title">
+          <EntryLink item={item} />
+        </span>
+        {other && <span className="title-secondary muted">{other}</span>}
       </span>
-      {other && <span className="title-secondary muted">{other}</span>}
     </span>
   );
 }

@@ -32,6 +32,7 @@ YEAR = re.compile(r"\b(\d{4})\b")
 
 class OpenLibraryClient:
     name = SOURCE
+    creator_in_query = True  # search.json q takes "author title" (`takes_creator`)
 
     def __init__(self, http: HttpClient, settings: OpenLibrarySettings | None = None) -> None:
         self._http = http

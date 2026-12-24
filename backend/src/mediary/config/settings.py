@@ -50,8 +50,8 @@ class PickPartySettings(_Frozen):
     # The public address guests use, e.g. "https://<pc>.<tailnet>.ts.net:8443"; empty = only
     # this PC (http://127.0.0.1:<guest_port>). The guest listener answers only its host name.
     public_url: str = ""
-    # A party nobody touched for this long is forgotten.
-    ttl_hours: float = Field(default=6, gt=0)
+    # A party is forgotten this long after it started, whatever happens in it (K.37).
+    lifetime_minutes: float = Field(default=15, gt=0)
 
 
 class ApiKeys(_Frozen):

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { apiRequest } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
 import { InlineRename } from '../../shared/ui/InlineRename.tsx';
+import { useLeaveMissingPage } from '../../shared/ui/lastPages.ts';
 import { scopeDraftOf, scopeOf, type ScopeDraft } from './scope.ts';
 import { ScopeFields } from './ScopeFields.tsx';
 import { TierBoard } from './TierBoard.tsx';
@@ -131,6 +132,7 @@ function NameActions({ list }: { list: TierList }) {
 export function TierListPage() {
   const { listId = '' } = useParams();
   const list = useTierList(listId);
+  useLeaveMissingPage(list.error, '/tier-lists');
   const candidates = useCandidates(listId);
   const place = usePlace(listId);
   const [editingTiers, setEditingTiers] = useState(false);

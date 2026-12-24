@@ -1,5 +1,5 @@
 """The shared HTTP client: identifying User-Agent, per-host token buckets, retries on
-429/503 (honouring Retry-After) and an on-disk JSON response cache under data/cache/.
+429/502/503/504 (honouring Retry-After) and an on-disk JSON response cache under data/cache/.
 
 Every body is read with a size cap and a total deadline. Errors never carry an API key: the
 URL in a message is redacted and SOURCE errors are raised without their cause. Images go
@@ -16,7 +16,7 @@ import socket
 import threading
 import time
 import tomllib
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -39,12 +39,13 @@ from mediary import __version__
 from mediary.db import utcnow
 from mediary.metadata.types import SourceError
 
-RETRY_STATUSES = frozenset({429, 503})
+# Rate limited or an overloaded upstream (MusicBrainz answers 502 / 504 too, K.21).
+RETRY_STATUSES = frozenset({429, 502, 503, 504})
 CACHE_DIR_NAME = "cache"
 
 type Clock = Callable[[], float]
 type Sleep = Callable[[float], None]
-type Params = Mapping[str, str | int | float]
+type Params = Mapping[str, str | int | float | Sequence[str]]  # a list repeats the key
 type Resolve = Callable[[str], list[str]]
 
 

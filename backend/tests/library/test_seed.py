@@ -16,9 +16,10 @@ def test_seeding_platforms_is_idempotent(db: Session) -> None:
     db.flush()
 
     assert "PC" not in added
-    assert len(default_platform_names()) == 24  # stage 31: + Any platform, Steam, GOG, Epic
+    # stage 31: + Any platform, Steam, GOG, Epic; beta round (K.25): + Digital (music files)
+    assert len(default_platform_names()) == 25
     assert seed_platforms(db) == []
-    assert db.scalar(select(func.count()).select_from(Platform)) == 24
+    assert db.scalar(select(func.count()).select_from(Platform)) == 25
 
 
 def test_seeded_stores_and_any_platform(db: Session) -> None:

@@ -1,24 +1,46 @@
 // Editing a WORK on the Details tab (stage 29): the draft, the PATCH body with only the changed
 // fields, the locks the API reports, and the external-ID rows. Pure, so it is tested alone.
 import { ApiError, type WorkOut, type WorkPatch } from '../../shared/api/client.ts';
-import { formatNumber } from '../library/index.ts';
+import { columnLabel, formatNumber } from '../library/index.ts';
 import { formatPreciseDate, type PreciseDate } from './dates.ts';
 
-/** The four editable WORK fields, as the API names them (also their lock names). */
-export type WorkField = 'original_title' | 'polish_title' | 'release_date' | 'length';
+/** The editable WORK fields, as the API names them (also their lock names). */
+export type WorkField = 'original_title' | 'polish_title' | 'creators' | 'release_date' | 'length';
 
 export const FIELD_LABELS: Record<WorkField, string> = {
   original_title: 'Original title',
   polish_title: 'Polish title',
+  creators: 'Creators',
   release_date: 'Release',
   length: 'Length',
 };
+
+/** A field's label for this WORK: the creators are its MEDIUM's (Artist, Author, Director…). */
+export function fieldLabel(work: WorkOut, field: WorkField): string {
+  return field === 'creators' ? columnLabel('creator', work.medium) : FIELD_LABELS[field];
+}
+
+/** The fields the Details tab lists and edits (no creators for a MEDIUM without them). */
+export function workFields(work: WorkOut): readonly WorkField[] {
+  const fields: WorkField[] = ['original_title', 'polish_title', 'release_date', 'length'];
+  if (work.creator_detail !== null) {
+    fields.splice(2, 0, 'creators');
+  }
+  return fields;
+}
+
+/** Typed creators, one per line (a name may hold a comma: "Tyler, the Creator"). */
+export function parseCreators(text: string): string[] {
+  const names = text.split('\n').map((name) => name.trim());
+  return [...new Set(names.filter((name) => name !== ''))];
+}
 
 export const ID_LOCK_PREFIX = 'ids:';
 
 export interface WorkDraft {
   readonly originalTitle: string;
   readonly polishTitle: string;
+  readonly creators: string; // one per line, as typed
   readonly release: PreciseDate;
   readonly length: string; // as typed
 }
@@ -27,6 +49,7 @@ export function draftOf(work: WorkOut): WorkDraft {
   return {
     originalTitle: work.original_title,
     polishTitle: work.polish_title ?? '',
+    creators: work.creators.join('\n'),
     release: { date: work.release_date, precision: work.release_precision },
     length: work.length === null ? '' : String(work.length),
   };
@@ -67,6 +90,10 @@ export function workPatch(work: WorkOut, draft: WorkDraft): WorkPatch | null {
   if (polish !== work.polish_title) {
     body.polish_title = polish;
   }
+  const creators = parseCreators(draft.creators);
+  if (work.creator_detail !== null && creators.join('\n') !== work.creators.join('\n')) {
+    body.creators = creators;
+  }
   const { date, precision } = draft.release;
   if (date !== work.release_date || precision !== work.release_precision) {
     body.release_date = precision === 'unknown' ? null : date;
@@ -93,6 +120,9 @@ export function fetchedText(work: WorkOut, field: WorkField): string {
       precision: (release.precision ?? 'unknown') as PreciseDate['precision'],
     });
     return text ?? 'Unknown';
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0 ? value.map(String).join(', ') : 'empty';
   }
   if (value === null || value === undefined || value === '') {
     return field === 'length' ? 'Unknown' : 'empty';

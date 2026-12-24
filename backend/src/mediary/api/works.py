@@ -30,6 +30,8 @@ class WorkPatch(BaseModel):
     release_date: date | None = None
     release_precision: DatePrecision | None = None
     length: float | None = Field(default=None, ge=0)
+    # The makers (artists, authors, directors...); an empty list clears them.
+    creators: list[str] | None = Field(default=None, max_length=20)
 
 
 class ExternalIdsIn(BaseModel):
@@ -39,8 +41,8 @@ class ExternalIdsIn(BaseModel):
 
 
 class RevertIn(BaseModel):
-    """A locked field: `original_title`, `polish_title`, `release_date`, `length` or
-    `ids:<source>`."""
+    """A locked field: `original_title`, `polish_title`, `release_date`, `length`,
+    `creators` or `ids:<source>`."""
 
     field: str
 
@@ -61,8 +63,8 @@ def list_id_sources() -> list[str]:
 
 @router.patch("/{work_id}", responses={422: {"description": "invalid value"}})
 def update_work(work_id: uuid.UUID, body: WorkPatch, db: Db) -> EntryOut:
-    """Edit the title, Polish title, release date (+ precision) or LENGTH; each sent field is
-    locked against enrichment, the refresh and importers."""
+    """Edit the title, Polish title, release date (+ precision), LENGTH or creators; each sent
+    field is locked against enrichment, the refresh and importers."""
     work, entry_id = _work(db, work_id)
     changes = changes_of(body)
     if changes.get("original_title", "") is None:

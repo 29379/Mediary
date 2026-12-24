@@ -161,6 +161,33 @@ def test_another_file_id_is_another_file(seeded: sessionmaker[Session]) -> None:
         assert counts(db)[:2] == (1, 1)  # the same WORK and ENTRY, linked under both files
 
 
+def test_a_backlog_row_on_a_played_entry_queues_one_replay(seeded: sessionmaker[Session]) -> None:
+    # K.29 (beta round): the row used to land on the played SESSION, so no replay was queued.
+    run(seeded, csv_text(",book,Dune,,,1965,,,,finished,,,,,,4,,,"), file_id="read")
+    queue = csv_text(",book,Dune,,,1965,,,,backlog,,,,,,,,,")
+
+    run(seeded, queue, file_id="again")
+    second = run(seeded, queue, file_id="again")
+
+    assert (second.created, second.counts.get("sessions added")) == (0, None)
+    with seeded() as db:
+        dune = entries(db)["Dune"]
+        assert [s.status for s in sorted(dune.sessions, key=lambda s: s.sequence)] == [
+            Status.FINISHED,
+            Status.BACKLOG,
+        ]
+
+
+def test_rows_without_a_key_are_counted_in_the_report(seeded: sessionmaker[Session]) -> None:
+    # K.29: such a row is known by medium + title + year, so a title edit makes a new row.
+    report = run(
+        seeded, csv_text(",book,Dune,,,1965,,,,,,,,,,,,,", "k1,book,Emma,,,1815,,,,,,,,,,,,,")
+    )
+
+    assert report.counts[generic_csv.importer.UNKEYED] == 1
+    assert report.warnings == []
+
+
 # --- scales, dates, ratings -------------------------------------------------------------------
 
 

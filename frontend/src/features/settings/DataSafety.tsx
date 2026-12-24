@@ -39,7 +39,7 @@ function FriendsExport() {
       <p className="muted hint">
         A <code>.mediary.json.gz</code> file for friends who use Mediary: your library, statuses,
         sessions, ratings, hall of fame, copies, wants and priorities. Never notes, side datasets,
-        tier lists, pins or the shopping list. Entries marked “Hide from friends” are left out (and
+        tier lists, pins or the shopping list. Entries marked “Hide from export” are left out (and
         removed from a friend's copy).
       </p>
       <button type="button" disabled={create.isPending} onClick={() => create.mutate()}>

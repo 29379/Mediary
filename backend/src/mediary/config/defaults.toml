@@ -35,8 +35,9 @@ guest_port = 8766
 # The address the QR code points at: "https://<pc>.<tailnet>.ts.net:8443". Empty = this PC
 # only (http://127.0.0.1:<guest_port>), for trying it out in a second browser.
 public_url = ""
-# A party nobody touched for this many hours is forgotten (it never touches the database).
-ttl_hours = 6
+# A party is forgotten this many minutes after it started, whatever happens in it (owner's
+# choice, beta round, K.37; it never touches the database).
+lifetime_minutes = 15
 
 # API keys stay empty here; put real ones in data/config.local.toml (git-ignored).
 [keys]

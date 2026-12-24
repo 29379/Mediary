@@ -127,6 +127,7 @@ class CsvRow:
     enjoyment: float | None
     note: str | None
     priority: int | None
+    keyed: bool = True  # False: no `key` cell, so `key` is medium + title + year (K.29)
 
 
 @dataclass(frozen=True)
@@ -301,11 +302,11 @@ class _RowReader:
         note = cell["note"]
         if len(note) > settings.max_note_chars:
             raise RowError(f"note is longer than {settings.max_note_chars} characters")
-        key = self.text(cell["key"], "key") or (
-            f"{medium.value}:{normalise_title(main)}:{year or ''}"
-        )
+        explicit = self.text(cell["key"], "key")
+        key = explicit or f"{medium.value}:{normalise_title(main)}:{year or ''}"
         return CsvRow(
             number=number,
+            keyed=bool(explicit),
             key=key,
             medium=medium,
             title=main,

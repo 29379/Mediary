@@ -99,6 +99,8 @@ export function makeEntry(overrides: Partial<EntryOut> = {}): EntryOut {
       progress_unit: 'hours',
       progress_total: null,
       details: { developers: ['Mobius Digital'] },
+      creators: ['Mobius Digital'],
+      creator_detail: 'developers',
       external_ids: [
         { source: 'steam', value: '753640', url: 'https://store.steampowered.com/app/753640' },
         { source: 'rawg', value: 'outer-wilds', url: 'https://rawg.io/games/outer-wilds' },

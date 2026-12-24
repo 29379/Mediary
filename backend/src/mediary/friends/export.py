@@ -3,15 +3,16 @@
 Built field by field into `mediary.friends.format` models (the allow-list), never by copying
 rows and removing private ones. Hidden ENTRIES ("Hide from friends") are left out and sent as
 an `entry` TOMBSTONE; un-hiding one sends it again. Every logged deletion (`Tombstone`) is
-sent each time: the file is a full snapshot, so a friend can import any newer file.
+sent each time: the file is a full snapshot, so a friend can import any newer file. Deletions
+older than `[export] tombstone_days` (friends.toml) are pruned at each export (K.32).
 """
 
 import gzip
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from mediary.export.files import FileKind, StoredFile, describe
@@ -29,6 +30,7 @@ from mediary.friends.format import (
 )
 from mediary.friends.install import install_id
 from mediary.friends.models import Tombstone
+from mediary.friends.settings import load_friends_settings
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.library.models import Copy, Entry, EntrySession, Period, WantLine, Work
 
@@ -195,10 +197,19 @@ def counts_of(content: FriendsFile) -> dict[str, int]:
     }
 
 
+def prune_tombstones(db: Session, now: datetime, days: int) -> int:
+    """Delete logged deletions older than `days` (K.32); returns how many went."""
+    cutoff = now - timedelta(days=days)
+    result = db.execute(delete(Tombstone).where(Tombstone.deleted_at < cutoff))
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
 def write_friends_file(db: Session, data_dir: Path, keep: int) -> FriendsExport:
     """Write `data/exports/mediary-friends-<time>.mediary.json.gz`; older ones beyond `keep`
-    are deleted. The caller commits (the install UUID may be new)."""
+    are deleted, and so are logged deletions older than `tombstone_days`. The caller commits
+    (the install UUID may be new)."""
     now = _now()
+    prune_tombstones(db, now, load_friends_settings().export.tombstone_days)
     content = build_friends_file(db, now)
     folder = friends_dir(data_dir)
     folder.mkdir(parents=True, exist_ok=True)

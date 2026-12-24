@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { fakeApi } from '../../shared/api/__fixtures__/fakeApi.ts';
 import { SHOPPING_KEY } from '../../shared/api/queryKeys.ts';
 import { PLATFORMS, makePlatform } from '../entry/__fixtures__/entry.ts';
-import { SHOPPING } from './__fixtures__/shopping.ts';
+import type { WantedOut } from '../../shared/api/client.ts';
+import { SHOPPING, makeItem } from './__fixtures__/shopping.ts';
 import { ShoppingPage } from './ShoppingPage.tsx';
 
 const CONSOLE = makePlatform({
@@ -125,5 +126,56 @@ describe('ShoppingPage (stage 32)', () => {
       expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ platform_id: 'pl-ds' });
     });
     expect(await screen.findByRole('alert')).toHaveTextContent('already on the shopping list');
+  });
+
+  it('links an unlinked item to a want line not on the list yet (K.24, beta round)', async () => {
+    const line = (id: string, title: string, year: number): WantedOut => ({
+      line_id: id,
+      entry_id: `e-${id}`,
+      title,
+      medium: 'game',
+      release_year: year,
+      cover: { thumb: '/t.webp', tile: '/t.webp', generated: false },
+      platform_id: 'pl-ps4',
+      platform_name: 'PS4',
+      platform_kind: 'platform',
+      format: 'physical',
+      drm_free: false,
+      priority: null,
+    });
+    const listing = {
+      ...SHOPPING,
+      items: [...SHOPPING.items, makeItem({ id: 'i-gow', label: 'God of War' })],
+    };
+    const { calls } = fakeApi({
+      'GET /api/shopping': listing,
+      'GET /api/platforms': PLATFORMS,
+      'GET /api/wanted': [
+        line('w-1', 'Okami', 2006),
+        line('w-9', 'God of War', 2018),
+        line('w-8', 'God of War', 2005),
+      ],
+      'PATCH /api/shopping/items/*': listing,
+    });
+    renderPage();
+
+    const picker = await screen.findByRole('combobox', { name: 'Link God of War to a want line' });
+    await waitFor(() => {
+      expect(
+        within(picker)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual([
+        'Link to…',
+        'God of War (2005) · PS4',
+        'God of War (2018) · PS4', // Okami's line is on the list already
+      ]);
+    });
+    fireEvent.change(picker, { target: { value: 'w-9' } });
+
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ want_line_id: 'w-9' });
+    });
+    expect(screen.queryByRole('combobox', { name: /Link Okami/ })).toBeNull();
   });
 });

@@ -91,6 +91,17 @@ class OwnerPartyStateOut(PartyStateOut):
     guest_url: str
     entry_ids: list[uuid.UUID]  # ticked ENTRIES, in card order
     new_works: list[PartySetupNewWorkOut]
+    seconds_left: int  # until the party is forgotten (`lifetime_minutes` after its start)
+
+
+class LivePartyOut(BaseModel):
+    """A party still in memory, for resuming it after a reload of the owner page (K.37)."""
+
+    party_id: uuid.UUID
+    medium: Medium
+    phase: str
+    round: int
+    seconds_left: int
 
 
 class PartyVoteIn(BaseModel):
@@ -142,6 +153,7 @@ def _owner_state(runtime: PickPartyRuntime, party: Party) -> OwnerPartyStateOut:
         guest_url=runtime.guest_url(party.token),
         entry_ids=[c.entry_id for c in party.cards if c.entry_id is not None],
         new_works=[_new_work_out(c) for c in party.cards if c.new_work is not None],
+        seconds_left=runtime.store.seconds_left(party),
     )
 
 
@@ -244,6 +256,23 @@ def create_party(body: PartyCreateIn, request: Request, db: Db) -> OwnerPartySta
         raise HTTPException(503, str(error)) from error
     with runtime.store.lock:
         return _owner_state(runtime, party)
+
+
+@router.get("")
+def list_parties(request: Request) -> list[LivePartyOut]:
+    """The parties still in memory, oldest first: the owner page lists them after a reload."""
+    runtime = _runtime(request)
+    with runtime.store.lock:
+        return [
+            LivePartyOut(
+                party_id=party.id,
+                medium=party.medium,
+                phase=party.phase.value,
+                round=party.round,
+                seconds_left=runtime.store.seconds_left(party),
+            )
+            for party in runtime.store.live()
+        ]
 
 
 @router.get("/{party_id}", responses=NOT_FOUND)

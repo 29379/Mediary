@@ -1,6 +1,7 @@
 """The in-memory PICK PARTY store (design tree Q6h): no table, no file.
 
-A party is forgotten after `ttl` without activity, on finish, on "End party", or on a restart
+A party is forgotten `lifetime` after it started, whatever happens in it (the owner's choice,
+K.37, beta round: 15 minutes by default), on finish, on "End party", or on a restart
 (the store is a plain object on the running app). At most `max_parties` exist at once. Every
 read or change of a party happens under the store's one lock (`store.lock`), so the owner's
 requests and the guest listener's never interleave inside a party.
@@ -47,7 +48,7 @@ class Party:
     token: str
     medium: Medium
     cards: tuple[Card, ...]
-    last_activity: float
+    started: float  # the store's clock when it was created; it lives `lifetime` from then
     phase: Phase = Phase.SWIPE
     round: int = 1  # SWIPE rounds started (a "new set" after no match adds one)
     seat: str | None = None  # the guest device's seat secret (its cookie)
@@ -86,11 +87,11 @@ def same_secret(given: str, expected: str) -> bool:
 class PartyStore:
     def __init__(
         self,
-        ttl_seconds: float,
+        lifetime_seconds: float,
         max_parties: int,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self.ttl_seconds = ttl_seconds
+        self.lifetime_seconds = lifetime_seconds
         self.max_parties = max_parties
         self.clock = clock
         self.lock = threading.RLock()
@@ -108,36 +109,41 @@ class PartyStore:
             return party
 
     def get(self, party_id: uuid.UUID) -> Party | None:
-        """The live party (marked active), or None."""
+        """The live party, or None."""
         with self.lock:
             self.sweep()
-            party = self._parties.get(party_id)
-            if party is not None:
-                party.last_activity = self.clock()
-            return party
+            return self._parties.get(party_id)
 
     def by_token(self, token: str) -> Party | None:
-        """The live party whose guest token this is (compared in constant time), marked active."""
+        """The live party whose guest token this is (compared in constant time)."""
         with self.lock:
             self.sweep()
             found = None
             for party in self._parties.values():
                 if same_secret(token, party.token):
                     found = party
-            if found is not None:
-                found.last_activity = self.clock()
             return found
+
+    def live(self) -> list[Party]:
+        """The live parties, oldest first (the owner resumes one after a reload, K.37)."""
+        with self.lock:
+            self.sweep()
+            return sorted(self._parties.values(), key=lambda party: party.started)
+
+    def seconds_left(self, party: Party) -> int:
+        """Whole seconds until the party is forgotten (0 when due)."""
+        return max(0, int(party.started + self.lifetime_seconds - self.clock()))
 
     def remove(self, party_id: uuid.UUID) -> bool:
         with self.lock:
             return self._parties.pop(party_id, None) is not None
 
     def sweep(self) -> list[uuid.UUID]:
-        """Forget the parties idle for longer than the TTL; returns their ids."""
+        """Forget the parties older than their lifetime; returns their ids."""
         with self.lock:
             now = self.clock()
             gone = [
-                pid for pid, p in self._parties.items() if now - p.last_activity > self.ttl_seconds
+                pid for pid, p in self._parties.items() if now - p.started > self.lifetime_seconds
             ]
             for pid in gone:
                 del self._parties[pid]

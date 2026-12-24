@@ -1,6 +1,6 @@
 // Placing survivors into tiers, as pure functions.
 
-import type { Tier } from './types.ts';
+import { TIERS, type Tier } from './types.ts';
 
 export type Placements = Partial<Record<string, Tier>>;
 
@@ -31,4 +31,16 @@ export function forSurvivors(survivors: readonly string[], placements: Placement
   return Object.fromEntries(
     survivors.flatMap((id) => (placements[id] ? [[id, placements[id]]] : [])),
   ) as Placements;
+}
+
+/** The drop target id of a tier row ("tier:S") and of the tray. */
+export const TRAY_DROP = 'tray';
+export function tierDropId(tier: Tier): string {
+  return `tier:${tier}`;
+}
+
+/** Where a drop on `overId` puts a tile: a tier, null for the tray, undefined for nowhere. */
+export function dropTier(overId: string | null): Tier | null | undefined {
+  if (overId === TRAY_DROP) return null;
+  return TIERS.find((tier) => tierDropId(tier) === overId);
 }

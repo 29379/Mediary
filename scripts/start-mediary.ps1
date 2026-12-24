@@ -1,11 +1,12 @@
 # Starts Mediary: rebuilds the frontend when its sources are newer than the build, then
 # runs the server (which backs up the database first). Stop it with Ctrl+C.
-# Opens Mediary in the default browser once it answers (-NoBrowser skips that).
-# Usage: powershell -ExecutionPolicy Bypass -File scripts/start-mediary.ps1 [-ForceBuild] [-NoBrowser]
+# Opens Mediary in the default browser once it answers (-NoBrowser skips that), or with
+# -OpenWith <file> opens that file instead, e.g. the installed app's shortcut (README §4).
+# Usage: powershell -ExecutionPolicy Bypass -File scripts/start-mediary.ps1 [-ForceBuild] [-NoBrowser] [-OpenWith <file>]
 # Desktop shortcut target (see README §4):
 #   powershell.exe -NoExit -ExecutionPolicy Bypass -File "<repo>\scripts\start-mediary.ps1"
 
-param([switch]$ForceBuild, [switch]$NoBrowser)
+param([switch]$ForceBuild, [switch]$NoBrowser, [string]$OpenWith)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -75,6 +76,10 @@ function Set-TailscaleServe([string]$exe, [string]$port) {
 
 $tailscale = Get-TailscaleExe
 if (-not $tailscale) { Write-Warning 'Tailscale is not installed; the phone route stays off' }
+if ($OpenWith -and -not (Test-Path -LiteralPath $OpenWith)) {
+    Write-Warning "-OpenWith: '$OpenWith' does not exist; opening the default browser instead"
+    $OpenWith = ''
+}
 
 $opener = $null
 Push-Location $backend
@@ -86,11 +91,12 @@ try {
     Set-TailscaleServe $tailscale $port
     if (-not $NoBrowser) {
         # Waits in the background (up to 2 minutes) until the port accepts connections.
-        $opener = Start-Job -ArgumentList $port -ScriptBlock {
-            param($port)
+        $opener = Start-Job -ArgumentList $port, $OpenWith -ScriptBlock {
+            param($port, $openWith)
+            $target = if ($openWith) { $openWith } else { "http://127.0.0.1:$port/" }
             for ($i = 0; $i -lt 240; $i++) {
                 $client = New-Object System.Net.Sockets.TcpClient
-                try { $client.Connect('127.0.0.1', [int]$port); Start-Process "http://127.0.0.1:$port/"; return }
+                try { $client.Connect('127.0.0.1', [int]$port); Start-Process $target; return }
                 catch { Start-Sleep -Milliseconds 500 }
                 finally { $client.Dispose() }
             }

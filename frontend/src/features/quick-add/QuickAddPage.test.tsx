@@ -138,6 +138,9 @@ describe('QuickAddPage', () => {
     expect(calls.find((c) => c.path === '/api/search')?.search).toBe('?medium=book&q=Ksiega');
     fireEvent.click(screen.getByRole('button', { name: 'Add it by hand' }));
     const form = screen.getByRole('form', { name: 'Add' });
+    // K.28: the form says why a hand-typed book may land in Import review.
+    expect(within(form).getByText(/Without a year the book always goes to Import review/));
+    expect(within(form).getByText(/as Open Library spells it/));
     fireEvent.change(within(form).getByRole('textbox', { name: 'Author' }), {
       target: { value: ' Jan Kowalski ' },
     });
@@ -202,6 +205,7 @@ describe('QuickAddPage', () => {
     const form = screen.getByRole('form', { name: 'Add' });
     expect(within(form).queryByRole('textbox', { name: 'Author' })).not.toBeInTheDocument();
     expect(within(form).queryByRole('textbox', { name: 'Pages' })).not.toBeInTheDocument();
+    expect(within(form).queryByText(/Without a year/)).not.toBeInTheDocument();
   });
 
   it('links to the entry that already holds the id on a 409', async () => {

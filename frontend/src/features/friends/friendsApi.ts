@@ -56,10 +56,10 @@ export function useComparison(friendId: string, medium: Medium) {
 export function useAddToBacklog(friendId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (workId: string) =>
+    mutationFn: ({ workId, priority }: { workId: string; priority: number | null }) =>
       apiRequest('post', '/api/friends/{friend_id}/works/{work_id}/add-to-backlog', {
         params: { friend_id: friendId, work_id: workId },
-        body: {},
+        body: { priority },
       }),
     onSuccess: () => refreshLibraryData(client),
   });

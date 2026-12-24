@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { stubViewport } from '../../shared/ui/__fixtures__/matchMedia.ts';
 import { LIBRARY, makeItem, openAllGroups } from './__fixtures__/library.ts';
 import { columnLabel, compactFields, defaultColumnIds } from './columns.ts';
-import { formatLength } from './format.ts';
+import { breakdownLength, formatLength } from './format.ts';
 import { COVER_RATIO, ENABLED_MEDIA, enabledMedium } from './media.ts';
 import { LibraryView } from './LibraryView.tsx';
 
@@ -68,5 +68,15 @@ describe('book columns (stage 36)', () => {
     renderBooks(375);
     expect(screen.getByText('Author')).toBeInTheDocument();
     expect(screen.getByText('J.R.R. Tolkien')).toBeInTheDocument();
+  });
+
+  it('shows pages next to the hours the score counts (S36.2, beta round)', () => {
+    const book = makeItem({ medium: 'book', length: 310 });
+    const counted = { ...book.breakdown, est_hours: 7.75, length_estimated: false };
+    expect(breakdownLength({ ...book, breakdown: counted })).toBe('310 pages ≈ 7.75 h');
+    const game = makeItem({ medium: 'game', length: 10 });
+    expect(breakdownLength(game)).toBe('10 h');
+    const unknown = { ...book, length: null, breakdown: { ...counted, length_estimated: true } };
+    expect(breakdownLength(unknown)).toBe('7.75 h (median, ?)');
   });
 });

@@ -9,7 +9,13 @@ const SOURCES = import.meta.glob<string>('/src/**/*.{ts,tsx}', {
   eager: true,
 });
 const ALLOWED_DIRS = ['/src/guest/', '/src/features/pick-party/play/'];
-const ALLOWED_PACKAGES = new Set(['react', 'react-dom/client', 'react/jsx-runtime']);
+// @dnd-kit/core: the tier drag, shared with Tier lists (beta round, global observation 1).
+const ALLOWED_PACKAGES = new Set([
+  'react',
+  'react-dom/client',
+  'react/jsx-runtime',
+  '@dnd-kit/core',
+]);
 const IMPORT = /^\s*import\s+(type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
 
 function resolve(from: string, spec: string): string {

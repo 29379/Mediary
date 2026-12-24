@@ -90,12 +90,12 @@ describe('named dashboards', () => {
     const { calls } = setup();
     const counts = await screen.findByRole('region', { name: 'All games' });
     expect(counts.className).toContain('dash-card-wide');
-    const dist = await screen.findByRole('region', { name: 'Rating distributions · Films' });
+    const dist = await screen.findByRole('region', { name: 'Rating distributions · Movies' });
     expect(dist.className).not.toContain('dash-card-wide');
     const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
     expect(regions.slice(0, 3)).toEqual([
       'All games',
-      'Rating distributions · Films',
+      'Rating distributions · Movies',
       'Switch scatter',
     ]);
     await waitFor(() => {
@@ -178,7 +178,7 @@ describe('named dashboards', () => {
   it('is read-only and full width on the phone', async () => {
     stubViewport(400);
     setup();
-    const dist = await screen.findByRole('region', { name: 'Rating distributions · Films' });
+    const dist = await screen.findByRole('region', { name: 'Rating distributions · Movies' });
     expect(dist.className).toContain('dash-card-wide');
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();

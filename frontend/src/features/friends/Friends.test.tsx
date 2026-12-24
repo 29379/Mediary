@@ -128,7 +128,7 @@ describe('Friends tab', () => {
         items: [LIBRARY_ITEM],
       },
       'POST /api/friends/f-1/works/*/add-to-backlog': (call: FakeCall) => {
-        expect(call.body).toEqual({});
+        expect(call.body).toEqual({ priority: null }); // none picked
         return { entry_id: 'e-new', job_id: 'j-2' };
       },
     });
@@ -167,5 +167,20 @@ describe('Friends tab', () => {
     expect((await screen.findByRole('link', { name: 'my library' })).getAttribute('href')).toBe(
       '/entries/e-1',
     );
+  });
+
+  it('adds a pick to my backlog with the PRIORITY picked (K.34, beta round)', async () => {
+    const { calls } = renderAt('/friends/f-1?tab=compare', {
+      'GET /api/friends': [ANNA],
+      'GET /api/friends/f-1/compare': COMPARISON,
+      'POST /api/friends/f-1/works/*/add-to-backlog': { entry_id: 'e-9', job_id: 'j-9' },
+    });
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Priority for Hotel' }), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to my backlog' }));
+
+    expect(await screen.findByRole('link', { name: 'Added ✓' })).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ priority: 3 });
   });
 });

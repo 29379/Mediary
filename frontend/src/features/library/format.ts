@@ -46,6 +46,18 @@ export function formatLength(item: LibraryItem): string {
   return item.length === null ? '?' : `${formatNumber(item.length)} ${LENGTH_SUFFIX[item.medium]}`;
 }
 
+/** The score breakdown's length: the hours the score counts, after the LENGTH in its own unit
+ * where that isn't hours ("310 pages ≈ 7.8 h"; S36.2, beta round). */
+export function breakdownLength(item: LibraryItem): string {
+  const hours = `${formatNumber(item.breakdown.est_hours)} h`;
+  if (item.breakdown.length_estimated) {
+    return `${hours} (median, ?)`;
+  }
+  return LENGTH_SUFFIX[item.medium] === 'h' || item.length === null
+    ? hours
+    : `${formatLength(item)} ≈ ${hours}`;
+}
+
 /** The latest session's PROGRESS: "12 / 24 episodes" where it counts parts (TV), else in the
  * LENGTH unit ("3.5 h"). */
 export function formatProgress(item: LibraryItem): string {

@@ -192,8 +192,14 @@
 
 .title-cell {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
   min-width: 12rem;
+}
+
+.title-texts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .title {

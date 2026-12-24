@@ -3,6 +3,7 @@
 import gzip
 import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -129,6 +130,25 @@ def test_deleted_entry_leaves_tombstones_for_it_and_its_rows(db: Session) -> Non
     content = build_friends_file(db)
     assert seeded.entries["Bravo"] not in {e.id for e in content.entries}
     assert ("entry", seeded.entries["Bravo"]) in {(t.kind, t.id) for t in content.tombstones}
+
+
+def test_an_export_prunes_tombstones_older_than_30_days(db: Session, tmp_path: Path) -> None:
+    # K.32 (beta round): the table was never pruned and every row went into every file.
+    now = datetime.now(UTC).replace(tzinfo=None)
+    old, recent = uuid.uuid4(), uuid.uuid4()
+    db.add_all(
+        [
+            Tombstone(kind="entry", entity_id=old, deleted_at=now - timedelta(days=31)),
+            Tombstone(kind="entry", entity_id=recent, deleted_at=now - timedelta(days=29)),
+        ]
+    )
+    db.flush()
+
+    write_friends_file(db, tmp_path, keep=5)
+
+    assert {t.entity_id for t in db.scalars(select(Tombstone))} == {recent}
+    content = build_friends_file(db)
+    assert {t.id for t in content.tombstones} == {recent}
 
 
 def test_hidden_entry_is_a_tombstone_and_unhiding_sends_it_again(db: Session) -> None:

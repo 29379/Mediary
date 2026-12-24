@@ -200,7 +200,7 @@ describe('dashboard medium picker (stage 26)', () => {
       within(picker)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Games', 'Books', 'Films', 'TV', 'Albums']);
+    ).toEqual(['Games', 'Books', 'Movies', 'TV', 'Albums']);
     expect(picker).toHaveValue('game');
 
     fireEvent.change(picker, { target: { value: 'film' } });

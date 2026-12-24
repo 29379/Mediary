@@ -26,17 +26,11 @@ LOOKUP_INCLUDES = "artist-credits+url-rels+genres"
 RELEASE_INCLUDES = "media+recordings"
 WIKIDATA_RELATION = "wikidata"
 WIKIDATA_PREFIX = "https://www.wikidata.org/wiki/"
-# Characters with a meaning in MusicBrainz's (Lucene) search syntax; a user's query is plain text.
-LUCENE_SPECIAL = frozenset('+-&|!(){}[]^"~*?:\\/')
-
-
-def plain_query(text: str) -> str:
-    """`text` with Lucene's special characters escaped ("AC/DC" stays one word)."""
-    return "".join(f"\\{char}" if char in LUCENE_SPECIAL else char for char in text)
 
 
 class MusicBrainzClient:
     name = SOURCE
+    creator_in_query = True  # "artist title" (`takes_creator`)
 
     def __init__(self, http: HttpClient, settings: MusicBrainzSettings | None = None) -> None:
         self._http = http
@@ -47,14 +41,23 @@ class MusicBrainzClient:
         return None
 
     def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
-        """Release groups matching `query` (artist and title words both count). One request;
-        the hits carry no track count or runtime (`details` has them)."""
+        """Release groups matching `query`, plain text in which artist and title words both
+        count (MusicBrainz's "indexed search", `dismax`: without it the words are matched
+        against the title only, so "Jay-Z 4:44" found titles naming Jay-Z, beta round). One
+        request; singles (`excluded_primary_types`) are dropped, so twice `limit` is asked
+        for; the hits carry no track count or runtime (`details` has them)."""
         if not query.strip():
             return []
-        params: Params = {"query": plain_query(query), "limit": limit, "fmt": "json"}
+        params: Params = {"query": query, "dismax": "true", "limit": limit * 2, "fmt": "json"}
         data = fetch_json(self._http, SOURCE, f"{self._settings.base_url}/release-group", params)
         groups = (data or {}).get("release-groups") or []
-        return [parse_release_group(group, self._settings) for group in groups if "id" in group]
+        excluded = {kind.casefold() for kind in self._settings.excluded_primary_types}
+        kept = [
+            group
+            for group in groups
+            if "id" in group and str(group.get("primary-type") or "").casefold() not in excluded
+        ]
+        return [parse_release_group(group, self._settings) for group in kept[:limit]]
 
     def details(self, source_id: str) -> WorkCandidate | None:
         if not is_valid_id(SOURCE, source_id):

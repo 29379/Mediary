@@ -10,17 +10,18 @@ import { formatPreciseDate } from './dates.ts';
 import { useEnrich, useIdSources, useWorkWrite } from './entryApi.ts';
 import { PreciseDateInput } from './PreciseDateInput.tsx';
 import {
-  FIELD_LABELS,
   ID_LOCK_PREFIX,
   draftError,
   draftOf,
   enrichSummary,
   fetchedText,
+  fieldLabel,
   idRows,
   idsBody,
   isLocked,
   lockedIdSources,
   takenBy,
+  workFields,
   workPatch,
   type IdRow,
   type WorkDraft,
@@ -52,6 +53,8 @@ function fieldText(work: WorkOut, field: WorkField): string {
       return work.original_title;
     case 'polish_title':
       return work.polish_title ?? NONE;
+    case 'creators':
+      return work.creators.length > 0 ? work.creators.join(', ') : NONE;
     case 'release_date':
       return (
         formatPreciseDate({ date: work.release_date, precision: work.release_precision }) ??
@@ -61,8 +64,6 @@ function fieldText(work: WorkOut, field: WorkField): string {
       return work.length === null ? 'Unknown' : `${formatNumber(work.length)} ${work.length_unit}`;
   }
 }
-
-const FIELDS: readonly WorkField[] = ['original_title', 'polish_title', 'release_date', 'length'];
 
 type Write = ReturnType<typeof useWorkWrite>;
 
@@ -160,6 +161,18 @@ function MetadataEditForm({
           }}
         />
       </label>
+      {work.creator_detail !== null && (
+        <label>
+          {fieldLabel(work, 'creators')} (one per line)
+          <textarea
+            rows={2}
+            value={draft.creators}
+            onChange={(event) => {
+              set({ creators: event.target.value });
+            }}
+          />
+        </label>
+      )}
       <PreciseDateInput
         label="Release"
         value={draft.release}
@@ -221,9 +234,9 @@ export function WorkMetadata({ entry }: { entry: EntryOut }) {
         />
       ) : (
         <dl className="details-list">
-          {FIELDS.map((field) => (
+          {workFields(work).map((field) => (
             <div key={field}>
-              <dt>{FIELD_LABELS[field]}</dt>
+              <dt>{fieldLabel(work, field)}</dt>
               <dd>
                 {fieldText(work, field)}
                 {isLocked(work, field) && (
@@ -234,12 +247,14 @@ export function WorkMetadata({ entry }: { entry: EntryOut }) {
               </dd>
             </div>
           ))}
-          {Object.entries(work.details).map(([key, value]) => (
-            <div key={key}>
-              <dt>{keyLabel(key)}</dt>
-              <dd>{detailText(value)}</dd>
-            </div>
-          ))}
+          {Object.entries(work.details)
+            .filter(([key]) => key !== work.creator_detail) // shown above, editable
+            .map(([key, value]) => (
+              <div key={key}>
+                <dt>{keyLabel(key)}</dt>
+                <dd>{detailText(value)}</dd>
+              </div>
+            ))}
         </dl>
       )}
       {!editing && <ErrorLine error={write.error} />}

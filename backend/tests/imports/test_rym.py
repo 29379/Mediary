@@ -214,7 +214,8 @@ def test_ownership_becomes_copies_and_want_lines(seeded: sessionmaker[Session]) 
         assert found["OK Computer"].copies == [] and found["OK Computer"].want_lines == []
     assert report.counts["copies added"] == 2
     assert report.counts["want lines added"] == 2
-    assert report.counts["platform Digital (music files) added"] == 1
+    # Seeded since the beta round (K.25): the importer finds it instead of adding it.
+    assert "platform Digital (music files) added" not in report.counts
 
 
 def test_a_rerun_creates_nothing_and_a_dry_run_writes_nothing(

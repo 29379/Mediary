@@ -72,13 +72,21 @@ describe('the tier screen', () => {
     await waitFor(() => expect(onState).toHaveBeenCalled());
   });
 
-  it('places a dropped tile in the tier it is dropped on', () => {
-    const fake = actions(TIERS_STATE);
-    render(<PartyPlay state={TIERS_STATE} actions={fake} onState={vi.fn()} noMatch={null} />);
-    const data = { getData: () => 'bbbbbbbbbbbb' };
-    const row = screen.getByRole('list', { name: 'Tier A' }).parentElement as HTMLElement;
-    fireEvent.drop(row, { dataTransfer: data });
-    expect(fake.placeTiers).toHaveBeenLastCalledWith({ bbbbbbbbbbbb: 'A' }, false);
+  it('gives every tile a drag grip, as on Tier lists (global observation 1)', () => {
+    render(
+      <PartyPlay
+        state={TIERS_STATE}
+        actions={actions(TIERS_STATE)}
+        onState={vi.fn()}
+        noMatch={null}
+      />,
+    );
+    const tray = screen.getByRole('list', { name: 'To place' });
+    expect(within(tray).getByRole('button', { name: 'Drag Alpha' })).toHaveAttribute(
+      'aria-roledescription',
+      'draggable',
+    );
+    expect(within(tray).getByRole('button', { name: 'Drag Beta' })).toBeInTheDocument();
   });
 });
 

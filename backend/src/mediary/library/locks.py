@@ -6,8 +6,9 @@ to fetched" restores that value and removes the lock. No migration and no new ta
 filters on locks in a query.
 
 Lockable fields: `original_title`, `polish_title`, `release_date` (with its precision),
-`length`, and one per external-ID SOURCE (`ids:<source>`: a removed or changed ID is never
-re-added by enrichment; its fetched value is not kept).
+`length`, `creators` (the names in the MEDIUM's `creator_detail`, media.toml: an album's
+artists, a book's authors; beta round), and one per external-ID SOURCE (`ids:<source>`: a
+removed or changed ID is never re-added by enrichment; its fetched value is not kept).
 
 **Every WORK writer** (enrichment, the A5 refresh, QUICK-ADD completion, every importer, and
 any later SOURCE or importer) changes these fields only through `write` and adds IDs only
@@ -19,10 +20,12 @@ from datetime import date
 from typing import Any, Final
 
 from mediary.library.enums import DatePrecision
+from mediary.library.media import load_media_settings
 from mediary.library.models import Work
 
 LOCKS_KEY: Final = "locks"
-FIELDS: Final = ("original_title", "polish_title", "release_date", "length")
+CREATORS: Final = "creators"
+FIELDS: Final = ("original_title", "polish_title", "release_date", "length", CREATORS)
 ID_PREFIX: Final = "ids:"
 KEPT: Final = "kept your edit"
 
@@ -57,15 +60,38 @@ def _set_locks(work: Work, found: dict[str, Any]) -> None:
     work.details = details
 
 
+def creator_key(work: Work) -> str:
+    """The `details` key holding the WORK's makers (ValueError for a MEDIUM without one)."""
+    key = load_media_settings()[work.medium].creator_detail
+    if key is None:
+        raise ValueError(f"a {work.medium.value} has no creator field")
+    return key
+
+
+def is_creator_locked(work: Work, key: str) -> bool:
+    """Whether `key` of `details` is the creator detail the user edited (writers skip it)."""
+    return is_locked(work, CREATORS) and key == creator_key(work)
+
+
 def _current(work: Work, field: str) -> Any:
     if field == "release_date":
         return (work.release_date, work.release_precision)
+    if field == CREATORS:
+        value = (work.details or {}).get(creator_key(work))
+        return [str(name) for name in value] if isinstance(value, list) else []
     return getattr(work, field)
 
 
 def _assign(work: Work, field: str, value: Any) -> None:
     if field == "release_date":
         work.release_date, work.release_precision = value
+    elif field == CREATORS:
+        details = dict(work.details or {})  # a new dict, so SQLAlchemy sees the change
+        if value:
+            details[creator_key(work)] = list(value)
+        else:
+            details.pop(creator_key(work), None)
+        work.details = details
     else:
         setattr(work, field, value)
 

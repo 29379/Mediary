@@ -23,7 +23,7 @@ from mediary.imports import refresh
 from mediary.jobs import JobContext
 from mediary.library import locks, service, wanted
 from mediary.library.enums import CopyFormat, DatePrecision, Medium, PlatformKind, Status
-from mediary.library.listing import build_item, cover_urls, parts
+from mediary.library.listing import build_item, cover_urls, creators, parts
 from mediary.library.media import load_media_settings
 from mediary.library.merge import MergeError, merge_entries
 from mediary.library.models import Copy, Entry, EntrySession, WantLine
@@ -64,10 +64,14 @@ class WorkOut(BaseModel):
     progress_unit: str
     progress_total: int | None
     details: dict[str, Any]  # without the lock bookkeeping
+    # The makers' names, kept in `details[creator_detail]` (media.toml: artists, authors,
+    # directors...); `creator_detail` is null for a MEDIUM without such a field.
+    creators: list[str]
+    creator_detail: str | None
     external_ids: list[ExternalIdOut]
     # Locked fields (edited by hand; `original_title`, `polish_title`, `release_date`,
-    # `length`, `ids:<source>`) → the fetched value "Revert to fetched" restores (a release
-    # date as `{date, precision}`; null for an ID).
+    # `length`, `creators`, `ids:<source>`) → the fetched value "Revert to fetched" restores
+    # (a release date as `{date, precision}`; null for an ID).
     locks: dict[str, Any]
 
 
@@ -241,6 +245,8 @@ def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
             progress_unit=medium.progress_unit or medium.length_unit,
             progress_total=parts(work) if medium.progress_unit else None,
             details=locks.public_details(work.details),
+            creators=list(creators(work)),
+            creator_detail=medium.creator_detail,
             locks=locks.locks(work),
             external_ids=[
                 ExternalIdOut(

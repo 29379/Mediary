@@ -22,6 +22,12 @@ class CoverSettings(_Frozen):
     max_fetches_per_import: PositiveInt
 
 
+class ExportSettings(_Frozen):
+    # Logged deletions older than this many days are deleted at each export (K.32): a friend
+    # who imports no file for longer keeps the WORKS deleted in that time.
+    tombstone_days: PositiveInt
+
+
 class ComparisonSettings(_Frozen):
     min_shared_rated: PositiveInt
     top_disagreements: PositiveInt
@@ -31,6 +37,7 @@ class ComparisonSettings(_Frozen):
 class FriendsSettings(_Frozen):
     file: FileSettings
     covers: CoverSettings
+    export: ExportSettings
     comparison: ComparisonSettings
 
 

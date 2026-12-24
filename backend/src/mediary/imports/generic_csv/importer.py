@@ -65,6 +65,7 @@ from mediary.library.rules import assign_period, ensure_yearly_period, is_dated
 from mediary.metadata.registry import SOURCE_MEDIA
 
 IMPORTER = "csv"
+UNKEYED = "rows without a key (an edited title or year becomes a new row next run)"
 
 
 def link_key(file_id: str, row: CsvRow) -> str:
@@ -153,12 +154,18 @@ class _Run:
         return None
 
     def _session(self, rows: LibraryRows, entry: Entry, row: CsvRow) -> EntrySession:
-        """The SESSION the row becomes: a Backlog row a blank Backlog SESSION (else the
-        latest); a played row one finished that day, else a blank one, else (undated) the
-        latest played one, else a new SESSION."""
+        """The SESSION the row becomes: a Backlog row a blank Backlog SESSION, else the latest
+        one when it is a free Backlog one, else a new Backlog SESSION (a queued replay of a
+        played entry, K.29); a played row one finished that day, else a blank one, else
+        (undated) the latest played one, else a new SESSION."""
         if row.status is Status.BACKLOG:
             blank = claim_session(entry, rows.claimed, None)
-            return blank or max(entry.sessions, key=lambda s: s.sequence)
+            if blank is not None:
+                return blank
+            latest = max(entry.sessions, key=lambda s: s.sequence)
+            if latest.status is Status.BACKLOG and latest.id not in rows.claimed:
+                return latest
+            return rows.new_session(entry)
         day = row.finish.value if row.finish and row.finish.precision is DatePrecision.DAY else None
         claimed = claim_session(entry, rows.claimed, day)
         if claimed is not None:
@@ -298,6 +305,9 @@ def run_import(
         report.warn(f"row {invalid.number} ({invalid.title or 'no title'}): {invalid.reason}")
     if parsed.invalid:
         report.count("invalid rows skipped", len(parsed.invalid))
+    unkeyed = sum(not row.keyed for row in parsed.rows)
+    if unkeyed:  # K.29: such a row is known by medium + title + year
+        report.count(UNKEYED, unkeyed)
     with sessions() as db:
         run = _Run(
             db,

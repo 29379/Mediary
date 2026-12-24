@@ -121,6 +121,17 @@ def test_retry_backs_off_then_gives_up(tmp_path: Path) -> None:
     assert backoffs == [2.0, 4.0, 8.0]
 
 
+@pytest.mark.parametrize("status", [502, 504])
+def test_gateway_errors_are_retried(tmp_path: Path, status: int) -> None:
+    # K.21: MusicBrainz answers 504 when overloaded; it is retried like 503.
+    recorder = Recorder(httpx.Response(status))
+    with make_client(tmp_path, recorder, FakeTime()) as client:
+        response = client.get("https://example.org/x")
+
+    assert response.status_code == 200
+    assert len(recorder.requests) == 2
+
+
 def test_other_errors_are_not_retried(tmp_path: Path) -> None:
     recorder = Recorder(httpx.Response(404))
     client = make_client(tmp_path, recorder, FakeTime())

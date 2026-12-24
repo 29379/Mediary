@@ -71,6 +71,13 @@ class MetadataSource(Protocol):
     def details(self, source_id: str) -> WorkCandidate | None: ...
 
 
+def takes_creator(source: MetadataSource) -> bool:
+    """Whether a SOURCE's free-text search understands "creator title" (`creator_in_query`:
+    MusicBrainz, Open Library). The others get the title alone: Wikidata finds nothing for
+    "author title" (K.27, beta round)."""
+    return bool(getattr(source, "creator_in_query", False))
+
+
 def id_source(source: MetadataSource) -> str:
     """The external-ID key a SOURCE looks a WORK up by: its own name, unless it names another
     SOURCE's in `id_source` (Cover Art Archive reads MusicBrainz release-group IDs)."""

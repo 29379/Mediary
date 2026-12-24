@@ -8,8 +8,9 @@ import type {
   FriendWorkOut,
   Medium,
 } from '../../shared/api/client.ts';
+import { useLeaveMissingPage } from '../../shared/ui/lastPages.ts';
 import { FriendPresetDashboard } from '../dashboards/index.ts';
-import { formatNumber, MediumSelect } from '../library/index.ts';
+import { NONE, PRIORITY_VALUES, formatNumber, MediumSelect } from '../library/index.ts';
 import { useAddToBacklog, useComparison, useFriendLibrary, useFriends } from './friendsApi.ts';
 import './friends.css';
 
@@ -42,6 +43,7 @@ function WorkTitle({ work }: { work: FriendWorkOut }) {
 
 function AddToBacklog({ friendId, work }: { friendId: string; work: FriendWorkOut }) {
   const add = useAddToBacklog(friendId);
+  const [priority, setPriority] = useState<number | null>(null);
   if (work.my_entry_id) {
     return <span className="muted">In my library</span>;
   }
@@ -51,10 +53,28 @@ function AddToBacklog({ friendId, work }: { friendId: string; work: FriendWorkOu
   const existing = duplicateEntryId(add.error);
   return (
     <>
+      {/* The PRIORITY the new backlog entry gets (K.34, beta round). */}
+      <select
+        aria-label={`Priority for ${work.title}`}
+        value={priority ?? ''}
+        disabled={add.isPending}
+        onChange={(event) => {
+          setPriority(event.target.value ? Number(event.target.value) : null);
+        }}
+      >
+        <option value="">Priority {NONE}</option>
+        {PRIORITY_VALUES.map((value) => (
+          <option key={value} value={value}>
+            Priority {value}
+          </option>
+        ))}
+      </select>{' '}
       <button
         type="button"
         disabled={add.isPending}
-        onClick={() => add.mutate(work.friend_work_id)}
+        onClick={() => {
+          add.mutate({ workId: work.friend_work_id, priority });
+        }}
       >
         Add to my backlog
       </button>
@@ -94,6 +114,7 @@ function owned(item: FriendLibraryItem): string {
 
 function FriendLibrary({ friendId, medium }: { friendId: string; medium: Medium }) {
   const library = useFriendLibrary(friendId, medium);
+  useLeaveMissingPage(library.error, '/friends');
   if (library.isPending) {
     return <p>Loading…</p>;
   }

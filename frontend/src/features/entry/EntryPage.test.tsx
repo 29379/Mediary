@@ -59,7 +59,7 @@ describe('EntryPage', () => {
       'PATCH /api/entries/e-1': { ...makeEntry(), hidden_from_friends: true },
     });
     renderPage();
-    const box = await screen.findByRole('checkbox', { name: /Hide from friends/ });
+    const box = await screen.findByRole('checkbox', { name: 'Hide from export' });
     expect(box).not.toBeChecked();
     fireEvent.click(box);
     await waitFor(() => {

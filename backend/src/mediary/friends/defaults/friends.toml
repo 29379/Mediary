@@ -7,7 +7,10 @@ max_depth = 12                     # JSON nesting (the format needs 4)
 future_skew_minutes = 1440         # an updated_at / deleted_at later than now + this refuses the file
 
 [covers]
-max_fetches_per_import = 500       # covers downloaded in one import job (the rest wait for the next)
+max_fetches_per_import = 2500      # covers downloaded in one import job (the rest wait for the next; beta round: 500 → 2500)
+
+[export]
+tombstone_days = 30                # deletions older than this are pruned at each export (K.32, beta round)
 
 [comparison]
 min_shared_rated = 5               # below it: "not enough overlap" instead of a similarity

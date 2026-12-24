@@ -519,6 +519,44 @@ def test_0014_recovers_from_a_run_that_added_the_columns_and_failed(
     engine.dispose()
 
 
+# Seeded formats a later migration adds (0021, beta round K.25), not 0014.
+SEEDED_AFTER_0014 = {"Digital (music files)"}
+
+
+def test_0021_adds_the_album_digital_format_once_and_down_removes_it(
+    alembic_config: Config, engine: Engine
+) -> None:
+    """Beta round (K.25): a new database gets "Digital (music files)" like the other album
+    formats; one the RYM import already gave it keeps its own row (no duplicate)."""
+    from sqlalchemy import text
+
+    query = text("SELECT media, format, kind FROM platforms WHERE name = 'Digital (music files)'")
+    command.upgrade(alembic_config, "0021")
+    with engine.connect() as connection:
+        rows = connection.execute(query).all()
+    assert [(r.format, r.kind) for r in rows] == [("digital", "format")]
+    assert "album" in str(rows[0].media)
+
+    command.downgrade(alembic_config, "0020")
+    with engine.connect() as connection:
+        assert connection.execute(query).all() == []
+    command.upgrade(alembic_config, "0021")  # the importer's row existed: still one row
+    command.downgrade(alembic_config, "0020")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO platforms (id, name, media, format, kind, drm_free, created_at,"
+                " updated_at) VALUES (:id, 'Digital (music files)', '[\"album\"]', 'digital',"
+                " 'format', 0, '2026-01-01', '2026-01-01')"
+            ),
+            {"id": "c" * 32},
+        )
+    command.upgrade(alembic_config, "0021")
+    with engine.connect() as connection:
+        assert len(connection.execute(query).all()) == 1
+    engine.dispose()
+
+
 def test_0014_marks_old_platforms_as_games_and_adds_the_other_formats(
     alembic_config: Config, engine: Engine
 ) -> None:
@@ -553,7 +591,7 @@ def test_0014_marks_old_platforms_as_games_and_adds_the_other_formats(
     assert rows["Steam"] == (["game"], None)
     assert rows["DVD"] == (["game"], None)  # it existed: left as a game platform, not doubled
     for seeded in default_platforms():
-        if seeded.kind is PlatformKind.FORMAT and seeded.name != "DVD":
+        if seeded.kind is PlatformKind.FORMAT and seeded.name not in {"DVD", *SEEDED_AFTER_0014}:
             media = [m.value for m in seeded.media]
             fmt = None if seeded.format is None else seeded.format.value
             assert rows[seeded.name] == (media, fmt), seeded.name

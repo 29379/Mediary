@@ -108,6 +108,8 @@ def test_a_non_integer_track_count_is_no_parts(
 class SearchingMusicBrainz(FakeMusicBrainz):
     """Free-text search like MusicBrainz's: a hit whose title is in the query; records it."""
 
+    creator_in_query = True
+
     def __init__(self, albums: list[WorkCandidate]) -> None:
         super().__init__(albums)
         self.queries: list[str] = []
@@ -127,6 +129,34 @@ def test_album_enrichment_searches_artist_and_title(sessions: sessionmaker[Sessi
 
     assert source.queries == ["Radiohead OK Computer"]
     assert load(sessions, album)[1][MB] == OK_COMPUTER
+
+
+class RecordingWikidata:
+    """A SOURCE without `creator_in_query`: records its queries, finds nothing."""
+
+    name = "wikidata"
+    disabled_reason = None
+
+    def __init__(self) -> None:
+        self.queries: list[str] = []
+
+    def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
+        self.queries.append(query)
+        return []
+
+    def details(self, source_id: str) -> WorkCandidate | None:
+        return None
+
+
+def test_wikidata_is_searched_by_the_title_alone(sessions: sessionmaker[Session]) -> None:
+    # K.27: "Radiohead OK Computer" finds nothing on Wikidata, so no Polish title came from it.
+    add_work(sessions, "OK Computer", Medium.ALBUM, 1997, details={"artists": ["Radiohead"]})
+    musicbrainz, wikidata = SearchingMusicBrainz([ok_computer()]), RecordingWikidata()
+
+    run_enrichment(sessions, [musicbrainz, wikidata], None, medium=Medium.ALBUM)
+
+    assert musicbrainz.queries == ["Radiohead OK Computer"]
+    assert wikidata.queries == ["OK Computer"]
 
 
 def test_another_artists_album_of_the_same_title_is_not_accepted(

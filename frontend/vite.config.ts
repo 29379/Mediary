@@ -43,6 +43,26 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // Vendor code in its own long-cached chunks, so no chunk passes Vite's 500 kB warning
+    // (beta round, P.2 / K.17). Groups match package folders; the app code stays as split by
+    // the lazy pages.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'zrender', test: /node_modules[\\/]zrender[\\/]/ },
+            { name: 'echarts', test: /node_modules[\\/]echarts[\\/]/ },
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+            },
+            { name: 'vendor', test: /node_modules[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     proxy: Object.fromEntries(SERVER_PATHS.map((path) => [path, backendUrl])),
   },

@@ -2,8 +2,11 @@
 README §7). The TV SOURCE that answers when TMDB has no key or no hit.
 
 The SOURCE name is `tvmaze` (the external ID, Wikidata P8600, the link template). `search` is
-one `/search/shows` request, each hit completed with its details (cached); `details` reads the
-show with its episodes embedded (`/shows/<id>?embed=episodes`): seasons and episodes count the
+one `/search/shows` request (hits premiered in the wanted year first: the search takes no year,
+K.30), each hit completed with its details (cached); `details` reads the show with its
+episodes, crew and AKAs embedded in the same request (`/shows/<id>?embed[]=episodes&...`): the
+crew's "Creator"s become `creators`, a Polish AKA the Polish title (K.30, beta round; TVmaze
+has one only for some shows); seasons and episodes count the
 regular, numbered episodes, and LENGTH is their runtimes added up (the show's average runtime
 stands in for an episode without one). A WORK without a TVmaze ID is looked up by its IMDb ID
 (`lookup_by`): `/lookup/shows?imdb=` answers with a redirect to the show. Every ID is checked
@@ -17,6 +20,10 @@ from mediary.metadata.http import HttpClient, fetch_json
 from mediary.metadata.settings import TvmazeSettings, load_metadata_settings
 from mediary.metadata.types import CoverCandidate, WorkCandidate
 from mediary.security.ids import is_valid_id
+
+EMBEDS = ("episodes", "crew", "akas")
+CREATOR_ROLE = "Creator"
+POLISH = "PL"
 
 SOURCE = "tvmaze"
 IMDB = "imdb"
@@ -36,14 +43,17 @@ class TvmazeClient:
         return None
 
     def search(self, query: str, limit: int = 5, *, year: int | None = None) -> list[WorkCandidate]:
-        """Shows matching `query`, each with its details. `year` is ignored (TVmaze's search
-        takes none; matching compares the premiere year)."""
+        """Shows matching `query`, each with its details. TVmaze's search takes no year, so
+        with `year` the shows premiered that year come first (then TVmaze's order)."""
         if not query.strip():
             return []
         data = fetch_json(
             self._http, SOURCE, f"{self._settings.base_url}/search/shows", {"q": query}
         )
-        ids = [str((row.get("show") or {}).get("id")) for row in data or []]
+        shows = [row.get("show") or {} for row in data or []]
+        if year is not None:
+            shows.sort(key=lambda show: str(show.get("premiered") or "")[:4] != str(year))
+        ids = [str(show.get("id")) for show in shows]
         found = (self.details(show_id) for show_id in ids[: min(limit, self._settings.max_search)])
         return [candidate for candidate in found if candidate is not None]
 
@@ -60,7 +70,7 @@ class TvmazeClient:
             self._http,
             SOURCE,
             f"{self._settings.base_url}/shows/{source_id}",
-            {"embed": "episodes"},
+            {"embed[]": list(EMBEDS)},
             missing_ok=True,
         )
         return parse_show(data) if data else None
@@ -81,13 +91,14 @@ class TvmazeClient:
 
 
 def parse_show(show: dict[str, Any]) -> WorkCandidate:
-    """A show (with `_embedded.episodes` when there) → a candidate."""
+    """A show (with `_embedded` episodes, crew and AKAs when there) → a candidate."""
     show_id = str(show["id"])
+    embedded = show.get("_embedded") or {}
     released, precision = parse_iso(show.get("premiered"))
     average = _minutes(show.get("averageRuntime")) or _minutes(show.get("runtime"))
     episodes = [
         e
-        for e in (show.get("_embedded") or {}).get("episodes") or []
+        for e in embedded.get("episodes") or []
         if e.get("type", "regular") == "regular" and e.get("number") is not None
     ]
     runtimes = [_minutes(e.get("runtime")) or average for e in episodes]
@@ -99,6 +110,9 @@ def parse_show(show: dict[str, Any]) -> WorkCandidate:
         "episode_runtime": average,
         "original_language": show.get("language"),
     }
+    creators = _creators(embedded.get("crew") or [])
+    if creators:
+        details["creators"] = creators
     ids = {SOURCE: show_id}
     imdb = ((show.get("externals") or {}).get(IMDB) or "").strip()
     if imdb and is_valid_id(IMDB, imdb):
@@ -109,6 +123,7 @@ def parse_show(show: dict[str, Any]) -> WorkCandidate:
         source=SOURCE,
         source_id=show_id,
         title=(show.get("name") or "").strip(),
+        polish_title=_polish_aka(embedded.get("akas") or []),
         release_date=released,
         release_precision=precision,
         external_ids=ids,
@@ -120,3 +135,23 @@ def parse_show(show: dict[str, Any]) -> WorkCandidate:
 
 def _minutes(value: Any) -> float | None:
     return float(value) if isinstance(value, int | float) and value > 0 else None
+
+
+def _creators(crew: list[dict[str, Any]]) -> list[str]:
+    """The names credited as "Creator", each once, in TVmaze's order."""
+    names = (
+        str((member.get("person") or {}).get("name") or "").strip()
+        for member in crew
+        if member.get("type") == CREATOR_ROLE
+    )
+    return list(dict.fromkeys(name for name in names if name))
+
+
+def _polish_aka(akas: list[dict[str, Any]]) -> str | None:
+    """The show's Polish title (the first AKA whose country is Poland), if TVmaze has one."""
+    for aka in akas:
+        if ((aka.get("country") or {}).get("code") or "") == POLISH:
+            name = str(aka.get("name") or "").strip()
+            if name:
+                return name
+    return None

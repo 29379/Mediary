@@ -1,6 +1,7 @@
 """The user's edits of a WORK (README §11, stage 29): title, Polish title, release date,
-LENGTH and external IDs. Every edited field is locked (`mediary.library.locks`), so
-enrichment, the refresh and importers leave it as edited; `revert_field` undoes that.
+LENGTH, creators (beta round) and external IDs. Every edited field is locked
+(`mediary.library.locks`), so enrichment, the refresh and importers leave it as edited;
+`revert_field` undoes that.
 
 Functions change the session they are given and flush; the caller commits.
 """
@@ -30,7 +31,7 @@ class IdTakenError(DuplicateWorkError):
         )
 
 
-EDITABLE = frozenset({"original_title", "polish_title", "release_date", "length"})
+EDITABLE = frozenset({"original_title", "polish_title", "release_date", "length", "creators"})
 
 
 def update_work(db: Session, work: Work, changes: Mapping[str, Any]) -> Work:
@@ -55,6 +56,10 @@ def update_work(db: Session, work: Work, changes: Mapping[str, Any]) -> Work:
         if length is not None and length < 0:
             raise ValueError("LENGTH cannot be negative")
         locks.edit(work, "length", length)
+    if "creators" in changes:
+        names = [str(name).strip() for name in changes["creators"] or []]
+        locks.creator_key(work)  # ValueError for a MEDIUM without creators
+        locks.edit(work, locks.CREATORS, list(dict.fromkeys(name for name in names if name)))
     db.flush()
     return work
 

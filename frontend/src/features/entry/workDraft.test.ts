@@ -7,10 +7,12 @@ import {
   draftOf,
   enrichSummary,
   fetchedText,
+  fieldLabel,
   idRows,
   idsBody,
   lockedIdSources,
   takenBy,
+  workFields,
   workPatch,
 } from './workDraft.ts';
 
@@ -42,6 +44,26 @@ describe('workPatch', () => {
       polish_title: null,
       length: null,
     });
+  });
+});
+
+describe('creators (beta round)', () => {
+  it('sends the typed names, one per line, trimmed and without repeats', () => {
+    const draft = { ...draftOf(work), creators: ' Mobius Digital \nAnnapurna\n\nAnnapurna' };
+    expect(workPatch(work, draft)).toEqual({ creators: ['Mobius Digital', 'Annapurna'] });
+    expect(workPatch(work, { ...draftOf(work), creators: '' })).toEqual({ creators: [] });
+  });
+
+  it('labels them per MEDIUM and leaves them out where a MEDIUM has none', () => {
+    const album = { ...work, medium: 'album' as const, creator_detail: 'artists' };
+    expect(fieldLabel(album, 'creators')).toBe('Artist');
+    expect(workFields(work)).toContain('creators');
+    expect(workFields({ ...work, creator_detail: null })).not.toContain('creators');
+  });
+
+  it('shows the fetched names Revert brings back', () => {
+    expect(fetchedText({ ...work, locks: { creators: ['Mobius'] } }, 'creators')).toBe('Mobius');
+    expect(fetchedText({ ...work, locks: { creators: [] } }, 'creators')).toBe('empty');
   });
 });
 

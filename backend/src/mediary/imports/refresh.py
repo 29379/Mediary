@@ -98,11 +98,16 @@ def _apply(
 ) -> None:
     """Store what the SOURCES said; locked fields keep the user's value."""
     details = dict(work.details)
+    fetched_creators = None  # for creators the user edited (kept, only their fetched value)
     for key in settings.detail_keys:
         value = next((c.details[key] for c in found if c.details.get(key)), None)
-        if value is not None:
+        if value is not None and locks.is_creator_locked(work, key):
+            fetched_creators = value
+        elif value is not None:
             details[key] = value
     work.details = details
+    if fetched_creators is not None:
+        locks.write(work, locks.CREATORS, fetched_creators, kept)
     polish = next((c.polish_title for c in found if c.polish_title), None)
     if work.polish_title is None and polish is not None:
         locks.write(work, "polish_title", polish, kept)

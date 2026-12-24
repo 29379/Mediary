@@ -10,10 +10,10 @@ import { navTarget, SECTION_MEMORY_KEY, sectionOf } from './sectionMemory.ts';
 
 const SECTIONS = ['/library', '/dashboards', '/import', '/covers/to-check'];
 
-function renderAt(path: string) {
+function renderAt(path: string, status = 503) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => Promise.resolve(Response.json({ detail: 'offline' }, { status: 503 }))),
+    vi.fn(() => Promise.resolve(Response.json({ detail: 'offline' }, { status }))),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -99,5 +99,24 @@ describe('remembering where the user was', () => {
         '/library': '/library/film',
       }),
     );
+  });
+});
+
+describe('a remembered page whose item is gone (K.26, beta round)', () => {
+  it('is forgotten, and the section start opens instead of an error', async () => {
+    stubViewport(1280);
+    window.localStorage.setItem(
+      SECTION_MEMORY_KEY,
+      JSON.stringify({ '/tier-lists': '/tier-lists/gone', '/library': '/library/album' }),
+    );
+    renderAt('/tier-lists/gone', 404);
+
+    await waitFor(() => {
+      expect(JSON.parse(window.localStorage.getItem(SECTION_MEMORY_KEY) ?? '{}')).toEqual({
+        '/library': '/library/album',
+        '/tier-lists': '/tier-lists',
+      });
+    });
+    expect(screen.queryByText(/Couldn't load the tier list:/)).not.toBeInTheDocument();
   });
 });

@@ -8,7 +8,7 @@ export type OwnerPartyState = Schemas['OwnerPartyStateOut'];
 /** What either side sees (the owner's state has more fields). */
 export type PartyState = Omit<
   OwnerPartyState,
-  'party_id' | 'guest_url' | 'entry_ids' | 'new_works'
+  'party_id' | 'guest_url' | 'entry_ids' | 'new_works' | 'seconds_left'
 >;
 export type PartyCard = Schemas['PartyCardOut'];
 export type PartyProgress = Schemas['PartyProgressOut'];

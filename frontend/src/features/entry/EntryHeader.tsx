@@ -141,8 +141,7 @@ export function EntryHeader({ entry, actions }: { entry: EntryOut; actions: Head
               actions.setHidden(event.target.checked);
             }}
           />{' '}
-          Hide from friends{' '}
-          <span className="muted">(left out of the file you export for friends)</span>
+          Hide from export
         </label>
         <div className="form-actions">
           <button

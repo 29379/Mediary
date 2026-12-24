@@ -66,7 +66,7 @@ from mediary.library.quick_add import complete_entry
 from mediary.library.rules import assign_period, queue_replay, representative_ratings
 from mediary.metadata.http import create_http_client
 from mediary.metadata.registry import length_source, match_sources
-from mediary.metadata.types import MetadataSource, SourceError
+from mediary.metadata.types import MetadataSource, SourceError, takes_creator
 from mediary.security.ids import valid_ids
 
 # The report's "<noun> added to the library" where the MEDIUM's name plus "s" reads wrong.
@@ -420,8 +420,9 @@ def source_lookup(
         creators = [row.creator] if row.creator else []
         wanted = creator_keys(creators)
         titles = (row.title, row.polish_title, row.aka)
-        queries = list(dict.fromkeys(search_query(t, creators, with_creator) for t in titles if t))
         for source in active:
+            by_creator = with_creator and takes_creator(source)
+            queries = dict.fromkeys(search_query(t, creators, by_creator) for t in titles if t)
             for query in queries:
                 try:
                     hits = source.search(query, settings.search_limit, year=row.year)

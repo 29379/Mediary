@@ -109,6 +109,29 @@ describe('the Pick party page', () => {
     expect(screen.queryByRole('img', { name: 'QR code of the guest link' })).toBeNull();
   });
 
+  it('resumes a party still running on the server after a reload (K.37)', async () => {
+    const owner = ownerState(SWIPE_STATE);
+    fakeApi({
+      'GET /api/pick-party/candidates': CANDIDATES,
+      'GET /api/pick-party': [
+        { party_id: 'p-1', medium: 'game', phase: 'swipe', round: 1, seconds_left: 540 },
+      ],
+      'GET /api/pick-party/p-1': owner,
+    });
+    render(app());
+
+    const running = await screen.findByRole('region', { name: 'Running parties' });
+    expect(
+      within(running).getByText(/Games · round 1 · swipe · ends in 9 min/),
+    ).toBeInTheDocument();
+    fireEvent.click(within(running).getByRole('button', { name: 'Resume' }));
+
+    expect(
+      await screen.findByRole('img', { name: 'QR code of the guest link' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/The party ends 10 min from now/)).toBeInTheDocument();
+  });
+
   it('goes from "no match" back to the setup with the ticks kept', async () => {
     const noMatch = { ...ownerState({ ...SWIPE_STATE, phase: 'no_match' }), entry_ids: ['e-2'] };
     const restarted = ownerState({ ...SWIPE_STATE, round: 2 });

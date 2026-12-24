@@ -5,6 +5,7 @@ import type {
   ShopOut,
   ShoppingItemOut,
   ShoppingOut,
+  WantedOut,
 } from '../../shared/api/client.ts';
 
 /** 80000 → "800", 1250 → "12.50", -11500 → "-115". */
@@ -54,4 +55,20 @@ export function onTheList(shopping: ShoppingOut | undefined): {
     lines: new Set(items.flatMap((item) => (item.want_line_id ? [item.want_line_id] : []))),
     platforms: new Set(items.flatMap((item) => (item.platform_id ? [item.platform_id] : []))),
   };
+}
+
+/** "Title (2018) · PS4": a want line as the "Link to…" picker lists it. */
+export function wantLineLabel(line: WantedOut): string {
+  const year = line.release_year === null ? '' : ` (${String(line.release_year)})`;
+  return `${line.title}${year} · ${line.platform_name}`;
+}
+
+/** The want lines an unlinked item can be linked to: those not on the list yet, by title. */
+export function linkableLines(
+  wanted: readonly WantedOut[],
+  listed: ReadonlySet<string>,
+): readonly WantedOut[] {
+  return wanted
+    .filter((line) => !listed.has(line.line_id))
+    .sort((a, b) => wantLineLabel(a).localeCompare(wantLineLabel(b)));
 }

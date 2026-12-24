@@ -32,7 +32,7 @@ class PickPartyRuntime:
     def from_settings(cls, settings: Settings) -> "PickPartyRuntime":
         limits = load_pick_party_settings()
         config = settings.pick_party
-        store = PartyStore(config.ttl_hours * 3600, limits.party.max_parties)
+        store = PartyStore(config.lifetime_minutes * 60, limits.party.max_parties)
         page_dir = settings.frontend_dist / GUEST_DIST
         listener = GuestListener(
             lambda: create_guest_app(store, config.public_url, page_dir),

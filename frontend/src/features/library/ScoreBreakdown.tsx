@@ -2,7 +2,7 @@ import { useCallback, useId, useRef, useState } from 'react';
 
 import type { LibraryItem } from '../../shared/api/client.ts';
 import { useDismiss } from '../../shared/ui/useDismiss.ts';
-import { formatNumber } from './format.ts';
+import { breakdownLength, formatNumber } from './format.ts';
 
 /** The PRIORITY SCORE as a button; clicking it shows how the score came about. */
 export function ScoreBreakdown({ item }: { item: LibraryItem }) {
@@ -43,9 +43,7 @@ export function ScoreBreakdown({ item }: { item: LibraryItem }) {
             <tbody>
               <tr>
                 <th scope="row">Length</th>
-                <td>
-                  {formatNumber(b.est_hours)} h{b.length_estimated && ' (median, ?)'}
-                </td>
+                <td>{breakdownLength(item)}</td>
                 <td>{formatNumber(b.length_term)}</td>
               </tr>
               <tr>

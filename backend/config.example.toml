@@ -21,7 +21,7 @@ roots = ["local_files/exports", "local_files", "{data_dir}/imports", "~/Download
 [pick_party]
 guest_port = 8766       # local port of the PICK PARTY guest listener (Funnel -> :8443)
 public_url = ""         # e.g. "https://mypc.tail1234.ts.net:8443"; empty = this PC only
-ttl_hours = 6           # an idle party is forgotten after this long
+lifetime_minutes = 15   # a party is forgotten this long after it started
 
 [keys]
 rawg = ""

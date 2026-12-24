@@ -1,5 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router';
 
+import { useLeaveMissingPage } from '../../shared/ui/lastPages.ts';
 import { DataEditor } from './DataEditor.tsx';
 import { PanelView } from './PanelView.tsx';
 import { useSideDataset, useSideStats } from './sideApi.ts';
@@ -19,6 +20,7 @@ export function SideDatasetPage() {
   const subjectId = search.get('subject');
   const perspective = search.get('perspective') ?? 'all';
   const dataset = useSideDataset(datasetId);
+  useLeaveMissingPage(dataset.error, '/side-datasets');
   const stats = useSideStats(datasetId);
 
   const update = (changes: Record<string, string | null>) => {

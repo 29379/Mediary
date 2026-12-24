@@ -1202,8 +1202,8 @@ export interface paths {
     head?: never;
     /**
      * Update Work
-     * @description Edit the title, Polish title, release date (+ precision) or LENGTH; each sent field is
-     *     locked against enrichment, the refresh and importers.
+     * @description Edit the title, Polish title, release date (+ precision), LENGTH or creators; each sent
+     *     field is locked against enrichment, the refresh and importers.
      */
     patch: operations['update_work_api_works__work_id__patch'];
     trace?: never;
@@ -2344,7 +2344,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * List Parties
+     * @description The parties still in memory, oldest first: the owner page lists them after a reload.
+     */
+    get: operations['list_parties_api_pick_party_get'];
     put?: never;
     /**
      * Create Party
@@ -3569,6 +3573,24 @@ export interface components {
       groups: components['schemas']['GroupOut'][];
     };
     /**
+     * LivePartyOut
+     * @description A party still in memory, for resuming it after a reload of the owner page (K.37).
+     */
+    LivePartyOut: {
+      /**
+       * Party Id
+       * Format: uuid
+       */
+      party_id: string;
+      medium: components['schemas']['Medium'];
+      /** Phase */
+      phase: string;
+      /** Round */
+      round: number;
+      /** Seconds Left */
+      seconds_left: number;
+    };
+    /**
      * Medium
      * @enum {string}
      */
@@ -3660,6 +3682,8 @@ export interface components {
       entry_ids: string[];
       /** New Works */
       new_works: components['schemas']['PartySetupNewWorkOut'][];
+      /** Seconds Left */
+      seconds_left: number;
     };
     /** PartyAddedOut */
     PartyAddedOut: {
@@ -4162,8 +4186,8 @@ export interface components {
     };
     /**
      * RevertIn
-     * @description A locked field: `original_title`, `polish_title`, `release_date`, `length` or
-     *     `ids:<source>`.
+     * @description A locked field: `original_title`, `polish_title`, `release_date`, `length`,
+     *     `creators` or `ids:<source>`.
      */
     RevertIn: {
       /** Field */
@@ -5420,6 +5444,10 @@ export interface components {
       details: {
         [key: string]: unknown;
       };
+      /** Creators */
+      creators: string[];
+      /** Creator Detail */
+      creator_detail: string | null;
       /** External Ids */
       external_ids: components['schemas']['ExternalIdOut'][];
       /** Locks */
@@ -5442,6 +5470,8 @@ export interface components {
       release_precision?: components['schemas']['DatePrecision'] | null;
       /** Length */
       length?: number | null;
+      /** Creators */
+      creators?: string[] | null;
     };
     /** YearInReviewOut */
     YearInReviewOut: {
@@ -10397,6 +10427,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_parties_api_pick_party_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LivePartyOut'][];
         };
       };
     };
