@@ -43,3 +43,47 @@
   display: block;
   margin-top: var(--gap);
 }
+
+.tidy-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: var(--gap);
+}
+
+.tidy-sessions h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.tidy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tidy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  padding: 6px var(--gap);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.tidy-title {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+}
+
+.tidy-ratings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}

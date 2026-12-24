@@ -17,6 +17,7 @@ import {
   scoreText,
   type ConflictField,
 } from './reviewInfo.ts';
+import { TidySessions } from './TidySessions.tsx';
 import './import-review.css';
 
 type Resolve = ReturnType<typeof useResolve>;
@@ -251,7 +252,8 @@ function EnrichmentBar() {
 /**
  * IMPORT REVIEW (README §7): matches and conflicts the importers could not settle. Confirm the
  * proposal, pick another candidate, search by hand or keep it unmatched; for a conflict, pick
- * which value fills each rating. Decided items leave the list.
+ * which value fills each rating. Decided items leave the list. Below them, "Sessions to tidy"
+ * gives finished / dropped sessions a PERIOD and splits UNSPLIT ratings in bulk.
  */
 export function ImportReviewPage() {
   const items = useReviewItems();
@@ -292,6 +294,7 @@ export function ImportReviewPage() {
       {shown?.map((item) => (
         <ReviewCard key={item.id} item={item} />
       ))}
+      <TidySessions filter={filter} />
     </section>
   );
 }

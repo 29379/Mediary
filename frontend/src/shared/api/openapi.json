@@ -172,6 +172,32 @@
         }
       }
     },
+    "/api/import-review/sessions": {
+      "get": {
+        "tags": [
+          "import-review"
+        ],
+        "summary": "List Sessions To Tidy",
+        "description": "Finished / dropped undated sessions with no PERIOD, and sessions with UNSPLIT ratings.",
+        "operationId": "list_sessions_to_tidy_api_import_review_sessions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TidySessionOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Sessions To Tidy Api Import Review Sessions Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/import-review/{item_id}/resolve": {
       "post": {
         "tags": [
@@ -15211,6 +15237,99 @@
           "created_at"
         ],
         "title": "StoredFile"
+      },
+      "TidySessionOut": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "release_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Year"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "period_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Id"
+          },
+          "needs_period": {
+            "type": "boolean",
+            "title": "Needs Period"
+          },
+          "unsplit": {
+            "type": "boolean",
+            "title": "Unsplit"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "enjoyment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enjoyment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "entry_id",
+          "medium",
+          "title",
+          "release_year",
+          "status",
+          "period_id",
+          "needs_period",
+          "unsplit",
+          "quality",
+          "enjoyment"
+        ],
+        "title": "TidySessionOut",
+        "description": "A SESSION to tidy: give it a PERIOD (`needs_period`) or split its UNSPLIT ratings.\nChanges go through `PATCH /api/sessions/{id}`."
       },
       "Tier": {
         "type": "string",

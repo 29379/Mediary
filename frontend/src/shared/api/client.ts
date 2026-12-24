@@ -53,6 +53,7 @@ export type SearchOut = Schemas['SearchOut'];
 export type QuickAddIn = Schemas['QuickAddIn'];
 export type QuickAddOut = Schemas['QuickAddOut'];
 export type ReviewItem = Schemas['ReviewItemOut'];
+export type TidySession = Schemas['TidySessionOut'];
 export type Resolution = Schemas['Resolution'];
 export type Preferences = Schemas['Preferences'];
 export type TitleFirst = Schemas['TitleFirst'];

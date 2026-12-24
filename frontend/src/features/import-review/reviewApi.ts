@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiGet, apiRequest, type Medium, type Resolution } from '../../shared/api/client.ts';
+import {
+  apiGet,
+  apiRequest,
+  type Medium,
+  type Resolution,
+  type SessionIn,
+} from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
 import {
   IMPORT_REVIEW_KEY,
   LIBRARY_DATA_KEYS,
   refreshLibraryData,
+  TIDY_SESSIONS_KEY,
 } from '../../shared/api/queryKeys.ts';
 
 export const REVIEW_KEY = IMPORT_REVIEW_KEY;
@@ -28,6 +35,35 @@ export function useResolve() {
         body,
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: [...REVIEW_KEY] }),
+  });
+}
+
+/** Finished / dropped sessions with no PERIOD, and sessions with UNSPLIT ratings. */
+export function useTidySessions() {
+  return useQuery({
+    queryKey: [...TIDY_SESSIONS_KEY],
+    queryFn: ({ signal }) => apiRequest('get', '/api/import-review/sessions', { signal }),
+  });
+}
+
+export function usePeriods() {
+  return useQuery({
+    queryKey: ['periods'],
+    queryFn: ({ signal }) => apiRequest('get', '/api/periods', { signal }),
+    staleTime: Infinity,
+  });
+}
+
+/** Save one tidied session; the library, the dashboards and this list follow. */
+export function useSaveSession() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ sessionId, body }: { sessionId: string; body: SessionIn }) =>
+      apiRequest('patch', '/api/sessions/{session_id}', {
+        params: { session_id: sessionId },
+        body,
+      }),
+    onSuccess: () => refreshLibraryData(client),
   });
 }
 

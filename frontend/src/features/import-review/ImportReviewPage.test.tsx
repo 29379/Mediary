@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { fakeApi } from '../../shared/api/__fixtures__/fakeApi.ts';
 import { jobStarted, makeJob } from '../../shared/api/__fixtures__/jobs.ts';
-import type { ReviewItem } from '../../shared/api/client.ts';
+import type { ReviewItem, TidySession } from '../../shared/api/client.ts';
 import { makeHit, searchOut } from '../quick-add/__fixtures__/search.ts';
 import { ImportReviewPage } from './ImportReviewPage.tsx';
 
@@ -61,6 +61,8 @@ function stubQueue(open: ReviewItem[], extra: Record<string, object> = {}) {
       resolved.add(id);
       return makeItem({ id, state: 'picked' });
     },
+    'GET /api/import-review/sessions': [],
+    'GET /api/periods': [],
     ...extra,
   });
 }
@@ -69,7 +71,70 @@ function resolveBodies(calls: { method: string; path: string; body: unknown }[])
   return calls.filter((c) => c.method === 'POST' && c.path.endsWith('/resolve')).map((c) => c.body);
 }
 
+function makeTidy(overrides: Partial<TidySession> = {}): TidySession {
+  return {
+    session_id: 's-1',
+    entry_id: 'e-1',
+    medium: 'game',
+    title: 'Hades',
+    release_year: 2020,
+    status: 'finished',
+    period_id: null,
+    needs_period: true,
+    unsplit: false,
+    quality: null,
+    enjoyment: null,
+    ...overrides,
+  };
+}
+
 describe('ImportReviewPage', () => {
+  it('gives a session its period and splits imported ratings', async () => {
+    let rows = [
+      makeTidy(),
+      makeTidy({
+        session_id: 's-2',
+        title: 'Arrival',
+        medium: 'film',
+        needs_period: false,
+        unsplit: true,
+        quality: 4,
+        enjoyment: 4,
+      }),
+    ];
+    const { calls } = stubQueue([], {
+      'GET /api/import-review/sessions': () => rows,
+      'GET /api/periods': [{ id: 'p-1', name: 'Childhood', kind: 'bucket' }],
+      'PATCH /api/sessions/*': (call: { path: string }) => {
+        rows = rows.filter((row) => !call.path.endsWith(row.session_id));
+        return {};
+      },
+    });
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Sessions to tidy' });
+    const hades = await within(section).findByRole('listitem', { name: 'Hades' });
+    const save = within(hades).getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    await within(hades).findByRole('option', { name: 'Childhood' });
+    fireEvent.change(within(hades).getByRole('combobox', { name: 'Period of Hades' }), {
+      target: { value: 'p-1' },
+    });
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(within(section).queryByRole('listitem', { name: 'Hades' })).toBeNull();
+    });
+
+    const arrival = within(section).getByRole('listitem', { name: 'Arrival' });
+    fireEvent.click(within(arrival).getByRole('button', { name: 'Enjoyment of Arrival 5' }));
+    fireEvent.click(within(arrival).getByRole('button', { name: 'Save' }));
+    expect(await within(section).findByText('Every session is tidy.')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([
+      { confirm_split: false, period_id: 'p-1' },
+      { confirm_split: true, quality: 4, enjoyment: 5 },
+    ]);
+  });
+
   it('confirms the proposal, then the item leaves the list', async () => {
     const { calls } = stubQueue([makeItem(), makeItem({ id: 'r-3', title: 'Celeste' })]);
     renderPage();

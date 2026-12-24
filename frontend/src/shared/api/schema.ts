@@ -78,6 +78,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/import-review/sessions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Sessions To Tidy
+     * @description Finished / dropped undated sessions with no PERIOD, and sessions with UNSPLIT ratings.
+     */
+    get: operations['list_sessions_to_tidy_api_import_review_sessions_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/import-review/{item_id}/resolve': {
     parameters: {
       query?: never;
@@ -5066,6 +5086,39 @@ export interface components {
       created_at: string;
     };
     /**
+     * TidySessionOut
+     * @description A SESSION to tidy: give it a PERIOD (`needs_period`) or split its UNSPLIT ratings.
+     *     Changes go through `PATCH /api/sessions/{id}`.
+     */
+    TidySessionOut: {
+      /**
+       * Session Id
+       * Format: uuid
+       */
+      session_id: string;
+      /**
+       * Entry Id
+       * Format: uuid
+       */
+      entry_id: string;
+      medium: components['schemas']['Medium'];
+      /** Title */
+      title: string;
+      /** Release Year */
+      release_year: number | null;
+      status: components['schemas']['Status'];
+      /** Period Id */
+      period_id: string | null;
+      /** Needs Period */
+      needs_period: boolean;
+      /** Unsplit */
+      unsplit: boolean;
+      /** Quality */
+      quality: number | null;
+      /** Enjoyment */
+      enjoyment: number | null;
+    };
+    /**
      * Tier
      * @enum {string}
      */
@@ -5618,6 +5671,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_sessions_to_tidy_api_import_review_sessions_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TidySessionOut'][];
         };
       };
     };
