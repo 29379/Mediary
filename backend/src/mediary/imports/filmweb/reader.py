@@ -1,5 +1,6 @@
 """Reading the `filmweb-export` CSV (pure, no database). Columns are found by header names
-from `defaults/filmweb.toml`, so a renamed header is a one-line data change."""
+from `defaults/filmweb.toml`, so a renamed header is a one-line data change. Its type column
+(`title_type`) sorts each row into films or TV shows; a file without one is all films."""
 
 import csv
 import io
@@ -13,6 +14,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
+from mediary.library.enums import Medium
 from mediary.security.files import FileLimitError, read_capped, set_csv_field_limit
 
 
@@ -29,6 +31,7 @@ class FilmwebSettings(BaseModel):
     zero_unrated: bool
     favourite_values: tuple[str, ...]
     delimiters: str
+    tv_types: tuple[str, ...]
     columns: dict[str, tuple[str, ...]]
     required: tuple[str, ...]
 
@@ -41,7 +44,7 @@ def load_filmweb_settings() -> FilmwebSettings:
 
 @dataclass(frozen=True)
 class FilmwebRow:
-    """One film the user rated on Filmweb."""
+    """One film or TV show the user rated on Filmweb."""
 
     key: str  # the Filmweb id
     title: str  # the original title, else the Polish one
@@ -50,6 +53,7 @@ class FilmwebRow:
     rating: float | None  # 1-10; None = not rated
     rated_on: date | None
     favourite: bool
+    medium: Medium = Medium.FILM
 
 
 def _columns(headers: Sequence[str], settings: FilmwebSettings) -> dict[str, str]:
@@ -104,13 +108,14 @@ def _number(text: str) -> float | None:
 
 
 def parse_csv(text: str, settings: FilmwebSettings | None = None) -> list[FilmwebRow]:
-    """The rated films in the CSV text, each Filmweb id once (the first row)."""
+    """The films and TV shows in the CSV text, each Filmweb id once (the first row)."""
     settings = settings or load_filmweb_settings()
     first_line = text.split("\n", 1)[0]
     delimiter = max(settings.delimiters, key=first_line.count)
     reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
     columns = _columns(reader.fieldnames or [], settings)
     favourites = {value.casefold() for value in settings.favourite_values}
+    tv_types = {value.casefold() for value in settings.tv_types}
     rows: dict[str, FilmwebRow] = {}
     for raw in reader:
 
@@ -134,12 +139,14 @@ def parse_csv(text: str, settings: FilmwebSettings | None = None) -> list[Filmwe
             rating=None if rating is None or (rating == 0 and settings.zero_unrated) else rating,
             rated_on=parse_date(value("date")),
             favourite=value("favourite").casefold() in favourites,
+            medium=Medium.TV if value("type").casefold() in tv_types else Medium.FILM,
         )
     return list(rows.values())
 
 
 def read_csv(path: Path) -> list[FilmwebRow]:
-    """Every film in the CSV at `path`. Raises `FilmwebError` when it can't be read."""
+    """Every film and TV show in the CSV at `path`. Raises `FilmwebError` when it can't be
+    read."""
     if not path.is_file():
         raise FilmwebError(f"no file at {path}")
     set_csv_field_limit()
@@ -149,5 +156,5 @@ def read_csv(path: Path) -> list[FilmwebRow]:
         raise FilmwebError(str(error)) from None
     rows = parse_csv(data.decode("utf-8-sig", errors="replace"))
     if not rows:
-        raise FilmwebError(f"no films in {path}")
+        raise FilmwebError(f"no films or TV shows in {path}")
     return rows

@@ -192,9 +192,10 @@ def import_letterboxd(body: FilmImport, request: Request, jobs: Jobs) -> JobStar
 
 @router.post("/filmweb", status_code=status.HTTP_202_ACCEPTED)
 def import_filmweb(body: FilmImport, request: Request, jobs: Jobs) -> JobStarted:
-    """Import the CSV made with `filmweb-export` into the films (a job; its result is the
-    ImportReport). New films then get TMDB metadata and a poster; unsure matches and rating
-    conflicts go to IMPORT REVIEW."""
+    """Import a CSV made with `filmweb-export` into the films and TV shows (rows whose
+    `title_type` is a TV show become TV; a job, its result is the ImportReport). New works then
+    get TMDB / TVmaze metadata and a poster; unsure matches and rating conflicts go to IMPORT
+    REVIEW."""
     path = _import_path(body.path, request)
     sessions = request.app.state.sessions
     settings = request.app.state.settings

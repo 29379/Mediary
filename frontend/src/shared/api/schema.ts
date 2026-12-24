@@ -255,9 +255,10 @@ export interface paths {
     put?: never;
     /**
      * Import Filmweb
-     * @description Import the CSV made with `filmweb-export` into the films (a job; its result is the
-     *     ImportReport). New films then get TMDB metadata and a poster; unsure matches and rating
-     *     conflicts go to IMPORT REVIEW.
+     * @description Import a CSV made with `filmweb-export` into the films and TV shows (rows whose
+     *     `title_type` is a TV show become TV; a job, its result is the ImportReport). New works then
+     *     get TMDB / TVmaze metadata and a poster; unsure matches and rating conflicts go to IMPORT
+     *     REVIEW.
      */
     post: operations['import_filmweb_api_imports_filmweb_post'];
     delete?: never;

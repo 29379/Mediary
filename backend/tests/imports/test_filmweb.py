@@ -112,7 +112,7 @@ def test_a_7_of_10_is_3_5_stars_with_the_raw_score_kept(sessions: sessionmaker[S
 
     assert (report.read, report.created, report.skipped) == (4, 3, 1)
     assert report.counts["not rated"] == 1
-    assert len(new) == 3
+    assert len(new[Medium.FILM]) == 3 and Medium.TV not in new
     with sessions() as db:
         films = films_by_title(db)
         [session] = films["Arrival"].sessions
@@ -155,7 +155,8 @@ def test_a_rerun_creates_nothing_and_a_dry_run_writes_nothing(
         before = counts(db)
     again, new = run_import(sessions, rows)
 
-    assert (again.created, again.updated, new) == (0, 0, [])
+    assert (again.created, again.updated) == (0, 0)
+    assert not any(new.values())
     with sessions() as db:
         assert counts(db) == before
 
@@ -273,7 +274,7 @@ def test_a_rerun_searches_again_for_films_left_without_ids(
     )
 
     assert report.counts["earlier imports matched on a new search"] == 1
-    assert [new.title for new in new_entries] == ["Arrival"]
+    assert [new.title for new in new_entries[Medium.FILM]] == ["Arrival"]
     with sessions() as db:
         work = films_by_title(db)["Arrival"].work
         assert {e.source: e.value for e in work.external_ids} == {"tmdb_movie": "329865"}
@@ -309,3 +310,128 @@ def test_api_job(
     assert job["result"]["created"] == 3
     missing = app_client.post("/api/imports/filmweb", json={"path": "C:/nope.csv"})
     assert missing.status_code == 422
+
+
+# --- TV shows (the filmweb-export series file) -----------------------------------------------
+
+# filmweb-export's own header (as in a real export, 24/12/2026), one series and one film.
+EXPORT_HEADER = (
+    "movie_id,duration,url,poster_url,pl_title,original_title,year,title_type,title_sub_type,"
+    "plot,genres,directors,countries,actors,global_rating,global_rating_count,"
+    "global_rating_histogram,timestamp,favorite,user_rating"
+)
+SERIES_ROW = (
+    '9001,50,u,p,Światła portu,Harbour Lights,2021,tv_show,serial_tv,x,"[]","[]","[]","[]",'
+    '7.5,100,"{}",1600000000000,,8'
+)
+FILM_ROW = (
+    '9002,120,u,p,Nowy początek,Arrival,2016,movie,film_cinema,x,"[]","[]","[]","[]",'
+    '7.9,100,"{}",1578096000000,,7'
+)
+
+
+def export_csv(*rows: str) -> str:
+    return "\n".join((EXPORT_HEADER, *rows)) + "\n"
+
+
+def entries_of(db: Session, medium: Medium) -> dict[str, Entry]:
+    entries = db.scalars(
+        select(Entry)
+        .join(Work)
+        .where(Work.medium == medium)
+        .options(selectinload(Entry.work), selectinload(Entry.sessions))
+    )
+    return {entry.work.original_title: entry for entry in entries}
+
+
+def test_the_type_column_sorts_series_from_films() -> None:
+    rows = {row.key: row for row in parse_csv(export_csv(SERIES_ROW, FILM_ROW))}
+
+    assert rows["9001"].medium == Medium.TV
+    assert (rows["9001"].title, rows["9001"].polish_title) == ("Harbour Lights", "Światła portu")
+    assert rows["9001"].rating == 8
+    assert rows["9002"].medium == Medium.FILM
+    # A file without a type column (an older export, the fixture) is all films.
+    assert {row.medium for row in read_csv(CSV)} == {Medium.FILM}
+
+
+def test_series_become_tv_entries_and_films_stay_films(sessions: sessionmaker[Session]) -> None:
+    rows = parse_csv(export_csv(SERIES_ROW, FILM_ROW))
+
+    report, new = run_import(sessions, rows)
+
+    assert (report.read, report.created) == (2, 2)
+    assert [e.title for e in new[Medium.TV]] == ["Harbour Lights"]
+    assert [e.title for e in new[Medium.FILM]] == ["Arrival"]
+    with sessions() as db:
+        [show] = entries_of(db, Medium.TV).values()
+        assert show.work.polish_title == "Światła portu"
+        [session] = show.sessions
+        assert (session.quality, session.enjoyment, session.unsplit) == (8, 8, True)
+        assert session.status == Status.FINISHED
+        assert list(entries_of(db, Medium.FILM)) == ["Arrival"]
+    again, _ = run_import(sessions, rows)
+    assert (again.created, again.updated) == (0, 0)
+
+
+def test_a_series_matches_a_tv_entry_never_a_film(sessions: sessionmaker[Session]) -> None:
+    # A film of the same title and year is not the series.
+    run_import(
+        sessions,
+        parse_csv(
+            export_csv(FILM_ROW.replace("Arrival", "Harbour Lights").replace("2016", "2021"))
+        ),
+    )
+    report, new = run_import(sessions, parse_csv(export_csv(SERIES_ROW)))
+
+    assert report.created == 1 and len(new[Medium.TV]) == 1
+    with sessions() as db:
+        assert list(entries_of(db, Medium.TV)) == ["Harbour Lights"]
+        assert list(entries_of(db, Medium.FILM)) == ["Harbour Lights"]
+
+
+def test_a_series_is_searched_and_completed_as_tv(
+    sessions: sessionmaker[Session],
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    paths: list[str] = []
+
+    def site(request: httpx.Request) -> httpx.Response:
+        paths.append(f"{request.url.host}{request.url.path}")
+        path = request.url.path
+        if request.url.host == "api.themoviedb.org" and path == "/3/search/tv":
+            return httpx.Response(200, content=(TMDB / "search_tv_harbour.json").read_bytes())
+        if request.url.host == "api.themoviedb.org" and path == "/3/tv/9999101":
+            return httpx.Response(200, content=(TMDB / "tv_9999101.json").read_bytes())
+        return httpx.Response(404)
+
+    def client(data_dir: Path, **_: Any) -> HttpClient:
+        return HttpClient(
+            load_sources_settings(),
+            tmp_path / "cache",
+            transport=httpx.MockTransport(site),
+            clock=lambda: 0.0,
+            sleep=lambda _: None,
+        )
+
+    monkeypatch.setattr("mediary.imports.rated_rows.create_http_client", client)
+    keyed = settings.model_copy(
+        update={"keys": settings.keys.model_copy(update={"tmdb": "secret-tmdb-key"})}
+    )
+    path = tmp_path / "filmweb_tv_shows.csv"
+    path.write_text(export_csv(SERIES_ROW), "utf-8")
+
+    report = filmweb.run_filmweb_import(sessions, keyed, path)
+
+    assert report.created == 1
+    assert "api.themoviedb.org/3/search/tv" in paths
+    assert "api.themoviedb.org/3/search/movie" not in paths
+    with sessions() as db:
+        work = entries_of(db, Medium.TV)["Harbour Lights"].work
+        ids = {
+            e.source: e.value
+            for e in db.scalars(select(Work).where(Work.id == work.id)).one().external_ids
+        }
+        assert ids.get("tmdb_tv") == "9999101"

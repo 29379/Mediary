@@ -378,7 +378,7 @@ def build_parser() -> argparse.ArgumentParser:
     pages.set_defaults(handler=_import_saved_pages)
     for name, what, path_help in (
         ("letterboxd", "films from the Letterboxd export ZIP", "the export .zip (or its folder)"),
-        ("filmweb", "films from the filmweb-export CSV", "the .csv file"),
+        ("filmweb", "films and TV shows from a filmweb-export CSV", "the .csv file"),
         ("rym", "albums from the RateYourMusic /musicexport CSV", "the .csv file"),
     ):
         films = importers.add_parser(name, help=what)

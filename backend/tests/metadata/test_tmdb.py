@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
@@ -79,7 +79,8 @@ def test_details_parse_the_film(tmdb_site: Any, http: HttpClient) -> None:
     assert film.details["directors"] == ["Denis Villeneuve"]
     assert film.details["genres"] == ["Drama", "Science Fiction"]
     assert film.details["runtime"] == 116
-    assert film.details[fetched_on_key(SOURCE)] == date.today().isoformat()
+    # The cache stamps the fetch in UTC (so between local midnight and 01:00 it is yesterday).
+    assert film.details[fetched_on_key(SOURCE)] == datetime.now(UTC).date().isoformat()
     # The main poster first, no repeats, capped at max_posters (3), all at the w780 size.
     assert [(c.kind, c.url) for c in film.covers] == [
         ("poster", "https://image.tmdb.org/t/p/w780/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg"),

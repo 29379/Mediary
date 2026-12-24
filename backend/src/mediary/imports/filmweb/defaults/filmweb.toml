@@ -10,6 +10,9 @@ scale_max = 10
 zero_unrated = true                     # 0 / empty = not rated
 favourite_values = ["1", "true", "yes", "tak", "t", "y", "x", "♥", "❤"]
 delimiters = ",;\t"                     # detected from the header line
+# A row whose type column holds one of these is a TV show (filmweb-export writes
+# `title_type` = "tv_show" for series and mini-series); every other row is a film.
+tv_types = ["tv_show", "serial", "series"]
 
 # Columns that must be present; a title column (Polish or original) is required too.
 required = ["id", "rating"]
@@ -22,3 +25,4 @@ year = ["year", "release_year"]
 rating = ["user_rating", "rating", "rate", "vote", "user_vote"]
 date = ["date", "timestamp", "vote_date", "user_vote_date", "rated_at", "view_date"]
 favourite = ["favourite", "favorite", "fav", "is_favourite", "is_favorite"]
+type = ["title_type", "type", "entity_type"]

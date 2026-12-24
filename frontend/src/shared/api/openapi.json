@@ -525,7 +525,7 @@
           "imports"
         ],
         "summary": "Import Filmweb",
-        "description": "Import the CSV made with `filmweb-export` into the films (a job; its result is the\nImportReport). New films then get TMDB metadata and a poster; unsure matches and rating\nconflicts go to IMPORT REVIEW.",
+        "description": "Import a CSV made with `filmweb-export` into the films and TV shows (rows whose\n`title_type` is a TV show become TV; a job, its result is the ImportReport). New works then\nget TMDB / TVmaze metadata and a poster; unsure matches and rating conflicts go to IMPORT\nREVIEW.",
         "operationId": "import_filmweb_api_imports_filmweb_post",
         "requestBody": {
           "content": {
