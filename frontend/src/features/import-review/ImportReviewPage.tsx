@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { Medium, ReviewItem } from '../../shared/api/client.ts';
 import { ENABLED_MEDIA, MediumSelect, mediumLabel } from '../library/index.ts';
+import { useStoredState } from '../../shared/ui/useStoredState.ts';
 import { WorkSearch, hitLabel } from '../quick-add/index.ts';
 import { enrichmentSummary, useEnrichmentRun, useResolve, useReviewItems } from './reviewApi.ts';
 import {
@@ -21,6 +22,10 @@ import { TidySessions } from './TidySessions.tsx';
 import './import-review.css';
 
 type Resolve = ReturnType<typeof useResolve>;
+
+/** The "Show" filter is remembered in the browser, so it survives a trip to an entry. */
+const FILTER_KEY = 'mediary.import-review.medium';
+const FILTERS: readonly MediumFilter[] = ['all', ...ENABLED_MEDIA];
 
 function MatchItem({ item, resolve }: { item: ReviewItem; resolve: Resolve }) {
   const [searching, setSearching] = useState(false);
@@ -257,7 +262,7 @@ function EnrichmentBar() {
  */
 export function ImportReviewPage() {
   const items = useReviewItems();
-  const [filter, setFilter] = useState<MediumFilter>('all');
+  const [filter, setFilter] = useStoredState<MediumFilter>(FILTER_KEY, 'all', FILTERS);
   const shown = items.data ? itemsOfMedium(items.data, filter) : undefined;
   return (
     <section className="page import-review">

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
@@ -89,6 +89,23 @@ function makeTidy(overrides: Partial<TidySession> = {}): TidySession {
 }
 
 describe('ImportReviewPage', () => {
+  it('drops a row whose session was deleted elsewhere when its Save fails', async () => {
+    let rows = [makeTidy({ needs_period: false, unsplit: true, quality: 3, enjoyment: 3 })];
+    stubQueue([], {
+      'GET /api/import-review/sessions': () => rows,
+      'PATCH /api/sessions/*': () => {
+        rows = [];
+        return Response.json({ detail: 'session not found' }, { status: 404 });
+      },
+    });
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Sessions to tidy' });
+    const hades = await within(section).findByRole('listitem', { name: 'Hades' });
+    fireEvent.click(within(hades).getByRole('button', { name: 'Save' }));
+    expect(await within(section).findByText('Every session is tidy.')).toBeInTheDocument();
+  });
+
   it('gives a session its period and splits imported ratings', async () => {
     let rows = [
       makeTidy(),
@@ -150,6 +167,19 @@ describe('ImportReviewPage', () => {
     });
     expect(screen.getByText('1 to review')).toBeInTheDocument();
     expect(resolveBodies(calls)).toEqual([{ action: 'confirm' }]);
+  });
+
+  it('remembers the medium filter after leaving the page', async () => {
+    stubQueue([makeItem()]);
+    renderPage();
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Show medium' }), {
+      target: { value: 'film' },
+    });
+    cleanup();
+
+    renderPage();
+    expect(await screen.findByRole('combobox', { name: 'Show medium' })).toHaveValue('film');
+    window.localStorage.clear();
   });
 
   it('shows one medium at a time when asked (round 4, S27.5)', async () => {

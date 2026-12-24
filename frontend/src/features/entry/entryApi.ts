@@ -19,6 +19,7 @@ import {
   LIBRARY_DATA_KEYS,
   LIBRARY_KEY,
   PLATFORMS_KEY,
+  TIDY_SESSIONS_KEY,
   WANTED_KEY,
   refreshLibraryData,
 } from '../../shared/api/queryKeys.ts';
@@ -82,6 +83,7 @@ export function useEntryWrite(entryId: string) {
         LIBRARY_KEY,
         [HALL_OF_FAME_KEY],
         [DASHBOARDS_KEY],
+        TIDY_SESSIONS_KEY,
         [WANTED_KEY],
         PLATFORMS_KEY,
       ]),
@@ -103,6 +105,7 @@ export function useDeleteEntry(entry: EntryOut) {
         LIBRARY_KEY,
         hallOfFameKey(medium),
         [DASHBOARDS_KEY],
+        TIDY_SESSIONS_KEY,
         ['tier-lists'],
       ]);
     },
@@ -127,6 +130,7 @@ export function useMergeEntry(entry: EntryOut) {
         LIBRARY_KEY,
         [HALL_OF_FAME_KEY],
         [DASHBOARDS_KEY],
+        TIDY_SESSIONS_KEY,
         ['tier-lists'],
         ['side-datasets'],
       ]);
@@ -256,6 +260,7 @@ export function useWorkWrite(entryId: string) {
         LIBRARY_KEY,
         [HALL_OF_FAME_KEY],
         [DASHBOARDS_KEY],
+        TIDY_SESSIONS_KEY,
         IMPORT_REVIEW_KEY,
       ]),
   });
@@ -271,6 +276,7 @@ export function useEnrich(entryId: string) {
       [HALL_OF_FAME_KEY],
       [DASHBOARDS_KEY],
       IMPORT_REVIEW_KEY,
+      TIDY_SESSIONS_KEY,
       [COVERS_KEY],
     ]),
   );

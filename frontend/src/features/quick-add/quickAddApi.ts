@@ -13,6 +13,7 @@ import {
   DASHBOARDS_KEY,
   ENTRY_KEY,
   LIBRARY_KEY,
+  TIDY_SESSIONS_KEY,
   refreshLibraryData,
 } from '../../shared/api/queryKeys.ts';
 
@@ -60,7 +61,12 @@ export function useFollowUp(jobId: string, entryId: string): FollowUp {
   useEffect(() => {
     const controller = new AbortController();
     const refresh = () =>
-      refreshLibraryData(client, [LIBRARY_KEY, [ENTRY_KEY, entryId], [DASHBOARDS_KEY]]);
+      refreshLibraryData(client, [
+        LIBRARY_KEY,
+        [ENTRY_KEY, entryId],
+        [DASHBOARDS_KEY],
+        TIDY_SESSIONS_KEY,
+      ]);
     waitForJob(jobId, {
       signal: controller.signal,
       onUpdate: (job) => {

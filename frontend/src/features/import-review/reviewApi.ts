@@ -64,6 +64,8 @@ export function useSaveSession() {
         body,
       }),
     onSuccess: () => refreshLibraryData(client),
+    // A row whose session is gone (the entry was deleted elsewhere) leaves on the refetch.
+    onError: () => client.invalidateQueries({ queryKey: [...TIDY_SESSIONS_KEY] }),
   });
 }
 
