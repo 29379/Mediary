@@ -1,10 +1,11 @@
 # Starts Mediary: rebuilds the frontend when its sources are newer than the build, then
 # runs the server (which backs up the database first). Stop it with Ctrl+C.
-# Usage: powershell -ExecutionPolicy Bypass -File scripts/start-mediary.ps1 [-ForceBuild]
+# Opens Mediary in the default browser once it answers (-NoBrowser skips that).
+# Usage: powershell -ExecutionPolicy Bypass -File scripts/start-mediary.ps1 [-ForceBuild] [-NoBrowser]
 # Desktop shortcut target (see README §4):
 #   powershell.exe -NoExit -ExecutionPolicy Bypass -File "<repo>\scripts\start-mediary.ps1"
 
-param([switch]$ForceBuild)
+param([switch]$ForceBuild, [switch]$NoBrowser)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -75,6 +76,7 @@ function Set-TailscaleServe([string]$exe, [string]$port) {
 $tailscale = Get-TailscaleExe
 if (-not $tailscale) { Write-Warning 'Tailscale is not installed; the phone route stays off' }
 
+$opener = $null
 Push-Location $backend
 try {
     # The port from the config (data/config.local.toml over the defaults).
@@ -82,6 +84,18 @@ try {
     if ($LASTEXITCODE -ne 0 -or -not $port) { throw 'could not read the server port from the config' }
     $port = "$port".Trim()
     Set-TailscaleServe $tailscale $port
+    if (-not $NoBrowser) {
+        # Waits in the background (up to 2 minutes) until the port accepts connections.
+        $opener = Start-Job -ArgumentList $port -ScriptBlock {
+            param($port)
+            for ($i = 0; $i -lt 240; $i++) {
+                $client = New-Object System.Net.Sockets.TcpClient
+                try { $client.Connect('127.0.0.1', [int]$port); Start-Process "http://127.0.0.1:$port/"; return }
+                catch { Start-Sleep -Milliseconds 500 }
+                finally { $client.Dispose() }
+            }
+        }
+    }
     Write-Host "==> Starting Mediary on http://127.0.0.1:$port (stop it with Ctrl+C)" -ForegroundColor Cyan
     uv run --locked mediary serve
     if ($LASTEXITCODE -ne 0) { throw "the server stopped with exit code $LASTEXITCODE" }
@@ -89,5 +103,6 @@ try {
 finally {
     # Runs on Ctrl+C and when the server stops or fails, not when the window is closed with X.
     Set-TailscaleServe $tailscale ''
+    if ($opener) { Remove-Job $opener -Force }
     Pop-Location
 }
