@@ -13,7 +13,8 @@ def test_every_medium_has_settings() -> None:
     assert game.cover_ratio == (4, 3)
     assert game.cover_sizes.full == (960, 720)
     assert game.cover_sizes.thumb == (120, 90)
-    assert (game.hof_all_time_cap, game.hof_period_cap) == (10, 10)
+    assert (game.hof_all_time_cap, game.hof_period_step) == (10, 4)
+    assert (game.hof_period_min, game.hof_period_max) == (1, 10)
     assert settings[Medium.BOOK].pages_per_hour == 40
     assert settings[Medium.ALBUM].cover_ratio == (1, 1)
 

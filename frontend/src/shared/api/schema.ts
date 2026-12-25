@@ -1358,8 +1358,10 @@ export interface paths {
     put?: never;
     /**
      * Add Favourite
-     * @description Add a session to a PERIOD's ❤️ list (its own period by default). Full / OVER CAP lists
-     *     answer 409 like the all-time list (`replace_session_id` to swap one out).
+     * @description Add a session to a PERIOD's ❤️ list (its own period by default). The cap follows the
+     *     PERIOD's played entries (ADR-0020). Another session of the same entry already there: the
+     *     ❤️ moves to this one (no new slot). Full / OVER CAP lists answer 409 like the all-time list
+     *     (`replace_session_id` to swap one out).
      */
     post: operations['add_favourite_api_hall_of_fame_period_favourites_post'];
     delete?: never;
@@ -3276,12 +3278,20 @@ export interface components {
       /** Version */
       version: string;
     };
-    /** HofCaps */
+    /**
+     * HofCaps
+     * @description A MEDIUM's caps: the fixed 🏆 cap, and the ❤️ cap rule of `hall_of_fame.rules.period_cap`
+     *     (ceil(played / period_step), kept within [period_min, period_max]; ADR-0020).
+     */
     HofCaps: {
       /** All Time */
       all_time: number;
-      /** Period */
-      period: number;
+      /** Period Step */
+      period_step: number;
+      /** Period Min */
+      period_min: number;
+      /** Period Max */
+      period_max: number;
     };
     /** HofConflict */
     HofConflict: {
@@ -3294,6 +3304,10 @@ export interface components {
       reason: 'full' | 'over_cap';
       /** Candidates */
       candidates: components['schemas']['HofItemOut'][];
+      /** Cap */
+      cap: number;
+      /** N */
+      n?: number | null;
     };
     /** HofConflictResponse */
     HofConflictResponse: {
@@ -3903,6 +3917,17 @@ export interface components {
       period_name: string;
       /** Items */
       items: components['schemas']['ItemOut'][];
+      /** Used */
+      used?: number | null;
+      /** Cap */
+      cap?: number | null;
+      /** N */
+      n?: number | null;
+      /**
+       * Over Cap
+       * @default false
+       */
+      over_cap: boolean;
     };
     /** PeriodInfoOut */
     PeriodInfoOut: {
@@ -3938,6 +3963,8 @@ export interface components {
       period_id: string;
       /** Period Name */
       period_name: string;
+      /** N */
+      n: number;
     };
     /**
      * PeriodMode
@@ -5272,6 +5299,8 @@ export interface components {
       kind: 'top-by-year';
       /** N */
       n: number;
+      /** Quality Share */
+      quality_share: number;
       /** Years */
       years: components['schemas']['YearTopOut'][];
     };
@@ -8534,6 +8563,8 @@ export interface operations {
         period?: string | null;
         /** @description top-by-year: entries per year */
         n?: number | null;
+        /** @description top-by-year: the quality share s of the ranking's blend quality * s + enjoyment * (1 - s); default from dashboards.toml */
+        quality_share?: number | null;
         /** @description only SESSIONS played on this PLATFORM, plus those with no PLATFORM of an ENTRY with a COPY on it */
         platform_id?: string | null;
       };
@@ -9145,6 +9176,8 @@ export interface operations {
         medium?: components['schemas']['Medium'];
         period_mode?: components['schemas']['PeriodMode'];
         period?: string | null;
+        /** @description top-by-year: the quality share s of the ranking's blend quality * s + enjoyment * (1 - s); default from dashboards.toml */
+        quality_share?: number | null;
       };
       header?: never;
       path: {

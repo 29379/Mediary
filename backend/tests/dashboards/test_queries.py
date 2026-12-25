@@ -194,7 +194,7 @@ def test_favourites_by_period_are_chronological_and_count_all_timers(
 def test_top_by_year_rank(facts: Facts, seeded: Seeded) -> None:
     [y2019] = top_by_year(facts, PLAYED, 5)  # 2020 has only a backlog game; Foxtrot no year
     assert y2019.year == 2019
-    # 🏆 → ❤️ (Bravo, despite its 1★ replay) → enjoyment → status → title.
+    # 🏆 → ❤️ (Bravo, despite its 1★ replay) → blend → less-weighted → replays → status → title.
     assert [(i.title, i.status) for i in y2019.items] == [
         ("Alpha", Status.FINISHED),
         ("Bravo", Status.DROPPED),
@@ -211,7 +211,8 @@ def test_top_by_year_rank(facts: Facts, seeded: Seeded) -> None:
 
 def test_top_rank_key(facts: Facts) -> None:
     alpha = next(e for e in facts.entries if e.title == "Alpha")
-    assert top_rank(facts, alpha, alpha.latest) == (0, -10, 0, "alpha")
+    # 🏆, rated, blend 5★ (10), enjoyment 10 then quality 10 at s = 0.5, 1 played, finished.
+    assert top_rank(facts, alpha, alpha.latest) == (0, 0, -10.0, -10, -10, -1, 0, "alpha")
 
 
 def test_year_in_review(facts: Facts, seeded: Seeded) -> None:

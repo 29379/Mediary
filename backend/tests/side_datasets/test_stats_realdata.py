@@ -100,8 +100,8 @@ def golden(tmp_path_factory: pytest.TempPathFactory) -> Golden:
 
 def _perspective_keys(stats: SideDatasetStats) -> list[str]:
     """Sheet block order: Main, Optional, All."""
-    assert stats.groups[:2] == ["Główni", "Opcjonalni"]
-    return [GROUP_PREFIX + "Główni", GROUP_PREFIX + "Opcjonalni", ALL]
+    assert stats.groups[:2] == ["Main", "Optional"]  # English since stage 45 (ADR-0020)
+    return [GROUP_PREFIX + "Main", GROUP_PREFIX + "Optional", ALL]
 
 
 @pytest.mark.realdata

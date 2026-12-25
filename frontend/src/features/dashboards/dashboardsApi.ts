@@ -1,5 +1,5 @@
 // TanStack Query hooks for the preset dashboard and YEAR IN REVIEW.
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import {
   apiRequest,
@@ -24,6 +24,8 @@ export interface DashboardScope {
   readonly platformId?: string | null;
   /** Stage 42: the widget runs over this friend's data instead of mine. */
   readonly friendId?: string | null;
+  /** Stage 45: top-by-year's quality share (its slider); absent = the server default. */
+  readonly qualityShare?: number;
 }
 
 export interface WidgetData {
@@ -39,17 +41,32 @@ export { DASHBOARDS_KEY };
 export function widgetKey(kind: WidgetKind, scope: DashboardScope): readonly unknown[] {
   const base = [DASHBOARDS_KEY, 'widget', kind, scope.medium, scope.mode, scope.period];
   const withPlatform = scope.platformId ? [...base, scope.platformId] : base;
-  return scope.friendId ? [...withPlatform, 'friend', scope.friendId] : withPlatform;
+  const withFriend = scope.friendId ? [...withPlatform, 'friend', scope.friendId] : withPlatform;
+  return scope.qualityShare === undefined
+    ? withFriend
+    : [...withFriend, 'share', scope.qualityShare];
 }
 
-export function useWidget<K extends WidgetKind>(kind: K, scope: DashboardScope, enabled = true) {
+/** `keepPrevious`: show the last data while a changed key loads (top-by-year's slider). */
+export function useWidget<K extends WidgetKind>(
+  kind: K,
+  scope: DashboardScope,
+  enabled = true,
+  keepPrevious = false,
+) {
   return useQuery({
     queryKey: widgetKey(kind, scope),
     queryFn: async ({ signal }) => {
+      const share = scope.qualityShare === undefined ? {} : { quality_share: scope.qualityShare };
       if (scope.friendId) {
         const friendData = await apiRequest('get', '/api/friends/{friend_id}/widgets/{kind}', {
           params: { friend_id: scope.friendId, kind },
-          query: { medium: scope.medium, period_mode: scope.mode, period: scope.period },
+          query: {
+            medium: scope.medium,
+            period_mode: scope.mode,
+            period: scope.period,
+            ...share,
+          },
           signal,
         });
         return friendData as WidgetData[K];
@@ -61,12 +78,14 @@ export function useWidget<K extends WidgetKind>(kind: K, scope: DashboardScope, 
           period_mode: scope.mode,
           period: scope.period,
           ...(scope.platformId ? { platform_id: scope.platformId } : {}),
+          ...share,
         },
         signal,
       });
       return data as WidgetData[K];
     },
     enabled,
+    ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
 }
 

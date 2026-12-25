@@ -224,4 +224,47 @@ describe('dashboard medium picker (stage 26)', () => {
     });
     expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveValue('film');
   });
+
+  it('shows ❤️ used / cap per period, red when over cap (stage 45)', async () => {
+    setup();
+    const hof = await widget('Hall of fame');
+    const periods = await within(hof).findAllByRole('region', { name: /^Favourites / });
+    const within2024 = within(periods[0] as HTMLElement).getByText(/❤️ 1 \/ 4/);
+    expect(within2024).toHaveAttribute('title', '16 played → 4 slots');
+    expect(within2024).not.toHaveClass('over-cap');
+    const over = within(periods[1] as HTMLElement).getByText(/❤️ 2 \/ 1 · over cap/);
+    expect(over).toHaveClass('over-cap');
+    expect(over).toHaveAttribute('title', '3 played → 1 slot');
+  });
+
+  it('ranks top per year by the slider share, remembered per medium (stage 45)', async () => {
+    const { calls } = setup();
+    const top = await widget('Top per release year');
+    const slider = await within(top).findByRole('slider', { name: 'Quality share of the ranking' });
+    expect(slider).toHaveValue('0.5');
+    const shareOf = () =>
+      calls
+        .filter((c) => c.path.endsWith('/top-by-year'))
+        .map((c) => new URLSearchParams(c.search).get('quality_share'));
+    expect(shareOf()).toEqual(['0.5']);
+
+    fireEvent.change(slider, { target: { value: '0.8' } });
+
+    await waitFor(() => {
+      expect(shareOf()).toEqual(['0.5', '0.8']);
+    });
+    expect(within(top).getByText('Quality 80 % · Enjoyment 20 %')).toBeVisible();
+    expect(window.localStorage.getItem('mediary.dashboards.top-share.game')).toBe('0.8');
+    expect(window.localStorage.getItem('mediary.dashboards.top-share.film')).toBeNull();
+  });
+});
+
+describe('widgetKey (stage 45)', () => {
+  it('includes the top-by-year share', () => {
+    const scope = { medium: 'game', mode: 'played', period: null } as const;
+    expect(widgetKey('top-by-year', { ...scope, qualityShare: 0.3 })).not.toEqual(
+      widgetKey('top-by-year', { ...scope, qualityShare: 0.7 }),
+    );
+    expect(widgetKey('counts', scope)).toEqual(widgetKey('counts', { ...scope }));
+  });
 });

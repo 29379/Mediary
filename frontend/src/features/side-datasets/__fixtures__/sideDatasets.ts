@@ -67,15 +67,15 @@ const BETA_ALL = summary({
 });
 
 const perspective = (key: string, group: string | null) => ({ key, group });
-const MAIN = perspective('group:Główni', 'Główni');
-const OPTIONAL = perspective('group:Opcjonalni', 'Opcjonalni');
+const MAIN = perspective('group:Main', 'Main');
+const OPTIONAL = perspective('group:Optional', 'Optional');
 const ALL = perspective('all', null);
 const POSITIONS = [0, 0.5, 1];
 
 export const STATS: SideStats = {
   rating_values: [1, 2, 3, 4, 5, 6],
-  groups: ['Główni', 'Opcjonalni'],
-  sources: ['Podstawka', 'DLC'],
+  groups: ['Main', 'Optional'],
+  sources: ['Base game', 'DLC'],
   parameters: {
     min_valid_rating: 1,
     small_sample_n: 10,
@@ -142,15 +142,15 @@ export const STATS: SideStats = {
       subject_id: ALPHA,
       all: { n: 12, slope: 1.5, r: 0.6 },
       base: { n: 8, slope: 1.1, r: 0.4 },
-      groups: { Główni: { n: 6, slope: 2, r: 0.7 }, Opcjonalni: { n: 6, slope: 0.5, r: 0.2 } },
+      groups: { Main: { n: 6, slope: 2, r: 0.7 }, Optional: { n: 6, slope: 0.5, r: 0.2 } },
     },
     {
       subject_id: BETA,
       all: { n: 4, slope: -0.5, r: -0.3 },
       base: { n: 4, slope: -0.5, r: -0.3 },
       groups: {
-        Główni: { n: 2, slope: null, r: null },
-        Opcjonalni: { n: 2, slope: null, r: null },
+        Main: { n: 2, slope: null, r: null },
+        Optional: { n: 2, slope: null, r: null },
       },
     },
   ],
@@ -218,8 +218,8 @@ export function dataset(overrides: Partial<SideDataset> = {}): SideDataset {
     visibility: 'friends',
     parameters: STATS.parameters,
     dictionary: [
-      { category: 'Main', group: 'Główni', source: 'Podstawka' },
-      { category: 'Optional', group: 'Opcjonalni', source: 'Podstawka' },
+      { category: 'Main', group: 'Main', source: 'Base game' },
+      { category: 'Optional', group: 'Optional', source: 'Base game' },
     ],
     subjects: [
       { id: ALPHA, label: 'Alpha Souls', short_label: 'AS', position: 0, entry_id: null, items: 4 },

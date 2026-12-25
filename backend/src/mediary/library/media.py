@@ -28,7 +28,10 @@ class MediumSettings(BaseModel):
     cover_ratio: Size
     cover_sizes: CoverSizes
     hof_all_time_cap: PositiveInt
-    hof_period_cap: PositiveInt
+    # ❤️ cap per PERIOD = clamp(ceil(played / step), min, max) (ADR-0020).
+    hof_period_step: PositiveInt
+    hof_period_min: PositiveInt
+    hof_period_max: PositiveInt
     # Reading speed, for converting pages to estimated hours (books only).
     pages_per_hour: PositiveFloat | None = None
     # The WORK.details key naming its makers (film directors, game developers), shown as the

@@ -11,12 +11,14 @@ from mediary.library.models import Entry
 from tests.api.test_entries import add_game, library_titles
 
 
+def set_caps(client: TestClient, all_time: int = 2, step: int = 4, low: int = 1, high: int = 10):
+    caps = {"all_time": all_time, "period_step": step, "period_min": low, "period_max": high}
+    return client.put("/api/settings", json={"title_first": "original", "hof_caps": {"game": caps}})
+
+
 def small_caps(client: TestClient, all_time: int = 2, period: int = 2) -> None:
-    body = {
-        "title_first": "original",
-        "hof_caps": {"game": {"all_time": all_time, "period": period}},
-    }
-    assert client.put("/api/settings", json=body).status_code == 200
+    """A fixed ❤️ cap: min = max = `period`."""
+    assert set_caps(client, all_time, 1, period, period).status_code == 200
 
 
 def finished_in_2024(client: TestClient, title: str) -> dict[str, Any]:
@@ -116,7 +118,9 @@ def test_period_favourites(app_client: TestClient) -> None:
     gone = app_client.delete(
         f"/api/hall-of-fame/period-favourites/{period['period_id']}/{s2['id']}"
     )
-    assert gone.json()["periods"] == []
+    # Stage 45: a PERIOD with played entries stays listed, with its cap and n.
+    [left] = gone.json()["periods"]
+    assert (left["period_name"], left["items"], left["n"], left["cap"]) == ("2024", [], 2, 1)
 
     no_period = add_game(app_client, "Undated")
     response = app_client.post(
@@ -157,3 +161,95 @@ def test_a_backlog_session_cannot_be_a_period_favourite(app_client: TestClient) 
         f"/api/sessions/{session_id}", json={"status": "in_progress", "period_id": period["id"]}
     ).raise_for_status()
     assert app_client.post("/api/hall-of-fame/period-favourites", json=body).status_code == 200
+
+
+def finished_in(client: TestClient, title: str, day: str) -> dict[str, Any]:
+    entry = add_game(client, title)
+    return client.patch(
+        f"/api/sessions/{entry['sessions'][0]['id']}",
+        json={"status": "finished", "finish_date": day},
+    ).json()
+
+
+def heart(client: TestClient, session_id: str) -> Any:
+    return client.post("/api/hall-of-fame/period-favourites", json={"session_id": session_id})
+
+
+def period_of(state: dict[str, Any], name: str) -> dict[str, Any]:
+    return next(p for p in state["periods"] if p["period_name"] == name)
+
+
+def test_the_period_cap_follows_what_was_played(app_client: TestClient) -> None:
+    """ADR-0020: cap = clamp(ceil(n / step), min, max); a shrinking cap marks OVER CAP and
+    removes nothing; a Settings change applies at once."""
+    games = [finished_in(app_client, f"G{i}", "2024-05-01") for i in range(5)]
+    state = app_client.get("/api/hall-of-fame").json()
+    assert (period_of(state, "2024")["n"], period_of(state, "2024")["cap"]) == (5, 2)
+
+    for game in games[:2]:
+        assert heart(app_client, game["sessions"][0]["id"]).status_code == 200
+    full = heart(app_client, games[2]["sessions"][0]["id"])
+    assert full.status_code == 409
+    assert (full.json()["detail"]["reason"], full.json()["detail"]["cap"]) == ("full", 2)
+    assert full.json()["detail"]["n"] == 5
+
+    # Two sessions go back to Backlog: n = 3 → cap 1, the list holds 2.
+    for game in games[3:]:
+        app_client.patch(
+            f"/api/sessions/{game['sessions'][0]['id']}",
+            json={"status": "backlog", "finish_date": None, "finish_precision": "unknown"},
+        ).raise_for_status()
+    state = app_client.get("/api/hall-of-fame").json()
+    shrunk = period_of(state, "2024")
+    assert (shrunk["n"], shrunk["cap"], shrunk["over_cap"]) == (3, 1, True)
+    assert [i["title"] for i in shrunk["items"]] == ["G0", "G1"]
+    blocked = heart(app_client, games[2]["sessions"][0]["id"])
+    assert blocked.json()["detail"]["reason"] == "over_cap"
+
+    assert set_caps(app_client, step=1).status_code == 200  # cap = n = 3 at once
+    state = app_client.get("/api/hall-of-fame").json()
+    assert (period_of(state, "2024")["cap"], period_of(state, "2024")["over_cap"]) == (3, False)
+    assert heart(app_client, games[2]["sessions"][0]["id"]).status_code == 200
+
+
+def test_a_second_session_of_an_entry_moves_its_heart(app_client: TestClient) -> None:
+    assert set_caps(app_client, step=1).status_code == 200
+    first = finished_in(app_client, "Replayed", "2024-02-01")
+    other = finished_in(app_client, "Other", "2024-03-01")
+    replay = app_client.post(f"/api/entries/{first['id']}/sessions", json={}).json()
+    replay_id = replay["sessions"][-1]["id"]
+    app_client.patch(
+        f"/api/sessions/{replay_id}", json={"status": "finished", "finish_date": "2024-09-01"}
+    ).raise_for_status()
+    assert heart(app_client, other["sessions"][0]["id"]).status_code == 200
+    assert heart(app_client, first["sessions"][0]["id"]).status_code == 200
+
+    moved = heart(app_client, replay_id)
+    assert moved.status_code == 200
+    period = period_of(moved.json(), "2024")
+    assert [(i["title"], i["session_id"], i["position"]) for i in period["items"]] == [
+        ("Other", other["sessions"][0]["id"], 0),
+        ("Replayed", replay_id, 1),
+    ]
+    assert period["n"] == 2  # the replay counts once
+
+
+def test_settings_validate_the_period_caps(app_client: TestClient) -> None:
+    assert set_caps(app_client, step=0).status_code == 422
+    assert set_caps(app_client, low=0).status_code == 422
+    assert set_caps(app_client, low=5, high=4).status_code == 422
+    assert set_caps(app_client, low=4, high=4).status_code == 200
+
+
+def test_an_old_fixed_period_cap_is_ignored(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """A Settings override from before stage 45 ({all_time, period}) keeps its 🏆 cap and
+    takes the media.toml ❤️ defaults."""
+    from mediary.preferences.models import AppSetting
+
+    with sessions.begin() as db:
+        value = {"title_first": "original", "hof_caps": {"game": {"all_time": 5, "period": 3}}}
+        db.add(AppSetting(key="preferences", value=value))
+    caps = app_client.get("/api/settings").json()["hof_caps"]["game"]
+    assert caps == {"all_time": 5, "period_step": 4, "period_min": 1, "period_max": 10}

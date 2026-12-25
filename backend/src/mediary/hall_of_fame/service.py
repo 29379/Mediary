@@ -5,9 +5,9 @@ only flush.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
@@ -18,8 +18,8 @@ from mediary.hall_of_fame.rules import (
     is_over_cap,
     remove_and_renumber,
 )
-from mediary.library.enums import Medium
-from mediary.library.models import Entry, EntrySession, Period
+from mediary.library.enums import Medium, Status
+from mediary.library.models import Entry, EntrySession, Period, Work
 
 
 class NotInListError(LookupError):
@@ -59,6 +59,28 @@ def period_items(
     if period_id is not None:
         query = query.where(PeriodFavourite.period_id == period_id)
     return list(db.scalars(query))
+
+
+def played_counts(db: Session, medium: Medium) -> Mapping[uuid.UUID, int]:
+    """n per PERIOD for the ❤️ cap (ADR-0020): the distinct ENTRIES of the MEDIUM with a played
+    (not Backlog) SESSION in it. Dropped counts; replays in one PERIOD count once. One query."""
+    rows = db.execute(
+        select(EntrySession.period_id, func.count(distinct(EntrySession.entry_id)))
+        .join(Entry, Entry.id == EntrySession.entry_id)
+        .join(Work, Work.id == Entry.work_id)
+        .where(
+            Work.medium == medium,
+            EntrySession.status != Status.BACKLOG,
+            EntrySession.period_id.is_not(None),
+        )
+        .group_by(EntrySession.period_id)
+    )
+    return {period_id: count for period_id, count in rows if period_id is not None}
+
+
+def played_count(db: Session, medium: Medium, period_id: uuid.UUID) -> int:
+    """n of one PERIOD (see `played_counts`)."""
+    return played_counts(db, medium).get(period_id, 0)
 
 
 def renumber_all_time(db: Session, medium: Medium) -> None:
@@ -120,7 +142,9 @@ def add_favourite(
     ensure_played(session)
     medium = session.entry.work.medium
     items = period_items(db, medium, period.id)
-    if replace is not None and not any(item.session_id == session.id for item in items):
+    # A session already on the list, or one whose ENTRY is (the ❤️ moves), needs no slot.
+    on_list = any(item.session.entry_id == session.entry_id for item in items)
+    if replace is not None and not on_list:
         removed = next((item for item in items if item.session_id == replace), None)
         if removed is None:
             raise NotInListError("the session to replace is not among the favourites")

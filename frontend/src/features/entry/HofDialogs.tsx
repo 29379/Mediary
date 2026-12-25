@@ -1,9 +1,10 @@
 import { useState } from 'react';
 
-import type { HofItemOut, Medium } from '../../shared/api/client.ts';
+import type { HofConflict, HofItemOut, Medium } from '../../shared/api/client.ts';
+import { slotsTitle } from '../settings/hofCaps.ts';
 import { Dialog } from './Dialog.tsx';
 import { useHallOfFame, type HofPrompt } from './entryApi.ts';
-import { targetList, trimNeeded, type HofTarget } from './hof.ts';
+import { trimNeeded, type HofTarget } from './hof.ts';
 
 /** The id a removal needs: the entry for 🏆, the session for ❤️. */
 function itemId(target: HofTarget, item: HofItemOut): string {
@@ -31,6 +32,7 @@ function FullDialog({
   return (
     <Dialog title={`${capitalise(listName(target, null))} is full`} onClose={onCancel}>
       <p>{conflict.message}</p>
+      <CapLine conflict={conflict} />
       <p>Choose the one to remove:</p>
       <ul className="dialog-choices">
         {conflict.candidates.map((item) => {
@@ -73,6 +75,20 @@ function FullDialog({
   );
 }
 
+/** "❤️ 4 / 4 · 16 played → 4 slots" (stage 45: a PERIOD's cap follows what was played). */
+function CapLine({ conflict }: { conflict: HofConflict }) {
+  const used = conflict.candidates.length;
+  const prefix = conflict.n === null || conflict.n === undefined ? '🏆' : '❤️';
+  return (
+    <p className="muted">
+      {prefix} {used} / {conflict.cap}
+      {conflict.n !== null &&
+        conflict.n !== undefined &&
+        ` · ${slotsTitle(conflict.n, conflict.cap)}`}
+    </p>
+  );
+}
+
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -94,13 +110,12 @@ function TrimDialog({
   const [selected, setSelected] = useState<readonly string[]>([]);
   const hof = useHallOfFame(medium, true);
   const { target, conflict } = prompt;
-  const list = hof.data ? targetList(hof.data, target) : null;
   const periodName =
     target.kind === 'period'
       ? (hof.data?.periods.find((period) => period.period_id === target.periodId)?.period_name ??
         null)
       : null;
-  const need = list ? trimNeeded(conflict.candidates.length, list.cap) : null;
+  const need = trimNeeded(conflict.candidates.length, conflict.cap);
   const toggle = (id: string) => {
     setSelected((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
   };
@@ -110,14 +125,11 @@ function TrimDialog({
       onClose={onCancel}
     >
       <p>{conflict.message}</p>
-      {need === null ? (
-        <p className="muted">Loading the list…</p>
-      ) : (
-        <p>
-          It holds {conflict.candidates.length} of {list?.cap}. Remove at least {need} to bring it
-          back within the cap.
-        </p>
-      )}
+      <CapLine conflict={conflict} />
+      <p>
+        It holds {conflict.candidates.length} of {conflict.cap}. Remove at least {need} to bring it
+        back within the cap.
+      </p>
       <ul className="dialog-choices">
         {conflict.candidates.map((item) => {
           const id = itemId(target, item);
@@ -141,7 +153,7 @@ function TrimDialog({
         <button
           type="button"
           className="primary"
-          disabled={need === null || selected.length < need || selected.length === 0 || pending}
+          disabled={selected.length < need || selected.length === 0 || pending}
           onClick={() => {
             onTrim(selected);
           }}

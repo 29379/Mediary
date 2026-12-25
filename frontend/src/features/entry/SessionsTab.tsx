@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type {
   EntryOut,
+  PeriodListOut,
   PeriodOut,
   PlatformOut,
   SessionIn,
@@ -11,6 +12,7 @@ import type {
 import { REPLAY_NOUN, STATUS_LABELS, formatNumber } from '../library/index.ts';
 import { formatPreciseDate } from './dates.ts';
 import { HalfStarInput, StarsDisplay } from './HalfStarInput.tsx';
+import { slotsTitle } from '../settings/hofCaps.ts';
 import type { HofTarget } from './hof.ts';
 import { PreciseDateInput } from './PreciseDateInput.tsx';
 import {
@@ -27,7 +29,24 @@ export interface SessionActions {
   readonly add: () => void;
   readonly remove: (session: SessionOut) => void;
   readonly toggleFavourite: (target: HofTarget, isFavourite: boolean) => void;
+  /** A PERIOD's ❤️ list with its cap (stage 45), once the HALL OF FAME has loaded. */
+  readonly slots?: (periodId: string) => PeriodSlots | null;
   readonly pending: boolean;
+}
+
+export type PeriodSlots = Pick<PeriodListOut, 'items' | 'cap' | 'n' | 'over_cap'>;
+
+/** "❤️ 3 / 4" next to the toggle; red when OVER CAP; hover: "16 played → 4 slots". */
+function SlotCount({ slots }: { slots: PeriodSlots }) {
+  return (
+    <span
+      className={slots.over_cap ? 'hof-slots over-cap' : 'hof-slots muted'}
+      title={slotsTitle(slots.n, slots.cap)}
+    >
+      ❤️ {slots.items.length} / {slots.cap}
+      {slots.over_cap && ' · over cap'}
+    </span>
+  );
 }
 
 const STATUSES = Object.keys(STATUS_LABELS) as Status[];
@@ -271,6 +290,7 @@ function SessionCard({
   const periodId = session.period_id;
   const isFavourite = periodId !== null && session.favourite_in.includes(periodId);
   const notPlayed = session.status === 'backlog';
+  const slots = periodId === null ? null : (actions.slots?.(periodId) ?? null);
   return (
     <li className="session-card" aria-label={`Session ${String(number)}`}>
       <div className="session-head">
@@ -355,6 +375,7 @@ function SessionCard({
             >
               {isFavourite ? '❤️ Period favourite' : '♡ Add to period favourites'}
             </button>
+            {slots && <SlotCount slots={slots} />}
             <button
               type="button"
               className="danger"

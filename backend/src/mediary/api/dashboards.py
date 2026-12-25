@@ -1,6 +1,8 @@
 """Preset DASHBOARD widget data and YEAR IN REVIEW (thin; logic in mediary.dashboards)."""
 
 import uuid
+from collections import Counter
+from dataclasses import dataclass
 from datetime import date
 from typing import Annotated, Literal
 
@@ -16,7 +18,10 @@ from mediary.dashboards.queries import Item, PeriodMode, Scope, UnknownPeriodErr
 from mediary.dashboards.saved import WidgetConfig, WidgetKind
 from mediary.dashboards.settings import load_dashboard_settings
 from mediary.dashboards.year_in_review import year_in_review
+from mediary.hall_of_fame import service as hof_service
+from mediary.hall_of_fame.rules import is_over_cap
 from mediary.library.enums import Medium, Status
+from mediary.preferences.service import hof_caps, load_preferences, period_cap_for
 from mediary.sorting.policy import HofTier
 
 router = APIRouter(prefix="/api/dashboards", tags=["dashboards"])
@@ -79,6 +84,19 @@ class PeriodFavouritesOut(BaseModel):
     period_id: uuid.UUID
     period_name: str
     items: list[ItemOut]
+    # My own lists only (None on a friend's dashboard): ❤️ rows on the PERIOD's list (not the
+    # 🏆 entries shown with them), its cap, the played entries that set it (ADR-0020).
+    used: int | None = None
+    cap: int | None = None
+    n: int | None = None
+    over_cap: bool = False
+
+
+@dataclass(frozen=True)
+class PeriodCap:
+    used: int
+    cap: int
+    n: int
 
 
 class HallOfFameOut(WidgetBase):
@@ -96,8 +114,19 @@ class YearTopOut(BaseModel):
 class TopByYearOut(WidgetBase):
     kind: Literal["top-by-year"] = "top-by-year"
     n: int
+    quality_share: float  # s of the blend quality * s + enjoyment * (1 - s)
     years: list[YearTopOut]
 
+
+QualityShare = Annotated[
+    float | None,
+    Query(
+        ge=0,
+        le=1,
+        description="top-by-year: the quality share s of the ranking's blend "
+        "quality * s + enjoyment * (1 - s); default from dashboards.toml",
+    ),
+]
 
 WidgetOut = Annotated[
     CountsOut | DistributionsOut | ScatterOut | HallOfFameOut | TopByYearOut,
@@ -169,7 +198,43 @@ def _check_platform(db: Db, medium: Medium, platform_id: uuid.UUID) -> None:
         raise HTTPException(422, str(error).removeprefix("widget 1: ")) from error
 
 
-def _widget(kind: WidgetKind, facts: Facts, scope: Scope, base: WidgetBase, n: int) -> WidgetOut:
+def period_caps(db: Db, medium: Medium) -> dict[uuid.UUID, PeriodCap]:
+    """Each PERIOD's ❤️ count, cap and played entries (the whole library, not a PLATFORM's)."""
+    caps = hof_caps(load_preferences(db), medium)
+    played = hof_service.played_counts(db, medium)
+    used = Counter(favourite.period_id for favourite in hof_service.period_items(db, medium))
+    return {
+        period_id: PeriodCap(used[period_id], period_cap_for(caps, count), count)
+        for period_id in set(played) | set(used)
+        for count in [played.get(period_id, 0)]
+    }
+
+
+def _period_group(
+    group: queries.PeriodFavourites, caps: dict[uuid.UUID, PeriodCap] | None
+) -> PeriodFavouritesOut:
+    found = None if caps is None else caps.get(group.period_id)
+    return PeriodFavouritesOut(
+        period_id=group.period_id,
+        period_name=group.period_name,
+        items=_items(group.items),
+        used=None if found is None else found.used,
+        cap=None if found is None else found.cap,
+        n=None if found is None else found.n,
+        over_cap=found is not None and is_over_cap(found.used, found.cap),
+    )
+
+
+def _widget(
+    kind: WidgetKind,
+    facts: Facts,
+    scope: Scope,
+    base: WidgetBase,
+    n: int,
+    quality_share: float,
+    caps: dict[uuid.UUID, PeriodCap] | None = None,
+) -> WidgetOut:
+    """`caps`: my own ❤️ caps per PERIOD for the hall-of-fame widget (None for a friend)."""
     common = base.model_dump()
     match kind:
         case WidgetKind.COUNTS:
@@ -198,21 +263,14 @@ def _widget(kind: WidgetKind, facts: Facts, scope: Scope, base: WidgetBase, n: i
                 **common,
                 all_time=_items(tables.all_time),
                 favourites=_items(tables.favourites),
-                favourites_by_period=[
-                    PeriodFavouritesOut(
-                        period_id=group.period_id,
-                        period_name=group.period_name,
-                        items=_items(group.items),
-                    )
-                    for group in tables.by_period
-                ],
+                favourites_by_period=[_period_group(group, caps) for group in tables.by_period],
             )
         case WidgetKind.TOP_BY_YEAR:
             years = [
                 YearTopOut(year=top.year, items=_items(top.items))
-                for top in queries.top_by_year(facts, scope, n)
+                for top in queries.top_by_year(facts, scope, n, quality_share)
             ]
-            return TopByYearOut(**common, n=n, years=years)
+            return TopByYearOut(**common, n=n, quality_share=quality_share, years=years)
 
 
 @router.get(
@@ -229,6 +287,7 @@ def get_widget(
         Query(description="played: a PERIOD id or name; release: a release year. None = all"),
     ] = None,
     n: Annotated[int | None, Query(ge=1, description="top-by-year: entries per year")] = None,
+    quality_share: QualityShare = None,
     platform_id: Annotated[
         uuid.UUID | None,
         Query(
@@ -248,7 +307,11 @@ def get_widget(
     base = WidgetBase(
         medium=medium, platform_id=platform_id, period_mode=period_mode, period=scope.label
     )
-    return _widget(kind, facts, scope, base, min(n or settings.top_n, settings.max_top_n))
+    caps = period_caps(db, medium) if kind is WidgetKind.HALL_OF_FAME else None
+    share = settings.top_quality_share if quality_share is None else quality_share
+    return _widget(
+        kind, facts, scope, base, min(n or settings.top_n, settings.max_top_n), share, caps
+    )
 
 
 @router.get("/year-in-review/{period}", responses={404: {"description": "unknown period"}})

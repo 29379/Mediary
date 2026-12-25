@@ -129,6 +129,10 @@ export function hallOfFameOut(mode: PeriodMode, period: string | null = null): H
         period_id: 'p-2024',
         period_name: '2024',
         items: [{ ...SEKIRO, period_name: '2024' }],
+        used: 1,
+        cap: 4,
+        n: 16,
+        over_cap: false,
       },
       {
         period_id: 'p-2025',
@@ -137,6 +141,10 @@ export function hallOfFameOut(mode: PeriodMode, period: string | null = null): H
           { ...OUTER_WILDS, period_name: '2025' },
           { ...NOITA, tier: 'period', period_name: '2025' },
         ],
+        used: 2,
+        cap: 1,
+        n: 3,
+        over_cap: true,
       },
     ],
   };
@@ -147,6 +155,7 @@ export function topByYearOut(mode: PeriodMode, period: string | null = null): To
     ...base(mode, period),
     kind: 'top-by-year',
     n: 5,
+    quality_share: 0.5,
     years: [
       { year: 2019, items: [OUTER_WILDS, SEKIRO, NOITA] },
       {

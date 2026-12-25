@@ -14,7 +14,9 @@ creator_detail = "developers"
 cover_ratio = [4, 3]
 cover_sizes = { full = [960, 720], tile = [240, 180], thumb = [120, 90] }
 hof_all_time_cap = 10
-hof_period_cap = 10
+hof_period_step = 4
+hof_period_min = 1
+hof_period_max = 10
 
 [book]
 length_unit = "pages"
@@ -24,7 +26,9 @@ search_with_creator = true              # Open Library's search.json q takes "au
 cover_ratio = [2, 3]
 cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
 hof_all_time_cap = 10
-hof_period_cap = 10
+hof_period_step = 4
+hof_period_min = 1
+hof_period_max = 10
 
 [film]
 length_unit = "minutes"
@@ -32,7 +36,9 @@ creator_detail = "directors"
 cover_ratio = [2, 3]
 cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
 hof_all_time_cap = 10
-hof_period_cap = 10
+hof_period_step = 4
+hof_period_min = 1
+hof_period_max = 10
 
 # Length = episodes x episode runtime (minutes); PROGRESS = episodes watched.
 [tv]
@@ -44,7 +50,9 @@ progress_unit = "episodes"
 cover_ratio = [2, 3]
 cover_sizes = { full = [720, 1080], tile = [160, 240], thumb = [80, 120] }
 hof_all_time_cap = 10
-hof_period_cap = 10
+hof_period_step = 4
+hof_period_min = 1
+hof_period_max = 10
 
 [album]
 length_unit = "minutes"
@@ -54,4 +62,6 @@ parts_detail = "tracks"
 cover_ratio = [1, 1]
 cover_sizes = { full = [1000, 1000], tile = [240, 240], thumb = [120, 120] }
 hof_all_time_cap = 10
-hof_period_cap = 10
+hof_period_step = 4
+hof_period_min = 1
+hof_period_max = 10

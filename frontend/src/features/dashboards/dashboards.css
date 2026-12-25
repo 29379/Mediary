@@ -98,6 +98,36 @@
   display: inline;
 }
 
+/* "❤️ used / cap" after a period heading (stage 45). */
+.dash-slots {
+  margin-left: 8px;
+  font-size: 0.85rem;
+}
+
+.dash-slots.over-cap {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Top per release year: the quality ↔ enjoyment slider, full width under the title. */
+.dash-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+
+.dash-share input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.dash-share output {
+  flex-basis: 100%;
+}
+
 .dash-years {
   display: grid;
   gap: 8px;

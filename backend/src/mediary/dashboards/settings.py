@@ -4,7 +4,7 @@ import tomllib
 from functools import cache
 from importlib import resources
 
-from pydantic import BaseModel, ConfigDict, PositiveInt
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
 
 class YearInReviewSettings(BaseModel):
@@ -19,6 +19,8 @@ class DashboardSettings(BaseModel):
 
     top_n: PositiveInt
     max_top_n: PositiveInt
+    # Top-N per release year: the quality share s of the blend when the widget sends none.
+    top_quality_share: float = Field(ge=0, le=1)
     year_in_review: YearInReviewSettings
 
 

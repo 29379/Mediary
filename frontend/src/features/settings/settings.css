@@ -113,3 +113,29 @@
   flex-wrap: wrap;
   margin: 12px 0;
 }
+
+/* Hall of fame caps (stage 45). */
+.hof-caps {
+  margin-top: 24px;
+  max-width: 720px;
+}
+
+.hof-caps-table {
+  border-collapse: collapse;
+}
+
+.hof-caps-table th,
+.hof-caps-table td {
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.hof-caps-table input {
+  width: 5em;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 6px;
+}

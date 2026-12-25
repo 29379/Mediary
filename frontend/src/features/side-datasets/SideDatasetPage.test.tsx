@@ -76,17 +76,17 @@ describe('SideDatasetPage panel', () => {
       .getAllByRole('heading', { level: 3 })
       .map((h) => h.textContent);
     expect(titles).toEqual([
-      '1. Mean and median: Główni',
-      '2. Mean and median: Opcjonalni',
+      '1. Mean and median: Main',
+      '2. Mean and median: Optional',
       '3. Mean and median: All',
-      '4. Rating distribution: Główni',
-      '5. Rating distribution: Opcjonalni',
+      '4. Rating distribution: Main',
+      '5. Rating distribution: Optional',
       '6. Rating distribution: All',
       '7. Standard deviation',
-      '8. Główni − Opcjonalni',
-      '9. DLC − Podstawka',
-      '10. Progression: Główni',
-      '11. Progression: Opcjonalni',
+      '8. Main − Optional',
+      '9. DLC − Base game',
+      '10. Progression: Main',
+      '11. Progression: Optional',
       '12. Progression: All',
       '13. Trend slope',
     ]);
@@ -123,14 +123,12 @@ describe('SideDatasetPage panel', () => {
     const api = renderAt(`/side-datasets/${DATASET_ID}`);
     const explorer = await screen.findByRole('region', { name: '14. Explorer' });
     fireEvent.change(within(explorer).getByLabelText('Perspective'), {
-      target: { value: 'group:Główni' },
+      target: { value: 'group:Main' },
     });
     await waitFor(() => {
-      expect(
-        api.calls.some(
-          (c) => c.search === `?subject=${ALPHA}&perspective=group%3AG%C5%82%C3%B3wni`,
-        ),
-      ).toBe(true);
+      expect(api.calls.some((c) => c.search === `?subject=${ALPHA}&perspective=group%3AMain`)).toBe(
+        true,
+      );
     });
   });
 });
@@ -257,8 +255,8 @@ describe('SideDatasetPage data editor', () => {
     const [post, dict, params] = writes(api.calls);
     expect(post?.body).toEqual({ name: 'New Boss', category: 'Main', rating: 5, note: null });
     expect(dict?.body).toEqual([
-      { category: 'Main', group: 'Główni', source: 'Podstawka' },
-      { category: 'Optional', group: 'Side', source: 'Podstawka' },
+      { category: 'Main', group: 'Main', source: 'Base game' },
+      { category: 'Optional', group: 'Side', source: 'Base game' },
     ]);
     expect(params?.body).toMatchObject({ small_sample_n: 8, window_half_width: 0.15 });
   });

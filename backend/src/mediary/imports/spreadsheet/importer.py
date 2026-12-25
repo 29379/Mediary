@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from mediary.covers.storage import CoverStore
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.hall_of_fame.rules import add_period_favourite, add_to_all_time, is_over_cap
+from mediary.hall_of_fame.service import played_counts
 from mediary.imports.links import ImportLink, load_links
 from mediary.imports.report import ImportReport
 from mediary.imports.spreadsheet.covers import import_covers
@@ -35,7 +36,6 @@ from mediary.imports.spreadsheet.mapper import (
 from mediary.imports.spreadsheet.reader import open_workbook
 from mediary.library import locks
 from mediary.library.enums import DatePrecision, Medium, PeriodKind, Status
-from mediary.library.media import load_media_settings
 from mediary.library.models import Entry, EntrySession, ImportedScore, Period, Platform, Work
 from mediary.library.period_settings import load_period_settings
 from mediary.library.rules import (
@@ -47,6 +47,7 @@ from mediary.library.rules import (
     stars_to_rating,
 )
 from mediary.library.service import prune_empty_yearly_periods
+from mediary.preferences.service import hof_caps, load_preferences, period_cap_for
 
 IMPORTER = "spreadsheet"
 MEDIUM = Medium.GAME
@@ -109,9 +110,8 @@ class _Import:
         self.platforms = {platform.name: platform for platform in db.scalars(select(Platform))}
         self.sheet_periods: dict[str, Period] = {}
         self.spread: dict[str, int] = {}  # source_key → year, for `years` sheets
-        settings = load_media_settings()[MEDIUM]
-        self.all_time_cap = settings.hof_all_time_cap
-        self.period_cap = settings.hof_period_cap
+        self.caps = hof_caps(load_preferences(db), MEDIUM)
+        self.all_time_cap = self.caps.all_time
         self.all_time = list(
             db.scalars(
                 select(AllTimeItem)
@@ -299,20 +299,27 @@ class _Import:
         return True
 
     def add_favourite(self, period: Period, session: EntrySession) -> bool:
+        """The cap isn't checked here (imports may go over it); `report_over_cap` names the
+        PERIODS over their calculated cap once every session is placed. Another session of
+        the same ENTRY already on the list hands its ❤️ over (one per ENTRY per PERIOD)."""
         items = self.favourites[period]
-        item = add_period_favourite(items, period, session, self.period_cap, allow_over_cap=True)
-        if item in items:
+        if any(item.session is session for item in items):
             return False
-        self.db.add(item)
-        items.append(item)
+        item = add_period_favourite(items, period, session, 1, allow_over_cap=True)
+        if item not in items:
+            self.db.add(item)
+            items.append(item)
         return True
 
     def report_over_cap(self) -> None:
         if is_over_cap(len(self.all_time), self.all_time_cap):
             self.report.add_over_cap(f"🏆 {MEDIUM}", len(self.all_time), self.all_time_cap)
+        self.db.flush()
+        played = played_counts(self.db, MEDIUM)
         for period, items in self.favourites.items():
-            if is_over_cap(len(items), self.period_cap):
-                self.report.add_over_cap(f"❤️ {period.name} {MEDIUM}", len(items), self.period_cap)
+            cap = period_cap_for(self.caps, played.get(period.id, 0))
+            if is_over_cap(len(items), cap):
+                self.report.add_over_cap(f"❤️ {period.name} {MEDIUM}", len(items), cap)
 
 
 def import_spreadsheet(

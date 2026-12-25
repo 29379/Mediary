@@ -22,6 +22,7 @@ import {
   useDeleteEntry,
   useEntry,
   useEntryWrite,
+  useHallOfFame,
   useHofActions,
   usePeriods,
   usePlatforms,
@@ -63,6 +64,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   const platforms = useMemo(() => platformsForEntry(allPlatforms, entry), [allPlatforms, entry]);
   const write = useEntryWrite(entry.id);
   const hof = useHofActions(entry);
+  const hofLists = useHallOfFame(entry.work.medium, true).data;
   const deletion = useDeleteEntry(entry);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [merging, setMerging] = useState(false);
@@ -140,6 +142,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
         hof.addTo(target);
       }
     },
+    slots: (periodId) => hofLists?.periods.find((p) => p.period_id === periodId) ?? null,
     pending,
   };
 

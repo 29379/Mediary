@@ -34,7 +34,12 @@ def test_real_spreadsheet(sessions: sessionmaker[Session]) -> None:
     }
     assert report.counts["merged works"] == 10
     assert report.counts["works created"] == 242  # 253 rows, 11 of them extra sessions
-    assert [(o.list_name, o.count) for o in report.over_cap] == [("❤️ Childhood game", 12)]
+    # Stage 45: caps follow what was played in each PERIOD (step 4, min 1, max 10).
+    assert [(o.list_name, o.count, o.cap) for o in report.over_cap] == [
+        ("❤️ Childhood game", 12, 10),
+        ("❤️ 2024 game", 2, 1),
+        ("❤️ 2025 game", 5, 4),
+    ]
     assert report.warnings == []
 
     again = run_import(sessions, REAL_SPREADSHEET, dry_run=False)

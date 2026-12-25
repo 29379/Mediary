@@ -771,3 +771,122 @@ def test_0016_platforms_imply_formats_and_either_lines(
     assert either == ["digital", "physical"]
     command.upgrade(alembic_config, "head")
     engine.dispose()
+
+
+def test_0022_keeps_one_favourite_per_entry_and_period(
+    alembic_config: Config, engine: Engine
+) -> None:
+    """Stage 45: duplicates merge into the latest session's row at the lowest position."""
+    from sqlalchemy import text
+
+    stamp = "'2026-01-01', '2026-01-01'"
+    command.upgrade(alembic_config, "0021")
+    with engine.begin() as connection:
+        run = connection.execute
+        run(
+            text(
+                "INSERT INTO periods (id, name, kind, created_at, updated_at)"
+                f" VALUES (:id, '2024', 'yearly', {stamp})"
+            ),
+            {"id": "e" * 32},
+        )
+        # Entry a: sessions a1 (pos 0) and a2 (pos 2); entry b: b1 (pos 1); c: c1 (pos 3).
+        sessions = [("a", 1, 0), ("a", 2, 2), ("b", 1, 1), ("c", 1, 3)]
+        for letter in "abc":
+            run(
+                text(
+                    "INSERT INTO works (id, medium, original_title, release_precision, details,"
+                    f" created_at, updated_at) VALUES (:id, 'game', :title, 'unknown', '{{}}',"
+                    f" {stamp})"
+                ),
+                {"id": letter * 32, "title": f"Game {letter}"},
+            )
+            run(
+                text(
+                    "INSERT INTO entries (id, work_id, custom_fields, hidden_from_friends,"
+                    f" created_at, updated_at) VALUES (:id, :id, '{{}}', 0, {stamp})"
+                ),
+                {"id": letter * 32},
+            )
+        for letter, sequence, position in sessions:
+            session_id = f"{letter}{sequence}".ljust(32, "0")
+            run(
+                text(
+                    "INSERT INTO sessions (id, entry_id, sequence, status, start_precision,"
+                    " finish_precision, period_id, unsplit, created_at, updated_at) VALUES"
+                    f" (:id, :entry, :seq, 'finished', 'unknown', 'unknown', :period, 0, {stamp})"
+                ),
+                {"id": session_id, "entry": letter * 32, "seq": sequence, "period": "e" * 32},
+            )
+            run(
+                text(
+                    "INSERT INTO hof_period_favourites (id, period_id, medium, session_id,"
+                    f" position, created_at, updated_at) VALUES (:id, :period, 'game', :sid,"
+                    f" :position, {stamp})"
+                ),
+                {
+                    "id": f"f{letter}{sequence}".ljust(32, "0"),
+                    "period": "e" * 32,
+                    "sid": session_id,
+                    "position": position,
+                },
+            )
+
+    command.upgrade(alembic_config, "0022")
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text(
+                "SELECT substr(session_id, 1, 2), position FROM hof_period_favourites"
+                " ORDER BY position"
+            )
+        ).all()
+    assert [tuple(row) for row in rows] == [("a2", 0), ("b1", 1), ("c1", 2)]
+    command.downgrade(alembic_config, "0021")  # data only: nothing to restore
+    engine.dispose()
+
+
+def test_0023_boss_labels_in_english_and_back(alembic_config: Config, engine: Engine) -> None:
+    from sqlalchemy import text
+
+    stamp = "'2026-01-01', '2026-01-01'"
+    command.upgrade(alembic_config, "0022")
+    rows = [("Main", "Główni", "Podstawka"), ("DLC - Optional", "Opcjonalni", "DLC")]
+    rows += [("Other", "Poboczni", "Inne")]
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO side_datasets (id, name, rating_min, rating_max, zero_unrated,"
+                f" visibility, parameters, created_at, updated_at) VALUES (:id, 'Bosses', 1, 6,"
+                f" 1, 'private', '{{}}', {stamp})"
+            ),
+            {"id": "d" * 32},
+        )
+        for position, (category, group, source) in enumerate(rows):
+            connection.execute(
+                text(
+                    'INSERT INTO side_dictionary (id, dataset_id, category, "group", source,'
+                    f" position, created_at, updated_at) VALUES (:id, :ds, :category, :group,"
+                    f" :source, :position, {stamp})"
+                ),
+                {
+                    "id": str(position) * 32,
+                    "ds": "d" * 32,
+                    "category": category,
+                    "group": group,
+                    "source": source,
+                    "position": position,
+                },
+            )
+
+    def labels() -> list[tuple[str, str]]:
+        with engine.connect() as connection:
+            found = connection.execute(
+                text('SELECT "group", source FROM side_dictionary ORDER BY position')
+            ).all()
+        return [(group, source) for group, source in found]
+
+    command.upgrade(alembic_config, "0023")
+    assert labels() == [("Main", "Base game"), ("Optional", "DLC"), ("Poboczni", "Inne")]
+    command.downgrade(alembic_config, "0022")
+    assert labels() == [("Główni", "Podstawka"), ("Opcjonalni", "DLC"), ("Poboczni", "Inne")]
+    engine.dispose()

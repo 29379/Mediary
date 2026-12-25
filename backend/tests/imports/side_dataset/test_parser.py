@@ -21,11 +21,12 @@ def test_workbook_items_dictionary_subjects_parameters(make_bosses: MakeBosses) 
     assert parsed.items[2].image_path == "img/b1.png"
     assert parsed.items[0].location == "FS Bosses - Database!2"
     # The note row (category only) is not a dictionary row; Chalice → the Optional group.
+    # Stage 45: the sheet's Polish group / source labels are stored in English.
     assert [(c.category, c.group, c.source) for c in parsed.dictionary] == [
-        ("Main", "Główni", "Podstawka"),
-        ("Optional", "Opcjonalni", "Podstawka"),
-        ("DLC - Main", "Główni", "DLC"),
-        ("Chalice Dungeons", "Opcjonalni", "Podstawka"),
+        ("Main", "Main", "Base game"),
+        ("Optional", "Optional", "Base game"),
+        ("DLC - Main", "Main", "DLC"),
+        ("Chalice Dungeons", "Optional", "Base game"),
     ]
     # Slots in sheet order, including a slot with no items yet.
     assert [(s.label, s.short_label) for s in parsed.subjects] == [
@@ -123,3 +124,14 @@ def test_csv_quoted_field_with_a_line_break(tmp_path: Path) -> None:
 
     assert [(i.name, i.rating) for i in parsed.items] == [("Two-line boss", 4), ("Next", 5)]
     assert [i.location for i in parsed.items] == ["bosses.csv:2", "bosses.csv:4"]
+
+
+def test_an_unknown_dictionary_label_is_kept(make_bosses: MakeBosses) -> None:
+    dictionary = [list(row) for row in DICTIONARY]
+    dictionary[2][1] = "Poboczni"  # no translation for it
+    parsed = parse_file(make_bosses(dictionary=dictionary))
+
+    assert [(c.category, c.group) for c in parsed.dictionary][:2] == [
+        ("Main", "Main"),
+        ("Optional", "Poboczni"),
+    ]

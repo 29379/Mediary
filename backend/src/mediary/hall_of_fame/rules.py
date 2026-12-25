@@ -2,8 +2,11 @@
 
 Each function gets the current items of one list: one MEDIUM's ALL-TIME LIST, or one
 (PERIOD, MEDIUM) pair's PERIOD FAVOURITES.
+
+A PERIOD's ❤️ cap grows with what was played in it (ADR-0020): `period_cap`.
 """
 
+import math
 from collections.abc import Sequence
 
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
@@ -32,6 +35,12 @@ def ensure_played(session: EntrySession) -> None:
         raise NotPlayedError(
             "only an in progress, paused, finished or dropped session can be a period favourite"
         )
+
+
+def period_cap(played: int, step: int, minimum: int, maximum: int) -> int:
+    """A PERIOD's ❤️ cap: ceil(played / step), kept within [minimum, maximum]. `played` is the
+    number of distinct ENTRIES of the MEDIUM with a played SESSION in the PERIOD."""
+    return max(minimum, min(maximum, math.ceil(played / step)))
 
 
 def is_over_cap(count: int, cap: int) -> bool:
@@ -65,10 +74,17 @@ def add_period_favourite(
     *,
     allow_over_cap: bool = False,
 ) -> PeriodFavourite:
-    """Add `session` at the end of the PERIOD's favourites. Imports pass `allow_over_cap`."""
+    """Add `session` at the end of the PERIOD's favourites. Imports pass `allow_over_cap`.
+
+    One ❤️ per ENTRY per PERIOD: when another SESSION of the same ENTRY is already on the list,
+    its row moves to `session` (same position, no new slot) and is returned."""
     existing = next((item for item in items if item.session is session), None)
     if existing is not None:
         return existing
+    sibling = next((item for item in items if item.session.entry is session.entry), None)
+    if sibling is not None:
+        sibling.session = session
+        return sibling
     if not allow_over_cap:
         ensure_can_add(items, cap)
     return PeriodFavourite(

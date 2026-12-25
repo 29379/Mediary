@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { apiGet, apiRequest, type Preferences, type TitleFirst } from '../../shared/api/client.ts';
 import { allCredits } from '../entry/credits.ts';
 import { DataSafety } from './DataSafety.tsx';
+import { HofCapsForm } from './HofCapsForm.tsx';
 import './settings.css';
 
 const SETTINGS_KEY = ['settings'] as const;
@@ -52,8 +53,8 @@ function Credits() {
   );
 }
 
-/** Settings (README §11): which title is shown first and sorted by, the Platforms page, data
- * safety, credits. */
+/** Settings (README §11): which title is shown first and sorted by, the HALL OF FAME caps, the
+ * Platforms page, data safety, credits. */
 export function SettingsPage() {
   const settings = useSettings();
   const save = useSaveSettings();
@@ -90,6 +91,16 @@ export function SettingsPage() {
         <p role="alert" className="error">
           {save.error.message}
         </p>
+      )}
+      {settings.data && (
+        <HofCapsForm
+          key={JSON.stringify(settings.data.hof_caps)}
+          settings={settings.data}
+          pending={save.isPending}
+          onSave={(body) => {
+            save.mutate(body);
+          }}
+        />
       )}
       <section aria-labelledby="settings-platforms">
         <h2 id="settings-platforms">Platforms</h2>

@@ -56,7 +56,7 @@ def test_cli_dry_run_prints_the_report(
     out = capsys.readouterr().out
     assert out.startswith("dry run: spreadsheet: read 11, created 11")
     assert "rows 2025: 11" in out
-    assert "OVER CAP: ❤️ 2025 game has 11 (cap 10)" in out
+    assert "OVER CAP: ❤️ 2025 game has 11 (cap 3)" in out  # 11 played: ceil(11 / 4)
 
 
 def test_cli_refuses_an_unmigrated_database(

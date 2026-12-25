@@ -2,7 +2,13 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
-import type { CountRow, DistributionsOut } from '../../shared/api/client.ts';
+import type {
+  CountRow,
+  DistributionsOut,
+  Medium,
+  PeriodFavouritesOut,
+  TopByYearOut,
+} from '../../shared/api/client.ts';
 import { DataTable, EChart, useChartTokens } from '../../shared/charts/index.ts';
 import { PLAYED_VERB, STATUS_LABELS, formatNumber } from '../library/index.ts';
 import {
@@ -15,22 +21,28 @@ import {
 import { useWidget, type DashboardScope } from './dashboardsApi.ts';
 import { useEntryLinks } from './entryLinks.ts';
 import { ItemTiles } from './ItemTiles.tsx';
+import { SHARE_STEP, shareLabel, useTopShare } from './topShare.ts';
+import { slotsTitle } from '../settings/hofCaps.ts';
 
 /** A titled card that shows the query's loading / error state, then its content. */
 export function WidgetCard<T>({
   title,
   query,
   wide = false,
+  controls,
   children,
 }: {
   title: string;
   query: UseQueryResult<T>;
   wide?: boolean;
+  /** Shown under the title whatever the query's state (e.g. top-by-year's slider). */
+  controls?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
   return (
     <section className={wide ? 'dash-card dash-card-wide' : 'dash-card'} aria-label={title}>
       <h2>{title}</h2>
+      {controls}
       {query.isPending && <p className="muted">Loading…</p>}
       {query.isError && (
         <p role="alert" className="error">
@@ -199,6 +211,7 @@ export function HallOfFameWidget({ scope, title, wide = true }: WidgetProps) {
                     <h4>
                       {group.period_name} · {group.items.length}
                     </h4>
+                    <SlotCount group={group} medium={scope.medium} />
                   </summary>
                   <ItemTiles items={group.items} medium={scope.medium} empty="" />
                 </details>
@@ -211,24 +224,80 @@ export function HallOfFameWidget({ scope, title, wide = true }: WidgetProps) {
   );
 }
 
-export function TopByYearWidget({ scope, title, wide = true }: WidgetProps) {
-  const query = useWidget('top-by-year', scope);
+/** "❤️ 3 / 4" after a PERIOD's heading (my own lists only): the ❤️ rows, not the 🏆 entries
+ * shown with them; red when OVER CAP. */
+export function SlotCount({
+  group,
+  medium,
+}: {
+  group: Pick<PeriodFavouritesOut, 'used' | 'cap' | 'n' | 'over_cap'>;
+  medium: Medium;
+}) {
+  if (group.cap === null || group.cap === undefined || group.used === null) {
+    return null;
+  }
+  const used = group.used ?? 0;
   return (
-    <WidgetCard title={title ?? 'Top per release year'} query={query} wide={wide}>
-      {(data) =>
-        data.years.length === 0 ? (
-          <p className="muted">Nothing {PLAYED_VERB[scope.medium]} in this scope yet.</p>
-        ) : (
-          <div className="dash-years">
-            {[...data.years].reverse().map((year) => (
-              <div key={year.year} className="dash-year">
-                <h3>{year.year}</h3>
-                <ItemTiles items={year.items} medium={scope.medium} ranked empty="" />
-              </div>
-            ))}
-          </div>
-        )
-      }
+    <span
+      className={group.over_cap ? 'dash-slots over-cap' : 'dash-slots muted'}
+      title={slotsTitle(group.n ?? 0, group.cap, PLAYED_VERB[medium])}
+    >
+      ❤️ {used} / {group.cap}
+      {group.over_cap && ' · over cap'}
+    </span>
+  );
+}
+
+/** Quality ↔ Enjoyment: the share of quality in the ranking's blend (stage 45). */
+function ShareSlider({ value, onChange }: { value: number; onChange: (share: number) => void }) {
+  return (
+    <label className="dash-share">
+      <span>Quality</span>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={SHARE_STEP}
+        value={value}
+        aria-label="Quality share of the ranking"
+        aria-valuetext={shareLabel(value)}
+        onChange={(event) => {
+          onChange(Number(event.target.value));
+        }}
+      />
+      <span>Enjoyment</span>
+      <output className="muted">{shareLabel(value)}</output>
+    </label>
+  );
+}
+
+export function TopByYearWidget({ scope, title, wide = true }: WidgetProps) {
+  const [share, setShare] = useTopShare(scope.medium);
+  const query = useWidget('top-by-year', { ...scope, qualityShare: share }, true, true);
+  return (
+    <WidgetCard
+      title={title ?? 'Top per release year'}
+      query={query}
+      wide={wide}
+      controls={<ShareSlider value={share} onChange={setShare} />}
+    >
+      {(data) => <TopYears data={data} medium={scope.medium} />}
     </WidgetCard>
+  );
+}
+
+function TopYears({ data, medium }: { data: TopByYearOut; medium: Medium }) {
+  if (data.years.length === 0) {
+    return <p className="muted">Nothing {PLAYED_VERB[medium]} in this scope yet.</p>;
+  }
+  return (
+    <div className="dash-years">
+      {[...data.years].reverse().map((year) => (
+        <div key={year.year} className="dash-year">
+          <h3>{year.year}</h3>
+          <ItemTiles items={year.items} medium={medium} ranked empty="" />
+        </div>
+      ))}
+    </div>
   );
 }

@@ -226,7 +226,7 @@ def test_period_favourites_over_cap(
 
     assert [(o.list_name, o.count, o.cap) for o in report.over_cap] == [
         ("🏆 game", 11, 10),
-        ("❤️ Childhood game", 12, 10),
+        ("❤️ Childhood game", 12, 6),  # 23 played in Childhood: ceil(23 / 4) = 6
     ]
     with sessions() as db:
         assert _count(db, PeriodFavourite) == 12

@@ -77,6 +77,8 @@ def test_hall_of_fame_and_top_by_year(app_client: TestClient, seeded: Seeded) ->
         (2019, ["Alpha", "Bravo"])
     ]
     assert _widget(app_client, "top-by-year")["n"] == 5  # the configured default
+    assert _widget(app_client, "top-by-year")["quality_share"] == 0.5  # dashboards.toml
+    assert _widget(app_client, "top-by-year", quality_share=0.2)["quality_share"] == 0.2
     assert _widget(app_client, "top-by-year", n=1000)["n"] == 50  # capped
 
 
@@ -87,6 +89,9 @@ def test_bad_requests(app_client: TestClient, seeded: Seeded) -> None:
     bad_year = app_client.get(f"{url}/counts", params={"period_mode": "release", "period": "x"})
     assert bad_year.status_code == 422
     assert app_client.get(f"{url}/top-by-year", params={"n": 0}).status_code == 422
+    for share in ("1.5", "-0.1"):
+        bad = app_client.get(f"{url}/top-by-year", params={"quality_share": share})
+        assert bad.status_code == 422
     assert app_client.get("/api/dashboards/year-in-review/1990s").status_code == 404
 
 
@@ -107,3 +112,14 @@ def test_year_in_review(app_client: TestClient, seeded: Seeded) -> None:
     ]
     by_id = app_client.get(f"/api/dashboards/year-in-review/{seeded.periods['2025']}").json()
     assert by_id == review
+
+
+def test_hall_of_fame_groups_carry_used_and_cap(app_client: TestClient, seeded: Seeded) -> None:
+    """Stage 45: each PERIOD group says ❤️ used / cap and the played entries that set the cap;
+    the 🏆 entries shown in a group use no slot."""
+    hof = _widget(app_client, "hall-of-fame")
+    groups = {g["period_name"]: g for g in hof["favourites_by_period"]}
+    childhood = groups["Childhood"]
+    assert [i["title"] for i in childhood["items"]][-1] == "Bravo"
+    assert (childhood["used"], childhood["n"], childhood["cap"]) == (1, 1, 1)
+    assert childhood["over_cap"] is False

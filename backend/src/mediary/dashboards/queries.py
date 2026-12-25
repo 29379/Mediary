@@ -17,7 +17,7 @@ from mediary.dashboards.facts import EntryFact, Facts, SessionFact
 from mediary.library.enums import Status
 from mediary.library.listing import CoverUrls
 from mediary.library.rules import MAX_RATING, MIN_RATING
-from mediary.sorting.policy import HofTier
+from mediary.sorting.policy import HofTier, rating_value
 
 NO_PERIOD_KEY = "none"
 NO_PERIOD_LABEL = "No period"
@@ -366,20 +366,53 @@ def _played_session(entry: EntryFact, period_id: uuid.UUID | None) -> SessionFac
     return played[-1] if played else None
 
 
-def top_rank(facts: Facts, entry: EntryFact, played: SessionFact) -> tuple[int, int, int, str]:
-    """HALL OF FAME tier → ENJOYMENT (high first, unrated last) → STATUS → title, as the
-    spreadsheet's `Yearly_Favourites`."""
+type TopRank = tuple[int, int, float, int, int, int, int, str]
+
+_UNRATED = -1  # below every rating (1-10)
+
+
+def _less_weighted(rep: SessionFact, quality_share: float) -> tuple[int, int]:
+    """The tie-breaker after the blend: the rating the share weighs less (quality when
+    s < 0.5, enjoyment when s > 0.5; at 0.5 enjoyment, then quality). Unset = lowest."""
+    quality = _UNRATED if rep.quality is None else rep.quality
+    enjoyment = _UNRATED if rep.enjoyment is None else rep.enjoyment
+    if quality_share < 0.5:
+        return quality, 0
+    if quality_share > 0.5:
+        return enjoyment, 0
+    return enjoyment, quality
+
+
+def top_rank(
+    facts: Facts, entry: EntryFact, played: SessionFact, quality_share: float = 0.5
+) -> TopRank:
+    """Sort key, lower first (ADR-0020): HALL OF FAME tier (🏆, ❤️, rest) → rated before
+    unrated → the blend quality * s + enjoyment * (1 - s) (`rating_value`; one set rating is
+    used alone) → the less-weighted rating → replay count (played SESSIONS) → STATUS → title.
+    Higher wins at every rating / count step. Ratings are the ENTRY's representative ones (K.1)."""
     tier = tier_of(facts, entry.id)
     tier_rank = {HofTier.ALL_TIME: 0, HofTier.PERIOD: 1, None: 2}[tier]
     rep = entry.representative
-    enjoyment = rep.enjoyment if rep is not None and rep.enjoyment is not None else 0
-    return tier_rank, -enjoyment, STATUS_RANK[played.status], entry.title.casefold()
+    blend = None if rep is None else rating_value(rep, quality_share)
+    first, second = (_UNRATED, _UNRATED) if rep is None else _less_weighted(rep, quality_share)
+    replays = sum(1 for s in entry.sessions if s.status is not Status.BACKLOG)
+    return (
+        tier_rank,
+        1 if blend is None else 0,
+        -round(blend or 0.0, 9),
+        -first,
+        -second,
+        -replays,
+        STATUS_RANK[played.status],
+        entry.title.casefold(),
+    )
 
 
-def top_by_year(facts: Facts, scope: Scope, n: int) -> list[YearTop]:
-    """The top N played ENTRIES per release year (unknown years left out). Played + a
-    PERIOD: entries played in it. Release + a year: that year only."""
-    by_year: dict[int, list[tuple[tuple[int, int, int, str], Item]]] = {}
+def top_by_year(facts: Facts, scope: Scope, n: int, quality_share: float = 0.5) -> list[YearTop]:
+    """The top N played ENTRIES per release year (unknown years left out), ranked by
+    `top_rank` with the given quality share. Played + a PERIOD: entries played in it.
+    Release + a year: that year only."""
+    by_year: dict[int, list[tuple[TopRank, Item]]] = {}
     period_id = scope.period_id if scope.mode is PeriodMode.PLAYED else None
     for entry in facts.entries:
         year = entry.release_year
@@ -389,7 +422,7 @@ def top_by_year(facts: Facts, scope: Scope, n: int) -> list[YearTop]:
         if played is None:
             continue
         item = replace(make_item(facts, entry), session_id=played.id, status=played.status)
-        by_year.setdefault(year, []).append((top_rank(facts, entry, played), item))
+        by_year.setdefault(year, []).append((top_rank(facts, entry, played, quality_share), item))
     return [
         YearTop(year, tuple(item for _, item in sorted(ranked, key=lambda pair: pair[0])[:n]))
         for year, ranked in sorted(by_year.items())

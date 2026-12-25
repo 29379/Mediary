@@ -49,6 +49,15 @@ class DictionaryHeaders(BaseModel):
     value: tuple[str, ...]
 
 
+class Translations(BaseModel):
+    """Sheet DICTIONARY labels → the labels stored (ADR-0020: English). Unknown ones are kept."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    group: dict[str, str] = {}
+    source: dict[str, str] = {}
+
+
 class SideDatasetSpec(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -59,6 +68,7 @@ class SideDatasetSpec(BaseModel):
     headers: ItemHeaders
     dictionary_headers: DictionaryHeaders
     parameters: dict[str, str]  # parameter name → start of its label
+    translate: Translations = Translations()
 
 
 @cache
@@ -256,6 +266,8 @@ def _read_dictionary(
 
         category, group, source = text("category"), text("group"), text("source")
         if category and group and source:
+            group = spec.translate.group.get(group, group)
+            source = spec.translate.source.get(source, source)
             parsed.dictionary.append(ParsedCategory(category, group, source))
         subject, short_label = text("subject"), text("short_label")
         if subject and short_label:

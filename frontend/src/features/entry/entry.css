@@ -362,3 +362,14 @@
 .id-locks .link-button + .link-button {
   margin-left: 8px;
 }
+
+/* "❤️ used / cap" next to a session's ❤️ toggle (stage 45). */
+.hof-slots {
+  align-self: center;
+  font-size: 0.85rem;
+}
+
+.hof-slots.over-cap {
+  color: var(--danger);
+  font-weight: 600;
+}

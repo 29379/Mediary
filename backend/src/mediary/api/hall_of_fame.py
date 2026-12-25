@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from mediary.api.deps import Db
@@ -16,7 +17,14 @@ from mediary.hall_of_fame.rules import ListFullError, NotPlayedError, OverCapErr
 from mediary.library import service as library
 from mediary.library.enums import Medium
 from mediary.library.models import Period
-from mediary.preferences.service import Preferences, display_title, hof_caps, load_preferences
+from mediary.preferences.service import (
+    HofCaps,
+    Preferences,
+    display_title,
+    hof_caps,
+    load_preferences,
+    period_cap_for,
+)
 
 router = APIRouter(prefix="/api/hall-of-fame", tags=["hall of fame"])
 
@@ -37,12 +45,16 @@ class HofListOut(BaseModel):
 class PeriodListOut(HofListOut):
     period_id: uuid.UUID
     period_name: str
+    # Distinct ENTRIES of the MEDIUM played (not Backlog) in the PERIOD; `cap` follows from it
+    # (ADR-0020: clamp(ceil(n / step), min, max)).
+    n: int
 
 
 class HofOut(BaseModel):
     medium: Medium
     all_time: HofListOut
-    periods: list[PeriodListOut]  # only periods with favourites
+    # Periods with favourites or with played entries, in period order.
+    periods: list[PeriodListOut]
 
 
 class HofConflict(BaseModel):
@@ -50,6 +62,8 @@ class HofConflict(BaseModel):
     reason: Literal["full", "over_cap"]
     # The list's items: choose one to replace (full) or several to trim (over cap).
     candidates: list[HofItemOut]
+    cap: int
+    n: int | None = None  # ❤️ lists: played entries in the PERIOD, which set the cap
 
 
 class HofConflictResponse(BaseModel):
@@ -103,6 +117,9 @@ def hof_out(db: Session, medium: Medium) -> HofOut:
     by_period: dict[uuid.UUID, list[PeriodFavourite]] = {}
     for favourite in service.period_items(db, medium):
         by_period.setdefault(favourite.period_id, []).append(favourite)
+    played = service.played_counts(db, medium)
+    wanted = set(by_period) | set(played)
+    periods = list(db.scalars(select(Period).where(Period.id.in_(wanted))))
     return HofOut(
         medium=medium,
         all_time=HofListOut(
@@ -111,27 +128,53 @@ def hof_out(db: Session, medium: Medium) -> HofOut:
             items=[_item(item, preferences) for item in all_time],
         ),
         periods=[
-            PeriodListOut(
-                period_id=period_id,
-                period_name=items[0].period.name,
-                cap=caps.period,
-                over_cap=is_over_cap(len(items), caps.period),
-                items=[_item(item, preferences) for item in items],
+            _period_list(
+                period, by_period.get(period.id, []), played.get(period.id, 0), caps, preferences
             )
-            for period_id, items in sorted(
-                by_period.items(), key=lambda pair: library.period_order(pair[1][0].period)
-            )
+            for period in sorted(periods, key=library.period_order)
         ],
     )
 
 
+def _period_list(
+    period: Period,
+    items: Sequence[PeriodFavourite],
+    played: int,
+    caps: HofCaps,
+    preferences: Preferences,
+) -> PeriodListOut:
+    cap = period_cap_for(caps, played)
+    return PeriodListOut(
+        period_id=period.id,
+        period_name=period.name,
+        n=played,
+        cap=cap,
+        over_cap=is_over_cap(len(items), cap),
+        items=[_item(item, preferences) for item in items],
+    )
+
+
+def _period_cap(db: Session, medium: Medium, period_id: uuid.UUID) -> tuple[int, int]:
+    """The (cap, n) of one PERIOD's ❤️ list."""
+    played = service.played_count(db, medium, period_id)
+    return period_cap_for(hof_caps(load_preferences(db), medium), played), played
+
+
 def _conflict(
-    db: Session, error: ListFullError | OverCapError, items: Sequence[AllTimeItem | PeriodFavourite]
+    db: Session,
+    error: ListFullError | OverCapError,
+    items: Sequence[AllTimeItem | PeriodFavourite],
+    cap: int,
+    n: int | None = None,
 ) -> HTTPException:
     preferences = load_preferences(db)
     reason: Literal["full", "over_cap"] = "full" if isinstance(error, ListFullError) else "over_cap"
     detail = HofConflict(
-        message=str(error), reason=reason, candidates=[_item(item, preferences) for item in items]
+        message=str(error),
+        reason=reason,
+        candidates=[_item(item, preferences) for item in items],
+        cap=cap,
+        n=n,
     )
     return HTTPException(409, detail.model_dump(mode="json"))
 
@@ -151,15 +194,11 @@ def add_all_time(body: AllTimeIn, db: Db) -> HofOut:
     except library.NotFoundError as error:
         raise HTTPException(404, str(error)) from error
     medium = entry.work.medium
+    cap = hof_caps(load_preferences(db), medium).all_time
     try:
-        service.add_all_time(
-            db,
-            entry,
-            hof_caps(load_preferences(db), medium).all_time,
-            replace=body.replace_entry_id,
-        )
+        service.add_all_time(db, entry, cap, replace=body.replace_entry_id)
     except (ListFullError, OverCapError) as error:
-        raise _conflict(db, error, service.all_time_items(db, medium)) from error
+        raise _conflict(db, error, service.all_time_items(db, medium), cap) from error
     except service.NotInListError as error:
         raise HTTPException(422, str(error)) from error
     return hof_out(db, medium)
@@ -188,8 +227,10 @@ def trim_all_time(body: TrimAllTimeIn, db: Db) -> HofOut:
 
 @router.post("/period-favourites", responses=_CONFLICT)
 def add_favourite(body: FavouriteIn, db: Db) -> HofOut:
-    """Add a session to a PERIOD's ❤️ list (its own period by default). Full / OVER CAP lists
-    answer 409 like the all-time list (`replace_session_id` to swap one out)."""
+    """Add a session to a PERIOD's ❤️ list (its own period by default). The cap follows the
+    PERIOD's played entries (ADR-0020). Another session of the same entry already there: the
+    ❤️ moves to this one (no new slot). Full / OVER CAP lists answer 409 like the all-time list
+    (`replace_session_id` to swap one out)."""
     try:
         session = library.get_session(db, body.session_id)
     except library.NotFoundError as error:
@@ -199,11 +240,12 @@ def add_favourite(body: FavouriteIn, db: Db) -> HofOut:
     if period is None:
         raise HTTPException(422, "the session has no period: set one or pass period_id")
     medium = session.entry.work.medium
-    cap = hof_caps(load_preferences(db), medium).period
+    cap, played = _period_cap(db, medium, period.id)
     try:
         service.add_favourite(db, session, period, cap, replace=body.replace_session_id)
     except (ListFullError, OverCapError) as error:
-        raise _conflict(db, error, service.period_items(db, medium, period.id)) from error
+        items = service.period_items(db, medium, period.id)
+        raise _conflict(db, error, items, cap, played) from error
     except (service.NotInListError, NotPlayedError) as error:
         raise HTTPException(422, str(error)) from error
     return hof_out(db, medium)
@@ -223,7 +265,7 @@ def remove_favourite(period_id: uuid.UUID, session_id: uuid.UUID, db: Db) -> Hof
 @router.post("/period-favourites/{period_id}/trim")
 def trim_period(period_id: uuid.UUID, body: TrimPeriodIn, db: Db) -> HofOut:
     """Remove several sessions at once so an OVER CAP period list is back within its cap."""
-    cap = hof_caps(load_preferences(db), body.medium).period
+    cap, _ = _period_cap(db, body.medium, period_id)
     try:
         service.trim_period(db, body.medium, period_id, body.session_ids, cap)
     except (service.NotInListError, service.TrimError) as error:

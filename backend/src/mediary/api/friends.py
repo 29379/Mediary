@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from mediary.api.dashboards import WidgetBase, WidgetOut, _scope, _widget
+from mediary.api.dashboards import QualityShare, WidgetBase, WidgetOut, _scope, _widget
 from mediary.api.deps import Db, Jobs
 from mediary.api.entries import duplicate_as_409, stars
 from mediary.api.imports import JobStarted, _import_path
@@ -256,6 +256,7 @@ def get_friend_widget(
     medium: Medium = Medium.GAME,
     period_mode: PeriodMode = PeriodMode.PLAYED,
     period: str | None = None,
+    quality_share: QualityShare = None,
 ) -> WidgetOut:
     """One preset widget over the friend's data (their PERIODS); same shapes as mine."""
     friend = _friend(db, friend_id)
@@ -263,7 +264,8 @@ def get_friend_widget(
     facts = load_friend_facts(db, friend.id, medium)
     scope = _scope(facts, period_mode, period)
     base = WidgetBase(medium=medium, period_mode=period_mode, period=scope.label)
-    return _widget(kind, facts, scope, base, settings.top_n)
+    share = settings.top_quality_share if quality_share is None else quality_share
+    return _widget(kind, facts, scope, base, settings.top_n, share)
 
 
 class DisagreementOut(BaseModel):

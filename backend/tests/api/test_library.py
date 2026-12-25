@@ -123,7 +123,12 @@ def test_title_preference_current_cover_and_note(
     assert len(item["note_excerpt"]) == 140
 
     settings = app_client.put("/api/settings", json={"title_first": "polish"}).json()
-    assert settings["hof_caps"]["game"] == {"all_time": 10, "period": 10}
+    assert settings["hof_caps"]["game"] == {
+        "all_time": 10,
+        "period_step": 4,
+        "period_min": 1,
+        "period_max": 10,
+    }
     assert library_titles(app_client)["backlog"] == ["Wiedźmin 3"]
     assert app_client.get(f"/api/entries/{entry['id']}").json()["work"]["title"] == "Wiedźmin 3"
     assert app_client.put("/api/settings", json={"title_first": "klingon"}).status_code == 422

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
@@ -9,7 +9,7 @@ import { SettingsPage } from './SettingsPage.tsx';
 
 const SETTINGS: Preferences = {
   title_first: 'original',
-  hof_caps: { game: { all_time: 10, period: 10 } },
+  hof_caps: { game: { all_time: 10, period_step: 4, period_min: 1, period_max: 10 } },
 };
 
 describe('SettingsPage', () => {
@@ -58,5 +58,46 @@ describe('SettingsPage', () => {
     expect(credits).toHaveTextContent('Game data from RAWG');
     expect(credits).toHaveTextContent('TV data from TVmaze (CC BY-SA)');
     expect(credits.querySelectorAll('li')).toHaveLength(3); // tmdb_movie and tmdb_tv share one
+  });
+
+  it('edits the hall of fame caps with a live example (stage 45)', async () => {
+    const { calls } = fakeApi({
+      'GET /api/settings': SETTINGS,
+      'PUT /api/settings': (call: { body: unknown }) => call.body as object,
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const form = await screen.findByRole('region', { name: 'Hall of fame caps' });
+    const row = within(form).getByRole('row', { name: /Games/ });
+    expect(row).toHaveTextContent('16 played → 4 slots');
+    fireEvent.change(within(row).getByRole('spinbutton', { name: 'Games ❤️ step' }), {
+      target: { value: '2' },
+    });
+    expect(row).toHaveTextContent('16 played → 8 slots');
+
+    fireEvent.change(within(row).getByRole('spinbutton', { name: 'Games ❤️ min' }), {
+      target: { value: '11' },
+    });
+    expect(row).toHaveTextContent('—');
+    fireEvent.click(within(form).getByRole('button', { name: 'Save caps' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('Games: The minimum');
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+
+    fireEvent.change(within(row).getByRole('spinbutton', { name: 'Games ❤️ min' }), {
+      target: { value: '2' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save caps' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      ...SETTINGS,
+      hof_caps: { game: { all_time: 10, period_step: 2, period_min: 2, period_max: 10 } },
+    });
   });
 });

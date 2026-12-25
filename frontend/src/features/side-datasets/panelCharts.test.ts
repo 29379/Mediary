@@ -52,7 +52,7 @@ describe('panel chart options', () => {
 
   it('gives each perspective its own fixed slot', () => {
     const series = sdOption(STATS, tokens).series as Series[];
-    expect(series.map((s) => s.name)).toEqual(['Główni', 'Opcjonalni', 'All']);
+    expect(series.map((s) => s.name)).toEqual(['Main', 'Optional', 'All']);
     expect(series.map((s) => s.itemStyle?.color)).toEqual(tokens.series.slice(0, 3));
   });
 
@@ -71,8 +71,8 @@ describe('panel chart options', () => {
   it('lists trend series as groups, All, then All without DLC', () => {
     const series = trendSeries(STATS);
     expect(series.map((s) => [s.name, s.slot])).toEqual([
-      ['Główni', 0],
-      ['Opcjonalni', 1],
+      ['Main', 0],
+      ['Optional', 1],
       ['All', 2],
       ['All without DLC', 3],
     ]);
@@ -99,7 +99,7 @@ describe('panel chart options', () => {
 describe('question table', () => {
   it('formats rankings, exclusions and counts in English', () => {
     const table = questionTable(STATS);
-    expect(table.head).toEqual(['', 'Główni', 'Opcjonalni', 'All']);
+    expect(table.head).toEqual(['', 'Main', 'Optional', 'All']);
     expect(table.rows[0]).toEqual([
       'Highest mean',
       'Alpha Souls (4.25)',
@@ -114,8 +114,8 @@ describe('question table', () => {
       'Beta Ring',
       'Beta Ring',
     ]);
-    expect(table.counts[0]).toEqual(['Główni rated higher than Opcjonalni', '1 of 2 (clearly: 1)']);
-    expect(table.counts[1]?.[0]).toBe('DLC rated higher than Podstawka');
+    expect(table.counts[0]).toEqual(['Main rated higher than Optional', '1 of 2 (clearly: 1)']);
+    expect(table.counts[1]?.[0]).toBe('DLC rated higher than Base game');
     expect(countText({ compared: 0, higher: 0, clearly_higher: 0 })).toBe('nothing to compare');
   });
 });

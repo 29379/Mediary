@@ -35,3 +35,12 @@ small_sample_n = "Próg małej próby"
 window_half_width = "Półszerokość okna wygładzania"
 min_items_per_window = "Min. bossów w oknie"
 moving_average_half_window = "Półokno średniej ruchomej"
+
+# DICTIONARY labels stored in English (ADR-0020, 25/12/2026); a label not listed is kept as is.
+# The sheet and header names above stay Polish: they describe the source file.
+[translate.group]
+"Główni" = "Main"
+"Opcjonalni" = "Optional"
+
+[translate.source]
+"Podstawka" = "Base game"

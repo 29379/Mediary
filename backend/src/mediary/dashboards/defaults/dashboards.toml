@@ -3,6 +3,8 @@
 # Top-N per release year: N by default and at most (the spreadsheet's Yearly_Favourites shows 5).
 top_n = 5
 max_top_n = 50
+# Its ranking blends quality × s + enjoyment × (1 − s); s when the widget's slider sends none.
+top_quality_share = 0.5
 
 [year_in_review]
 best = 3    # best and worst rated sessions shown

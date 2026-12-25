@@ -3900,7 +3900,7 @@
           "hall of fame"
         ],
         "summary": "Add Favourite",
-        "description": "Add a session to a PERIOD's ❤️ list (its own period by default). Full / OVER CAP lists\nanswer 409 like the all-time list (`replace_session_id` to swap one out).",
+        "description": "Add a session to a PERIOD's ❤️ list (its own period by default). The cap follows the\nPERIOD's played entries (ADR-0020). Another session of the same entry already there: the\n❤️ moves to this one (no new slot). Full / OVER CAP lists answer 409 like the all-time list\n(`replace_session_id` to swap one out).",
         "operationId": "add_favourite_api_hall_of_fame_period_favourites_post",
         "requestBody": {
           "content": {
@@ -4229,6 +4229,26 @@
               "title": "N"
             },
             "description": "top-by-year: entries per year"
+          },
+          {
+            "name": "quality_share",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "top-by-year: the quality share s of the ranking's blend quality * s + enjoyment * (1 - s); default from dashboards.toml",
+              "title": "Quality Share"
+            },
+            "description": "top-by-year: the quality share s of the ranking's blend quality * s + enjoyment * (1 - s); default from dashboards.toml"
           },
           {
             "name": "platform_id",
@@ -5030,6 +5050,26 @@
               ],
               "title": "Period"
             }
+          },
+          {
+            "name": "quality_share",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "top-by-year: the quality share s of the ranking's blend quality * s + enjoyment * (1 - s); default from dashboards.toml",
+              "title": "Quality Share"
+            },
+            "description": "top-by-year: the quality share s of the ranking's blend quality * s + enjoyment * (1 - s); default from dashboards.toml"
           }
         ],
         "responses": {
@@ -9740,19 +9780,32 @@
             "exclusiveMinimum": 0.0,
             "title": "All Time"
           },
-          "period": {
+          "period_step": {
             "type": "integer",
             "exclusiveMinimum": 0.0,
-            "title": "Period"
+            "title": "Period Step"
+          },
+          "period_min": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Period Min"
+          },
+          "period_max": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Period Max"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "all_time",
-          "period"
+          "period_step",
+          "period_min",
+          "period_max"
         ],
-        "title": "HofCaps"
+        "title": "HofCaps",
+        "description": "A MEDIUM's caps: the fixed 🏆 cap, and the ❤️ cap rule of `hall_of_fame.rules.period_cap`\n(ceil(played / period_step), kept within [period_min, period_max]; ADR-0020)."
       },
       "HofConflict": {
         "properties": {
@@ -9774,13 +9827,29 @@
             },
             "type": "array",
             "title": "Candidates"
+          },
+          "cap": {
+            "type": "integer",
+            "title": "Cap"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
           }
         },
         "type": "object",
         "required": [
           "message",
           "reason",
-          "candidates"
+          "candidates",
+          "cap"
         ],
         "title": "HofConflict"
       },
@@ -11593,6 +11662,44 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "over_cap": {
+            "type": "boolean",
+            "title": "Over Cap",
+            "default": false
           }
         },
         "type": "object",
@@ -11681,6 +11788,10 @@
           "period_name": {
             "type": "string",
             "title": "Period Name"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
           }
         },
         "type": "object",
@@ -11689,7 +11800,8 @@
           "over_cap",
           "items",
           "period_id",
-          "period_name"
+          "period_name",
+          "n"
         ],
         "title": "PeriodListOut"
       },
@@ -15767,6 +15879,10 @@
             "type": "integer",
             "title": "N"
           },
+          "quality_share": {
+            "type": "number",
+            "title": "Quality Share"
+          },
           "years": {
             "items": {
               "$ref": "#/components/schemas/YearTopOut"
@@ -15781,6 +15897,7 @@
           "period_mode",
           "period",
           "n",
+          "quality_share",
           "years"
         ],
         "title": "TopByYearOut"

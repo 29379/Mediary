@@ -48,7 +48,7 @@ const TOP_TEN = Array.from({ length: 10 }, (_, i) => hofItem(i));
 
 function conflict(reason: 'full' | 'over_cap', candidates = TOP_TEN) {
   return Response.json(
-    { detail: { message: `The list is ${reason}.`, reason, candidates } },
+    { detail: { message: `The list is ${reason}.`, reason, candidates, cap: 10, n: 40 } },
     { status: 409 },
   );
 }
@@ -351,7 +351,14 @@ describe('EntryPage', () => {
     const { calls } = stubApi({
       'GET /api/hall-of-fame': makeHof({
         periods: [
-          { period_id: 'p-2023', period_name: '2023', cap: 10, over_cap: true, items: twelve },
+          {
+            period_id: 'p-2023',
+            period_name: '2023',
+            cap: 10,
+            n: 40,
+            over_cap: true,
+            items: twelve,
+          },
         ],
       }),
       'POST /api/hall-of-fame/period-favourites': () =>
@@ -366,6 +373,12 @@ describe('EntryPage', () => {
 
     const dialog = await screen.findByRole('dialog', { name: /❤️ 2023 is over its cap/ });
     expect(await within(dialog).findByText(/Remove at least 2/)).toBeInTheDocument();
+    // Stage 45: the cap follows what was played in the PERIOD.
+    expect(within(dialog).getByText('❤️ 12 / 10 · 40 played → 10 slots')).toBeInTheDocument();
+    // The session's toggle shows the list's count and cap, red when over it.
+    const slots = screen.getByText(/❤️ 12 \/ 10 · over cap/);
+    expect(slots).toHaveClass('over-cap');
+    expect(slots).toHaveAttribute('title', '40 played → 10 slots');
     fireEvent.click(within(dialog).getByRole('checkbox', { name: '1. Top 0' }));
     const trim = within(dialog).getByRole('button', { name: 'Remove 1 and add' });
     expect(trim).toBeDisabled();

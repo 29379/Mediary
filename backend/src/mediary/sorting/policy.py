@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Self
+from typing import Protocol, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -156,7 +156,17 @@ def matches(rule: GroupRule, item: SortItem, today: date) -> bool:
     return rule.pinned is None or (item.pin_position is not None) == rule.pinned
 
 
-def rating_value(item: SortItem, quality_share: float) -> float | None:
+class Rated(Protocol):
+    """Anything with the two ratings (1-10): a SortItem, a dashboard SessionFact."""
+
+    @property
+    def quality(self) -> int | None: ...
+
+    @property
+    def enjoyment(self) -> int | None: ...
+
+
+def rating_value(item: Rated, quality_share: float) -> float | None:
     """The RATING sort value: the weighted mean of both ratings, or the one that is set."""
     if item.quality is None or item.enjoyment is None:
         return item.quality if item.enjoyment is None else item.enjoyment

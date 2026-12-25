@@ -11,6 +11,7 @@ from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState
 from mediary.imports.steam_owned import merge_target
 from mediary.library.models import Entry
 from tests.api.test_entries import add_game, platform_id
+from tests.api.test_hall_of_fame import set_caps
 
 
 def _finish(client: TestClient, session_id: str, finished: str, **more: Any) -> None:
@@ -76,6 +77,7 @@ def test_merge_moves_everything_and_deletes_the_duplicate(
 def test_both_played_keeps_both_sessions_and_one_favourite_per_period(
     app_client: TestClient,
 ) -> None:
+    set_caps(app_client, step=1).raise_for_status()  # two played in 2024: cap 2
     kept = add_game(app_client, "Hades")
     duplicate = add_game(app_client, "Hades (copy)", force=True)
     _finish(app_client, kept["sessions"][0]["id"], "2024-02-01")

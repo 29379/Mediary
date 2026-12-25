@@ -165,3 +165,24 @@ def test_csv_first_import_has_default_parameters(
         assert dataset is not None
         assert dataset.dictionary == []
         assert service.parameters_of(dataset).small_sample_n == 10
+
+
+def test_a_new_category_lands_in_the_english_group(
+    sessions: sessionmaker[Session], make_bosses: MakeBosses
+) -> None:
+    """Stage 45: labels are stored in English, so a re-import's new category with the sheet's
+    `Opcjonalni` joins the existing `Optional` group (no third group)."""
+    from tests.imports.side_dataset.workbooks import DICTIONARY
+
+    run_import(sessions, make_bosses(), dry_run=False)
+    dictionary = [list(row) for row in DICTIONARY]
+    dictionary.insert(5, ["DLC - Optional", "Opcjonalni", "DLC"])
+    run_import(sessions, make_bosses(dictionary=dictionary), dry_run=False)
+
+    with sessions() as db:
+        dataset = service.find_dataset(db, DATASET)
+        assert dataset is not None
+        rows = [(d.category, d.group, d.source) for d in dataset.dictionary]
+        assert rows[-1] == ("DLC - Optional", "Optional", "DLC")
+        assert list(dict.fromkeys(d.group for d in dataset.dictionary)) == ["Main", "Optional"]
+        assert list(dict.fromkeys(d.source for d in dataset.dictionary)) == ["Base game", "DLC"]
