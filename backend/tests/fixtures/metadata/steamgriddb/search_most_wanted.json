@@ -1,0 +1,7 @@
+{"success": true, "data": [
+  {"id": 38250, "name": "Need for Speed: Most Wanted", "verified": true, "types": ["steam", "origin"], "release_date": 1351555200},
+  {"id": 5258915, "name": "Need for Speed: Most Wanted", "verified": true, "types": [], "release_date": 1131667200},
+  {"id": 37762, "name": "Need for Speed: Most Wanted 5-1-0", "verified": true, "types": [], "release_date": 1132012800},
+  {"id": 5265476, "name": "Need for Speed: Most Wanted - Black Edition", "verified": true, "types": [], "release_date": 1132012800},
+  {"id": 99, "name": "Need for Speed: Most Wanted", "verified": false, "types": []}
+]}

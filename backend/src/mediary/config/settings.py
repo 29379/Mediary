@@ -59,6 +59,7 @@ class ApiKeys(_Frozen):
     tmdb: str
     steam: str
     discogs: str
+    steam_grid_db: str = ""  # SteamGridDB (game box art, stage 46)
 
 
 class Accounts(_Frozen):

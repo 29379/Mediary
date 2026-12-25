@@ -60,6 +60,10 @@ burst = 3
 rate = 1.0
 burst = 1
 
+[hosts."www.steamgriddb.com"]      # no published limit (stage 46): be gentle
+rate = 1.0
+burst = 2
+
 [hosts."coverartarchive.org"]
 rate = 1.0
 burst = 2

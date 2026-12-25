@@ -184,8 +184,10 @@ def test_album_sources_and_registry(http: HttpClient) -> None:
         "wikidata",
     ]
     assert registry.length_source(Medium.ALBUM, http) is None
-    assert [s.name for s in registry.cover_only_sources(Medium.ALBUM, http)] == ["coverartarchive"]
-    assert registry.cover_only_sources(Medium.GAME, http) == []
+    keys = ApiKeys(rawg="", tmdb="", steam="", discogs="")
+    albums = registry.cover_only_sources(Medium.ALBUM, http, keys)
+    assert [s.name for s in albums] == ["coverartarchive"]
+    assert registry.cover_only_sources(Medium.FILM, http, keys) == []
 
 
 def test_musicbrainz_and_wikidata_hits_merge_with_the_artist() -> None:

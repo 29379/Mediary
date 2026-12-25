@@ -181,6 +181,22 @@ def test_upload_files_recrop_reject_and_to_check(
     assert app_client.post(f"{base}/accept", json={}).status_code == 404
 
 
+def test_use_title_tile_clears_the_current_cover_without_rejecting(
+    app_client: TestClient, entry_id: uuid.UUID
+) -> None:
+    base = f"/api/entries/{entry_id}/cover"
+    run_job(
+        app_client, app_client.post(f"{base}/upload", content=png("red", (800, 600)), headers=PNG)
+    )
+
+    cleared = app_client.post(f"{base}/clear").json()
+
+    assert [(c["current"], c["rejected"], c["to_check"]) for c in cleared] == [
+        (False, False, False)
+    ]
+    assert app_client.post(f"/api/entries/{uuid.uuid4()}/cover/clear").status_code == 404
+
+
 def test_unknown_entries_files_and_bodies(app_client: TestClient) -> None:
     missing = f"/api/entries/{uuid.uuid4()}/cover"
     assert app_client.post(f"{missing}/fetch").status_code == 404

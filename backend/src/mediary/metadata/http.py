@@ -241,11 +241,14 @@ class HttpClient:
     def close(self) -> None:
         self._http.close()
 
-    def get(self, url: str, params: Params | None = None) -> httpx.Response:
+    def get(
+        self, url: str, params: Params | None = None, headers: Mapping[str, str] | None = None
+    ) -> httpx.Response:
         """A rate-limited GET with retries; the body is read with the size cap and deadline.
+        `headers` are extra request headers (an API key belongs there, not in the URL).
         Raises httpx.HTTPStatusError (its message redacted) on a final error status."""
         request_url = httpx.URL(url, params=params)
-        response = self._send(request_url, follow_redirects=True)
+        response = self._send(request_url, follow_redirects=True, headers=headers)
         if response.is_error:
             raise httpx.HTTPStatusError(
                 f"HTTP {response.status_code} for {self.redact(request_url)}",
@@ -296,14 +299,19 @@ class HttpClient:
             raise UnsafeUrlError(f"{url.host} points to a private or local address")
 
     def _send(
-        self, url: httpx.URL, *, follow_redirects: bool, max_bytes: int | None = None
+        self,
+        url: httpx.URL,
+        *,
+        follow_redirects: bool,
+        max_bytes: int | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
         """One GET with the rate limit and retries, its body read under the caps."""
         bucket = self._bucket(url.host)
         client = self._settings.client
         for attempt in range(client.max_retries + 1):
             bucket.acquire()
-            request = self._http.build_request("GET", url)
+            request = self._http.build_request("GET", url, headers=headers)
             response = self._http.send(request, stream=True, follow_redirects=follow_redirects)
             if response.status_code not in RETRY_STATUSES or attempt == client.max_retries:
                 break
@@ -337,15 +345,24 @@ class HttpClient:
         response._content = b"".join(chunks)  # what `.content` / `.json()` read
 
     def get_json(
-        self, url: str, params: Params | None = None, *, refresh: bool = False, store: bool = True
+        self,
+        url: str,
+        params: Params | None = None,
+        *,
+        refresh: bool = False,
+        store: bool = True,
+        headers: Mapping[str, str] | None = None,
     ) -> CachedJson:
         """A GET whose JSON body is cached on disk; fresh cache hits make no request.
-        `store=False`: never read or write the cache (personal data, e.g. owned games)."""
+        `store=False`: never read or write the cache (personal data, e.g. owned games).
+        `headers` are not part of the cache key."""
         if not store:
-            return CachedJson(self.get(url, params).json(), utcnow(), False)
+            return CachedJson(self.get(url, params, headers).json(), utcnow(), False)
         request_url = httpx.URL(url, params=params)
         return self._cached(
-            self._redacted(request_url), lambda: self.get(url, params).json(), refresh=refresh
+            self._redacted(request_url),
+            lambda: self.get(url, params, headers).json(),
+            refresh=refresh,
         )
 
     def cached_json(
@@ -399,12 +416,20 @@ def fetch_json(
     missing_ok: bool = False,
     refresh: bool = False,
     store: bool = True,
+    headers: Mapping[str, str] | None = None,
 ) -> Any:
     """`get_json` for SOURCE clients: failures become `SourceError` (a 404 becomes None when
     `missing_ok`; `refresh` skips the cache; `store=False` never caches). Messages never
     contain the URL, which may carry an API key, and the cause is not chained."""
     cached = fetch_cached(
-        http, source, url, params, missing_ok=missing_ok, refresh=refresh, store=store
+        http,
+        source,
+        url,
+        params,
+        missing_ok=missing_ok,
+        refresh=refresh,
+        store=store,
+        headers=headers,
     )
     return None if cached is None else cached.data
 
@@ -418,13 +443,14 @@ def fetch_cached(
     missing_ok: bool = False,
     refresh: bool = False,
     store: bool = True,
+    headers: Mapping[str, str] | None = None,
 ) -> CachedJson | None:
     """`fetch_json` that also says when the response was fetched (for SOURCES whose terms cap
     how long their data may be kept)."""
     # `from None` everywhere: an httpx error's message (and so a printed traceback) holds the
     # full request URL, API key included.
     try:
-        return http.get_json(url, params, refresh=refresh, store=store)
+        return http.get_json(url, params, refresh=refresh, store=store, headers=headers)
     except httpx.HTTPStatusError as error:
         if missing_ok and error.response.status_code == 404:
             return None

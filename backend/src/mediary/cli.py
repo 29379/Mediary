@@ -9,7 +9,8 @@ import uvicorn
 
 from mediary.app import create_app
 from mediary.config import ApiKeys, load_settings
-from mediary.covers.service import prune_cover_files
+from mediary.covers.pipeline import open_pipeline
+from mediary.covers.service import entries_with_current_source, prune_cover_files
 from mediary.covers.storage import CoverStore
 from mediary.db import (
     NotMigratedError,
@@ -273,6 +274,38 @@ def _enrich(args: argparse.Namespace) -> None:
         print(f"  unmatched: {row.title} ({row.reason})")
 
 
+def _covers_refetch(args: argparse.Namespace) -> None:
+    """Re-fetch the covers whose current image came from one SOURCE (e.g. RAWG's in-game
+    shots, stage 46); hand-cropped covers are left alone, and a cover is only replaced by an
+    image from another SOURCE."""
+    settings = load_settings()
+    engine = create_db_engine(database_url(settings.data_dir))
+    medium = Medium(args.medium) if args.medium else None
+    counts: dict[str, int] = {}
+    try:
+        require_migrated(engine)
+        sessions = session_factory(engine)
+        with sessions() as db:
+            targets = entries_with_current_source(db, args.current_source, medium)
+        print(f"covers from {args.current_source}: {len(targets)}")
+        if args.dry_run:
+            for _, title in targets:
+                print(f"  {title}")
+            return
+        with open_pipeline(sessions, settings) as pipeline:
+            for number, (entry_id, title) in enumerate(targets, 1):
+                outcome = pipeline.replace_source(entry_id, args.current_source)
+                counts[outcome] = counts.get(outcome, 0) + 1
+                if args.verbose:
+                    print(f"  {number}/{len(targets)} {title}: {outcome}")
+    except NotMigratedError as error:
+        sys.exit(f"error: {error}")
+    finally:
+        engine.dispose()
+    for outcome, number in sorted(counts.items()):
+        print(f"  {outcome}: {number}")
+
+
 def _covers_prune(args: argparse.Namespace) -> None:
     settings = load_settings()
     engine = create_db_engine(database_url(settings.data_dir))
@@ -419,6 +452,15 @@ def build_parser() -> argparse.ArgumentParser:
     prune.add_argument("--dry-run", action="store_true", help="only count them")
     prune.add_argument("--verbose", action="store_true", help="list the files")
     prune.set_defaults(handler=_covers_prune)
+    refetch = covers.add_parser(
+        "refetch",
+        help="re-fetch the covers whose current image came from one source (not hand-cropped)",
+    )
+    refetch.add_argument("--current-source", required=True, help="e.g. rawg")
+    refetch.add_argument("--medium", choices=[m.value for m in Medium], help="only this MEDIUM")
+    refetch.add_argument("--dry-run", action="store_true", help="only list them")
+    refetch.add_argument("--verbose", action="store_true", help="print each entry's outcome")
+    refetch.set_defaults(handler=_covers_refetch)
     meta = commands.add_parser("meta", help="query metadata sources").add_subparsers(
         dest="action", required=True
     )

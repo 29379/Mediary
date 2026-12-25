@@ -61,7 +61,7 @@ margin = 0.08
 [pipeline]
 # COVER CANDIDATES per MEDIUM: SOURCE names in order. Only sources the WORK has an ID for are asked
 # (IDs come from enrichment); each source lists its own images in its own order.
-sources = { game = ["steam", "rawg", "wikidata"], film = ["tmdb_movie", "wikidata"], album = ["coverartarchive", "wikidata"], book = ["openlibrary", "wikidata"], tv = ["tmdb_tv", "tvmaze", "wikidata"] }
+sources = { game = ["steam", "steamgriddb", "rawg", "wikidata"], film = ["tmdb_movie", "wikidata"], album = ["coverartarchive", "wikidata"], book = ["openlibrary", "wikidata"], tv = ["tmdb_tv", "tvmaze", "wikidata"] }
 # Candidate kinds that always land in COVERS TO CHECK, however well they crop: RAWG's
 # background and every screenshot are often in-game shots, not box art (round 4, K.3).
 check_kinds = ["background", "screenshot"]
@@ -77,6 +77,7 @@ manual_max_zoom_out = 3.0
 [pipeline.image_hosts]
 steam = [".steamstatic.com", "steamcdn-a.akamaihd.net"]
 rawg = ["media.rawg.io"]
+steamgriddb = ["cdn2.steamgriddb.com"]
 tmdb_movie = ["image.tmdb.org"]
 tmdb_tv = ["image.tmdb.org"]
 tvmaze = ["static.tvmaze.com"]

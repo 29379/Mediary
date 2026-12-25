@@ -168,3 +168,33 @@ def test_prune_deletes_only_files_no_cover_uses(
     assert not any(path.exists() for path in old_files)
     assert store.derivative_path("thumb", new_key).is_file()
     assert store.original_path(original).is_file()
+
+
+def test_entries_with_current_source_skip_hand_crops_and_other_sources(
+    sessions: sessionmaker[Session], store: CoverStore
+) -> None:
+    def game(title: str, source: str, *, manual: bool = False) -> uuid.UUID:
+        with sessions.begin() as db:
+            entry = new_entry(Work(medium=Medium.GAME, original_title=title))
+            db.add(entry)
+            db.flush()
+            cover = service.add_image(
+                db,
+                store,
+                entry,
+                [],
+                png(title.lower(), (800, 600)),
+                source=source,
+                url=f"https://x.test/{title}",
+            )
+            if manual:
+                cover.method = CropMethod.MANUAL
+            return entry.id
+
+    rawg = game("Red", "rawg")
+    game("Blue", "rawg", manual=True)
+    game("Tan", "steam")
+
+    with sessions() as db:
+        assert service.entries_with_current_source(db, "rawg") == [(rawg, "Red")]
+        assert service.entries_with_current_source(db, "rawg", Medium.FILM) == []

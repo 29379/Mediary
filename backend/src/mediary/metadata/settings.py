@@ -66,6 +66,18 @@ class MusicBrainzSettings(_Frozen):
     excluded_primary_types: tuple[str, ...]  # search hits of these types are dropped
 
 
+class GridShape(_Frozen):
+    kind: str  # the CoverCandidate kind, e.g. grid_landscape
+    dimensions: tuple[str, ...]  # SteamGridDB sizes of this shape ("920x430")
+
+
+class SteamGridDbSettings(_Frozen):
+    base_url: str
+    max_images: PositiveInt
+    mimes: tuple[str, ...]
+    shapes: tuple[GridShape, ...]  # tried in this order
+
+
 class CoverArtArchiveSettings(_Frozen):
     base_url: str
     cover_size: str  # front-<size>: the cover candidate
@@ -100,6 +112,7 @@ class MetadataSettings(_Frozen):
     tmdb: TmdbSettings
     musicbrainz: MusicBrainzSettings
     coverartarchive: CoverArtArchiveSettings
+    steamgriddb: SteamGridDbSettings
     openlibrary: OpenLibrarySettings
     tvmaze: TvmazeSettings
     hltb: HltbSettings

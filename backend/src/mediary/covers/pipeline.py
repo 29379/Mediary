@@ -1,7 +1,10 @@
 """The cover pipeline: COVER CANDIDATES → download → auto-crop → derivatives → current (README §8).
 
 Candidates come from the MEDIUM's SOURCES in the order set in covers.toml, looked up by the
-external IDs the WORK already has (enrichment stores them). A fetch skips every URL and every
+external IDs the WORK already has (enrichment stores them). A SOURCE with a `resolve` method
+(SteamGridDB, stage 46) finds a WORK it has no ID for by title + year, and the ID is stored.
+A fetch asks the SOURCES lazily: the next one only when the earlier ones gave no usable new
+image ("choose another" lists them all). A fetch skips every URL and every
 original hash the entry has had, rejected or not, so a re-fetch never returns an image it already
 tried; when nothing new is left the result is `exhausted` and the current cover is unchanged.
 
@@ -12,10 +15,11 @@ import enum
 import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from mediary.config import ApiKeys, Settings
@@ -23,7 +27,9 @@ from mediary.covers import service
 from mediary.covers.models import Cover, set_current
 from mediary.covers.settings import CoverSettings, load_cover_settings
 from mediary.covers.storage import CoverStore, CoverStoreError, content_hash
+from mediary.library import locks
 from mediary.library.enums import Medium
+from mediary.library.models import Work, WorkExternalId
 from mediary.metadata.http import (
     HttpClient,
     ResponseTooLargeError,
@@ -77,6 +83,9 @@ class EntrySnapshot:
     tried_urls: frozenset[str]
     tried_hashes: frozenset[str]
     rejected_urls: frozenset[str] = field(default_factory=frozenset)
+    work_id: uuid.UUID | None = None  # None: a friend's WORK (nothing is stored on it)
+    year: int | None = None
+    polish_title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -97,7 +106,25 @@ def snapshot(db: Session, entry_id: uuid.UUID) -> EntrySnapshot:
         tried_urls=frozenset(c.url for c in covers if c.url),
         tried_hashes=frozenset(c.original_hash for c in covers),
         rejected_urls=frozenset(c.url for c in covers if c.url and c.rejected),
+        work_id=entry.work.id,
+        year=entry.work.release_date.year if entry.work.release_date else None,
+        polish_title=entry.work.polish_title,
     )
+
+
+def source_candidates(
+    ids: Mapping[str, str], source: MetadataSource, warnings: list[str]
+) -> list[CoverCandidate]:
+    """One SOURCE's images for the WORK (none without an ID, or on an error: a warning)."""
+    source_id = lookup_id(source, ids)
+    if source_id is None or source.disabled_reason:
+        return []
+    try:
+        candidate = source.details(source_id)
+    except SourceError as error:
+        warnings.append(str(error))
+        return []
+    return list(candidate.covers) if candidate else []
 
 
 def gather_candidates(
@@ -108,15 +135,7 @@ def gather_candidates(
     warnings: list[str] = []
     seen: set[str] = set()
     for source in sources:
-        source_id = lookup_id(source, entry.external_ids)
-        if source_id is None or source.disabled_reason:
-            continue
-        try:
-            candidate = source.details(source_id)
-        except SourceError as error:
-            warnings.append(str(error))
-            continue
-        for cover in candidate.covers if candidate else ():
+        for cover in source_candidates(entry.external_ids, source, warnings):
             if cover.url not in seen:
                 seen.add(cover.url)
                 found.append(cover)
@@ -142,7 +161,12 @@ class CoverPipeline:
         """Every candidate ("choose another"), marked when already tried or rejected."""
         with self.sessions() as db:
             entry = snapshot(db, entry_id)
-        found, warnings = gather_candidates(entry, self.sources.get(entry.medium, ()))
+        sources = self.sources.get(entry.medium, ())
+        resolve_warnings: list[str] = []
+        for source in sources:
+            entry = self._resolve(entry, source, resolve_warnings)
+        found, warnings = gather_candidates(entry, sources)
+        warnings = resolve_warnings + warnings
         views = [
             CandidateView(c, c.url in entry.tried_urls, c.url in entry.rejected_urls) for c in found
         ]
@@ -157,32 +181,102 @@ class CoverPipeline:
             return FetchResult(entry_id, FetchStatus.FAILED, str(error))
         if url is not None and url in entry.tried_urls:
             return self._make_current(entry_id, url)
-        found, warnings = gather_candidates(entry, self.sources.get(entry.medium, ()))
         if url is not None:
-            found = [c for c in found if c.url == url]
-            if not found:
-                message = "that image is not one of this entry's cover candidates"
-                return FetchResult(entry_id, FetchStatus.FAILED, message, warnings=tuple(warnings))
-        for candidate in found:
-            if candidate.url in entry.tried_urls:
-                continue
-            data = self._download(candidate, warnings)
-            if data is None:
-                continue
-            if url is None and content_hash(data) in entry.tried_hashes:
-                continue  # the same image under another URL
-            cover = self._store(entry_id, candidate, data, warnings)
-            if cover is not None:
-                message = f"new cover from {candidate.source} ({candidate.kind})"
-                return FetchResult(entry_id, FetchStatus.FETCHED, message, cover, tuple(warnings))
-        if url is not None:
-            return FetchResult(
-                entry_id, FetchStatus.FAILED, "the image could not be used", None, tuple(warnings)
-            )
+            return self._fetch_chosen(entry, url)
+        warnings: list[str] = []
+        seen: set[str] = set()
+        for source in self.sources.get(entry.medium, ()):
+            entry = self._resolve(entry, source, warnings)
+            for candidate in source_candidates(entry.external_ids, source, warnings):
+                if candidate.url in seen or candidate.url in entry.tried_urls:
+                    continue
+                seen.add(candidate.url)
+                data = self._download(candidate, warnings)
+                if data is None or content_hash(data) in entry.tried_hashes:
+                    continue  # unusable, or the same image under another URL
+                cover = self._store(entry_id, candidate, data, warnings)
+                if cover is not None:
+                    message = f"new cover from {candidate.source} ({candidate.kind})"
+                    return FetchResult(
+                        entry_id, FetchStatus.FETCHED, message, cover, tuple(warnings)
+                    )
         message = f"no new cover candidate for {entry.title}; the cover is unchanged"
         if not any(source in entry.external_ids for source in self._source_names(entry.medium)):
             message += " (the work has no source IDs yet: run enrichment first)"
         return FetchResult(entry_id, FetchStatus.EXHAUSTED, message, None, tuple(warnings))
+
+    def _fetch_chosen(self, entry: EntrySnapshot, url: str) -> FetchResult:
+        """The candidate the user chose under "Choose another" (any SOURCE)."""
+        found, warnings = gather_candidates(entry, self.sources.get(entry.medium, ()))
+        candidate = next((c for c in found if c.url == url), None)
+        if candidate is None:
+            message = "that image is not one of this entry's cover candidates"
+            return FetchResult(
+                entry.entry_id, FetchStatus.FAILED, message, warnings=tuple(warnings)
+            )
+        data = self._download(candidate, warnings)
+        cover = None if data is None else self._store(entry.entry_id, candidate, data, warnings)
+        if cover is None:
+            message = "the image could not be used"
+            return FetchResult(entry.entry_id, FetchStatus.FAILED, message, None, tuple(warnings))
+        message = f"new cover from {candidate.source} ({candidate.kind})"
+        return FetchResult(entry.entry_id, FetchStatus.FETCHED, message, cover, tuple(warnings))
+
+    def _resolve(
+        self, entry: EntrySnapshot, source: MetadataSource, warnings: list[str]
+    ) -> EntrySnapshot:
+        """`entry` with the SOURCE's ID found by title + year when it has none and the SOURCE
+        can `resolve` (SteamGridDB). On an ENTRY's WORK the ID is stored too, unless another
+        WORK owns it or the user locked that SOURCE (then it is not used either)."""
+        resolve = getattr(source, "resolve", None)
+        name = id_source(source)
+        if resolve is None or source.disabled_reason or lookup_id(source, entry.external_ids):
+            return entry
+        try:
+            found = resolve(entry.title, entry.year, entry.polish_title)
+        except SourceError as error:
+            warnings.append(str(error))
+            return entry
+        if found is None:
+            return entry
+        if entry.work_id is not None and not self._store_id(entry.work_id, name, found, warnings):
+            return entry
+        return replace(entry, external_ids={**entry.external_ids, name: found})
+
+    def _store_id(self, work_id: uuid.UUID, source: str, value: str, warnings: list[str]) -> bool:
+        with self.sessions.begin() as db:
+            owner = db.scalar(
+                select(WorkExternalId.work_id).where(
+                    WorkExternalId.source == source, WorkExternalId.value == value
+                )
+            )
+            if owner is not None:
+                if owner != work_id:
+                    warnings.append(f"{source}:{value} already belongs to another work")
+                return owner == work_id
+            work = db.get(Work, work_id)
+            if work is None or not locks.may_add_id(work, source):
+                return False
+            work.external_ids.append(WorkExternalId(source=source, value=value))
+        return True
+
+    def replace_source(self, entry_id: uuid.UUID, source: str) -> str:
+        """Re-fetch an entry whose current cover came from `source`, keeping that cover
+        unless another SOURCE gives a new one (`mediary covers refetch --current-source`,
+        stage 46): the next image of the same SOURCE (another RAWG in-game shot) is not
+        better, so the earlier cover is made current again. Returns the outcome label."""
+        with self.sessions() as db:
+            covers = service.entry_covers(db, entry_id)
+            before = next((cover.id for cover in covers if cover.current), None)
+        result = self.fetch(entry_id)
+        if result.status is not FetchStatus.FETCHED or result.cover_id is None:
+            return result.status.value
+        with self.sessions.begin() as db:
+            new = db.get(Cover, result.cover_id)
+            if new is not None and new.source == source and before is not None:
+                service.choose(db, entry_id, before)
+                return f"kept (only {source} images left)"
+            return f"new cover from {new.source if new else '?'}"
 
     def bulk_refetch(
         self, entry_ids: Sequence[uuid.UUID], progress: Progress | None = None
@@ -207,11 +301,13 @@ class CoverPipeline:
             tried_urls=frozenset(),
             tried_hashes=frozenset(),
         )
-        found, warnings = gather_candidates(work, self.sources.get(medium, ()))
-        for candidate in found:
-            data = self._download(candidate, warnings)
-            if data is not None:
-                return candidate, data, warnings
+        warnings: list[str] = []
+        for source in self.sources.get(medium, ()):
+            work = self._resolve(work, source, warnings)
+            for candidate in source_candidates(work.external_ids, source, warnings):
+                data = self._download(candidate, warnings)
+                if data is not None:
+                    return candidate, data, warnings
         return None
 
     def _source_names(self, medium: Medium) -> list[str]:
@@ -276,7 +372,7 @@ def cover_sources(http: HttpClient, keys: ApiKeys) -> dict[Medium, list[Metadata
     order = load_cover_settings().pipeline.sources
     picked: dict[Medium, list[MetadataSource]] = {}
     for medium, names in order.items():
-        clients = [*match_sources(medium, http, keys), *cover_only_sources(medium, http)]
+        clients = [*match_sources(medium, http, keys), *cover_only_sources(medium, http, keys)]
         by_name = {source.name: source for source in clients}
         picked[medium] = [by_name[name] for name in names if name in by_name]
     return picked

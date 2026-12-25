@@ -45,6 +45,7 @@ rawg = ""
 tmdb = ""
 steam = ""
 discogs = ""
+steam_grid_db = ""   # SteamGridDB: steamgriddb.com, log in with Steam, Preferences → API
 
 # Account IDs: also empty here, set in data/config.local.toml.
 [accounts]

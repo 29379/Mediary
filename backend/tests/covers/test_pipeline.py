@@ -3,6 +3,7 @@
 import io
 import uuid
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -427,3 +428,147 @@ def test_a_screenshot_like_kind_always_goes_to_check(
     assert result.status is FetchStatus.FETCHED
     (cover,) = covers_of(sessions, entry_id)
     assert cover.to_check is flagged
+
+
+# --- stage 46: lazy SOURCES and resolved IDs ---------------------------------------------
+
+
+class ResolvingSource(FakeSource):
+    """A SOURCE found by title + year (SteamGridDB): records what it was asked."""
+
+    def __init__(self, name: str, urls: list[str], found: str | None) -> None:
+        super().__init__(name, urls, kind="grid_landscape")
+        self.found = found
+        self.resolved: list[tuple[str, int | None]] = []
+
+    def resolve(self, title: str, year: int | None, polish_title: str | None = None) -> str | None:
+        self.resolved.append((title, year))
+        return self.found
+
+
+def pipeline_for(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, *sources: FakeSource
+) -> CoverPipeline:
+    hosts = {source.name: ("img.example.test",) for source in sources}
+    settings = SETTINGS.model_copy(
+        update={"pipeline": SETTINGS.pipeline.model_copy(update={"image_hosts": hosts})}
+    )
+    return CoverPipeline(sessions, store, http, {Medium.GAME: list(sources)}, settings)
+
+
+def add_game(sessions: sessionmaker[Session], ids: dict[str, str], year: int = 2005) -> uuid.UUID:
+    with sessions.begin() as db:
+        work = Work(medium=Medium.GAME, original_title="Need for Speed: Most Wanted")
+        work.release_date = date(year, 11, 15)
+        for source, value in ids.items():
+            work.external_ids.append(WorkExternalId(source=source, value=value))
+        entry = new_entry(work)
+        db.add(entry)
+        db.flush()
+        return entry.id
+
+
+def ids_of(sessions: sessionmaker[Session], entry_id: uuid.UUID) -> dict[str, str]:
+    with sessions() as db:
+        entry = service.load_entry(db, entry_id)
+        return {ext.source: ext.value for ext in entry.work.external_ids}
+
+
+def test_a_working_steam_image_asks_no_later_source(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, cdn: FakeCdn
+) -> None:
+    entry_id = add_game(sessions, {"steam": "1", "rawg": "nfs"})
+    cdn.files = {"steam.png": png("red"), "grid.png": png("blue")}
+    steam = FakeSource("steam", ["steam.png"])
+    grid = ResolvingSource("steamgriddb", ["grid.png"], "5258915")
+    rawg = FakeSource("rawg", ["bg.png"], kind="background")
+
+    result = pipeline_for(sessions, store, http, steam, grid, rawg).fetch(entry_id)
+
+    assert result.message == "new cover from steam (header)"
+    assert (grid.resolved, grid.lookups, rawg.lookups) == ([], [], [])
+
+
+def test_a_game_without_steam_gets_a_resolved_grid_before_rawg(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, cdn: FakeCdn
+) -> None:
+    entry_id = add_game(sessions, {"rawg": "nfs"})
+    cdn.files = {"grid.png": png("blue"), "bg.png": png("green")}
+    grid = ResolvingSource("steamgriddb", ["grid.png"], "5258915")
+    rawg = FakeSource("rawg", ["bg.png"], kind="background")
+    pipeline = pipeline_for(sessions, store, http, FakeSource("steam", []), grid, rawg)
+
+    result = pipeline.fetch(entry_id)
+
+    assert result.message == "new cover from steamgriddb (grid_landscape)"
+    assert grid.resolved == [("Need for Speed: Most Wanted", 2005)]
+    assert (grid.lookups, rawg.lookups) == (["5258915"], [])
+    assert ids_of(sessions, entry_id)["steamgriddb"] == "5258915"
+    # The stored ID is used next time: no second search.
+    pipeline.fetch(entry_id)
+    assert len(grid.resolved) == 1
+    assert rawg.lookups == ["nfs"]  # the grid was tried, so RAWG comes next
+
+
+def test_no_resolved_match_falls_through_to_rawg(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, cdn: FakeCdn
+) -> None:
+    entry_id = add_game(sessions, {"rawg": "nfs"})
+    cdn.files = {"bg.png": png("green")}
+    grid = ResolvingSource("steamgriddb", ["grid.png"], None)
+    rawg = FakeSource("rawg", ["bg.png"], kind="background")
+
+    result = pipeline_for(sessions, store, http, grid, rawg).fetch(entry_id)
+
+    assert result.message == "new cover from rawg (background)"
+    assert "steamgriddb" not in ids_of(sessions, entry_id)
+
+
+def test_a_resolved_id_another_work_owns_is_neither_stored_nor_used(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, cdn: FakeCdn
+) -> None:
+    add_game(sessions, {"steamgriddb": "5258915"})
+    entry_id = add_game(sessions, {"rawg": "nfs"})
+    cdn.files = {"grid.png": png("blue"), "bg.png": png("green")}
+    grid = ResolvingSource("steamgriddb", ["grid.png"], "5258915")
+    rawg = FakeSource("rawg", ["bg.png"], kind="background")
+
+    result = pipeline_for(sessions, store, http, grid, rawg).fetch(entry_id)
+
+    assert result.message == "new cover from rawg (background)"
+    assert any("already belongs to another work" in w for w in result.warnings)
+    assert grid.lookups == []
+
+
+def test_choose_another_lists_every_source(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, cdn: FakeCdn
+) -> None:
+    entry_id = add_game(sessions, {"steam": "1", "rawg": "nfs"})
+    steam = FakeSource("steam", ["steam.png"])
+    grid = ResolvingSource("steamgriddb", ["grid.png"], "5258915")
+    rawg = FakeSource("rawg", ["bg.png"], kind="background")
+
+    views, _ = pipeline_for(sessions, store, http, steam, grid, rawg).candidates(entry_id)
+
+    assert [view.candidate.source for view in views] == ["steam", "steamgriddb", "rawg"]
+
+
+def test_replace_source_keeps_the_cover_unless_another_source_gives_one(
+    sessions: sessionmaker[Session], store: CoverStore, http: HttpClient, cdn: FakeCdn
+) -> None:
+    cdn.files = {"bg.png": png("green"), "bg2.png": png("olive"), "grid.png": png("blue")}
+    rawg = FakeSource("rawg", ["bg.png", "bg2.png"], kind="background")
+    no_grid = ResolvingSource("steamgriddb", ["grid.png"], None)
+    stuck = add_game(sessions, {"rawg": "nfs"})
+    pipeline_for(sessions, store, http, no_grid, rawg).fetch(stuck)
+    (first,) = covers_of(sessions, stuck)
+
+    outcome = pipeline_for(sessions, store, http, no_grid, rawg).replace_source(stuck, "rawg")
+
+    assert outcome == "kept (only rawg images left)"
+    current = [cover for cover in covers_of(sessions, stuck) if cover.current]
+    assert [cover.id for cover in current] == [first.id]
+
+    grid = ResolvingSource("steamgriddb", ["grid.png"], "5258915")
+    outcome = pipeline_for(sessions, store, http, grid, rawg).replace_source(stuck, "rawg")
+    assert outcome == "new cover from steamgriddb"

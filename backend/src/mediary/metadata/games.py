@@ -6,6 +6,7 @@ from mediary.metadata.hltb import HltbClient
 from mediary.metadata.http import HttpClient
 from mediary.metadata.rawg import RawgClient
 from mediary.metadata.steam import SteamClient
+from mediary.metadata.steamgriddb import SteamGridDbClient
 from mediary.metadata.types import MetadataSource
 from mediary.metadata.wikidata import WikidataClient
 
@@ -13,6 +14,11 @@ from mediary.metadata.wikidata import WikidataClient
 def game_match_sources(http: HttpClient, keys: ApiKeys) -> list[MetadataSource]:
     """The SOURCES a game WORK is matched against, in order."""
     return [SteamClient(http), RawgClient(http, keys.rawg), WikidataClient(http, Medium.GAME)]
+
+
+def game_cover_sources(http: HttpClient, keys: ApiKeys) -> list[MetadataSource]:
+    """SOURCES asked only for cover images: SteamGridDB (box-art-style grids, ADR-0021)."""
+    return [SteamGridDbClient(http, keys.steam_grid_db)]
 
 
 def game_length_source(http: HttpClient) -> MetadataSource:

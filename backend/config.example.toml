@@ -28,6 +28,7 @@ rawg = ""
 tmdb = ""
 steam = ""
 discogs = ""
+steam_grid_db = ""   # SteamGridDB: steamgriddb.com, log in with Steam, Preferences → API
 
 [accounts]
 steam_id = ""   # SteamID64 for the Steam owned-games import (game details must be public)

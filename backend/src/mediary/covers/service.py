@@ -5,7 +5,7 @@ through `CoverStore`. Nothing here reaches the network; `pipeline.py` does the f
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from sqlalchemy import select
@@ -19,7 +19,7 @@ from mediary.covers.storage import CoverStore, CoverStoreError, DerivativeKind
 from mediary.friends.models import FriendWorkRow
 from mediary.library.enums import Medium
 from mediary.library.media import MediumSettings, load_media_settings
-from mediary.library.models import Entry
+from mediary.library.models import Entry, Work
 
 FILES_URL = "/api/covers/files"
 
@@ -229,6 +229,31 @@ def reject(covers: list[Cover], cover: Cover) -> Cover | None:
         if fallback is not None:
             set_current(covers, fallback)
     return next((c for c in covers if c.current), None)
+
+
+def clear_current(covers: Iterable[Cover]) -> None:
+    """No cover is current: the TITLE TILE shows (stage 46). Nothing is rejected, so any
+    earlier cover can be chosen again."""
+    for cover in covers:
+        cover.current = False
+        cover.to_check = False
+
+
+def entries_with_current_source(
+    db: Session, source: str, medium: Medium | None = None
+) -> list[tuple[uuid.UUID, str]]:
+    """(entry id, title) of the entries whose current cover came from `source` and was not
+    cropped by hand: what `mediary covers refetch --current-source` re-fetches (stage 46)."""
+    query = (
+        select(Entry.id, Work.original_title)
+        .join(Cover, Cover.entry_id == Entry.id)
+        .join(Work, Work.id == Entry.work_id)
+        .where(Cover.current, Cover.source == source, Cover.method != CropMethod.MANUAL)
+        .order_by(Work.original_title)
+    )
+    if medium is not None:
+        query = query.where(Work.medium == medium)
+    return [(entry_id, title) for entry_id, title in db.execute(query)]
 
 
 def accept(cover: Cover) -> None:

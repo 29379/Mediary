@@ -15,6 +15,6 @@ def album_match_sources(http: HttpClient, keys: ApiKeys) -> list[MetadataSource]
     return [MusicBrainzClient(http), WikidataClient(http, Medium.ALBUM)]
 
 
-def album_cover_sources(http: HttpClient) -> list[MetadataSource]:
+def album_cover_sources(http: HttpClient, keys: ApiKeys) -> list[MetadataSource]:
     """SOURCES asked only for cover images (by another SOURCE's ID, `id_source`)."""
     return [CoverArtArchiveClient()]

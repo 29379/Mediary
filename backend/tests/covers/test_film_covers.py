@@ -53,7 +53,7 @@ def http(tmp_path: Path) -> Iterator[HttpClient]:
 def test_film_cover_sources_follow_covers_toml(http: HttpClient) -> None:
     sources = cover_sources(http, KEYS)
     assert [s.name for s in sources[Medium.FILM]] == ["tmdb_movie", "wikidata"]
-    assert [s.name for s in sources[Medium.GAME]] == ["steam", "rawg", "wikidata"]
+    assert [s.name for s in sources[Medium.GAME]] == ["steam", "steamgriddb", "rawg", "wikidata"]
 
 
 def test_a_film_gets_its_tmdb_poster_at_2_3(

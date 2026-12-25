@@ -104,11 +104,12 @@ def review_item(db: Session, app_id: str) -> ImportReviewItem:
 
 @pytest.fixture
 def library(sessions: sessionmaker[Session]) -> dict[str, uuid.UUID]:
-    """Outer Wilds and Hollow Knight known by Steam ID; Hades only by RAWG slug."""
+    """Outer Wilds and Hollow Knight known by Steam ID; "Hades Deluxe" only by RAWG slug (a
+    similar title, not the same one: an exact title would join it without review, stage 46)."""
     return {
         "outer": add_game(sessions, "Outer Wilds", {"steam": "753640"}, progress=5.0),
         "hollow": add_game(sessions, "Hollow Knight", {"steam": "367520"}, progress=40.0),
-        "hades": add_game(sessions, "Hades", {"rawg": "hades"}, year=2020),
+        "hades": add_game(sessions, "Hades Deluxe", {"rawg": "hades"}, year=2020),
     }
 
 
@@ -287,7 +288,7 @@ def test_picking_the_library_game_merges_on_the_next_run(
         assert [c.platform.name for c in hades.copies] == ["Steam"]
         assert hades.sessions[0].progress == 52.0
         titles = db.scalars(select(Work.original_title).where(Work.original_title == "Hades"))
-        assert list(titles) == ["Hades"]  # the imported duplicate is gone
+        assert list(titles) == []  # the imported duplicate is gone
     assert report.counts["merged into a library game"] == 1
 
     third = run_import(sessions, owned_games()).report
@@ -404,3 +405,39 @@ def test_api_job_fails_with_the_reason_without_a_key(app_client: TestClient) -> 
     job = app_client.get(f"/api/jobs/{response.json()['job_id']}").json()
     assert (job["kind"], job["status"]) == ("import:steam", "failed")
     assert "[keys] steam" in job["message"]
+
+
+# --- stage 46: same-title join ----------------------------------------------------------
+
+
+def test_an_unknown_game_joins_the_one_library_game_with_the_same_title(
+    sessions: sessionmaker[Session],
+) -> None:
+    sheet = add_game(sessions, "HADES", {"rawg": "hades"}, year=2020)
+
+    result = run_import(sessions, owned_games())
+
+    with sessions() as db:
+        assert work_by_steam(db, "1145360") == sheet
+        entry = entry_of(db, sheet)
+        assert [c.platform.name for c in entry.copies] == ["Steam"]
+        assert entry.sessions[0].progress == 52.0
+        assert (
+            db.scalar(select(ImportReviewItem).where(ImportReviewItem.source_key == "1145360"))
+            is None
+        )
+    assert result.report.counts["matched to a library game by title"] == 1
+    assert "Hades" not in {new.title for new in result.new_entries}
+
+
+def test_two_library_games_with_the_same_title_still_go_to_review(
+    sessions: sessionmaker[Session],
+) -> None:
+    first = add_game(sessions, "Hades", {"rawg": "hades"}, year=2020)
+    second = add_game(sessions, "Hades", {"rawg": "hades-2018"}, year=2018)
+
+    run_import(sessions, owned_games())
+
+    with sessions() as db:
+        assert work_by_steam(db, "1145360") not in (None, first, second)
+        assert len(review_item(db, "1145360").candidates) == 3

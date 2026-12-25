@@ -41,7 +41,7 @@ from mediary.imports.library_match import (
     local_work,
     similar_works,
 )
-from mediary.imports.matching import MatchSettings, load_match_settings
+from mediary.imports.matching import MatchSettings, load_match_settings, normalise_title
 from mediary.imports.report import ImportReport
 from mediary.imports.review import ImportReviewItem, ReviewKind, queue_review
 from mediary.library import locks, service
@@ -186,7 +186,7 @@ class _Run:
             if STEAM not in {external.source for external in entry.work.external_ids}
         ]
         self.new_entries: list[NewSteamEntry] = []
-        self.with_cover = set(db.scalars(select(Cover.entry_id).where(Cover.current)))
+        self.with_cover = set(db.scalars(select(Cover.entry_id)))
 
     def _unfinished(self, entry: Entry, decision: ImportReviewItem | None) -> bool:
         """A WORK an earlier run created and never completed (it stopped halfway, K.8): still
@@ -195,7 +195,9 @@ class _Run:
         created_by_steam = decision is not None and decision.payload.get("work_id") == str(work.id)
         steam_only = {external.source for external in work.external_ids} == {STEAM}
         no_metadata = not work.details and work.release_date is None
-        return created_by_steam and steam_only and (no_metadata or entry.id not in self.with_cover)
+        # Any cover row counts: a cover cleared to the TITLE TILE by hand is not fetched again.
+        no_cover = entry.id not in self.with_cover
+        return created_by_steam and steam_only and (no_metadata or no_cover)
 
     def _platform(self, name: str) -> Platform:
         platform = self.db.scalar(select(Platform).where(Platform.name == name))
@@ -219,6 +221,9 @@ class _Run:
                 report.skipped += 1
                 report.count("deleted in the app, not re-created")
                 return
+            if self._join_same_title(game):
+                report.updated += 1
+                return
             self._create(game)
             report.created += 1
             return
@@ -234,6 +239,28 @@ class _Run:
             report.updated += 1
         else:
             report.skipped += 1
+
+    def _join_same_title(self, game: OwnedGame) -> bool:
+        """An unknown app id joins the one library game (no Steam ID yet) with the same
+        normalised title: Steam ID, COPY and playtime, no new entry (stage 46, ADR-0021).
+        No such game, or several, and the usual new entry + review follows."""
+        key = normalise_title(game.name)
+        same = [work for work in self.library if key and key in work.local.keys]
+        if len(same) != 1:
+            return False
+        entry = self.entries[same[0].id]
+        if not locks.may_add_id(entry.work, STEAM):
+            return False
+        ids = valid_ids({STEAM: game.app_id}, self.report.warn)
+        if not ids:
+            return False
+        entry.work.external_ids.append(WorkExternalId(source=STEAM, value=game.app_id))
+        self.id_index[(STEAM, game.app_id)] = entry.work_id
+        self.library = [work for work in self.library if work.id != entry.work_id]
+        self._apply(entry, game)
+        self.db.flush()
+        self.report.count("matched to a library game by title")
+        return True
 
     def _apply(self, entry: Entry, game: OwnedGame) -> bool:
         changed = False

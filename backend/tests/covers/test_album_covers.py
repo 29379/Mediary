@@ -85,7 +85,7 @@ def test_album_cover_sources_follow_covers_toml(http: HttpClient) -> None:
     sources = cover_sources(http, KEYS)
     assert [s.name for s in sources[Medium.ALBUM]] == ["coverartarchive", "wikidata"]
     assert [s.name for s in sources[Medium.FILM]] == ["tmdb_movie", "wikidata"]
-    assert [s.name for s in sources[Medium.GAME]] == ["steam", "rawg", "wikidata"]
+    assert [s.name for s in sources[Medium.GAME]] == ["steam", "steamgriddb", "rawg", "wikidata"]
 
 
 def test_an_album_gets_a_square_cover_from_cover_art_archive(

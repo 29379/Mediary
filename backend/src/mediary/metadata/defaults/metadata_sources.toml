@@ -139,6 +139,20 @@ excluded_primary_types = ["Single"]
 
 # Cover Art Archive (no key): the front image of a release group, by its MusicBrainz ID. It
 # redirects to archive.org, whose hosts are in covers.toml [pipeline.image_hosts].
+# SteamGridDB (key: [keys] steam_grid_db, sent as a Bearer header; stage 46, ADR-0021): a
+# cover-only SOURCE for games. A WORK without a `steamgriddb` ID is found once by an exact
+# normalised title + year search, and the ID is stored. Grids are tried shape by shape in the
+# order below (each shape's sizes), best score first; the usual auto-crop makes them 4:3.
+[steamgriddb]
+base_url = "https://www.steamgriddb.com/api/v2"
+max_images = 4                 # grids offered per game (across shapes)
+mimes = ["image/png", "image/jpeg", "image/webp"]
+shapes = [
+    { kind = "grid_landscape", dimensions = ["920x430", "460x215"] },
+    { kind = "grid_square", dimensions = ["1024x1024", "512x512"] },
+    { kind = "grid_portrait", dimensions = ["600x900", "660x930", "342x482"] },
+]
+
 [coverartarchive]
 base_url = "https://coverartarchive.org"
 cover_size = "1200"           # front-1200: the cover candidate (1000x1000 album cover)

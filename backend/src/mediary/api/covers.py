@@ -288,6 +288,15 @@ def reject_cover(entry_id: uuid.UUID, body: CoverRef, db: Db) -> list[CoverOut]:
     return _covers(db, entry_id)
 
 
+@entry_router.post("/{entry_id}/cover/clear")
+def clear_cover(entry_id: uuid.UUID, db: Db) -> list[CoverOut]:
+    """Use the TITLE TILE: no cover stays current, none is rejected. Returns every cover."""
+    _entry(db, entry_id)
+    service.clear_current(service.entry_covers(db, entry_id))
+    db.flush()
+    return _covers(db, entry_id)
+
+
 @entry_router.post("/{entry_id}/cover/accept")
 def accept_cover(entry_id: uuid.UUID, body: CoverRef, db: Db) -> CoverOut:
     """The crop is fine: the cover leaves COVERS TO CHECK."""
