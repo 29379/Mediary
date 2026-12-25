@@ -292,3 +292,59 @@ def test_period_filter_keeps_the_backlog_unplaced_entries_and_scores(
     missing = str(uuid.uuid4())
     response = app_client.get("/api/library", params={"medium": "game", "period": missing})
     assert response.status_code == 404
+
+
+def test_a_heart_counts_only_in_its_own_period_view(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """ADR-0026: a ❤️ from 2025 shows and sorts in All periods and in 2025, not in 2026."""
+    with sessions.begin() as db:
+        seed_policies(db)
+        y2025, y2026 = Period(name="2025"), Period(name="2026")
+        db.add_all([y2025, y2026])
+        db.flush()
+        p2025, p2026 = str(y2025.id), str(y2026.id)
+    replayed = add_game(app_client, "Replayed")
+    better = add_game(app_client, "Better")
+    first = replayed["sessions"][0]["id"]
+    _play(app_client, first, p2025, "finished")
+    replay = app_client.post(f"/api/entries/{replayed['id']}/sessions").json()["sessions"]
+    [second] = [s for s in replay if s["id"] != first]
+    _play(app_client, second["id"], p2026, "finished")
+    app_client.patch(f"/api/sessions/{second['id']}", json={"quality": 2, "enjoyment": 2})
+    app_client.patch(
+        f"/api/sessions/{better['sessions'][0]['id']}",
+        json={"status": "finished", "period_id": p2026, "quality": 5, "enjoyment": 5},
+    ).raise_for_status()
+    added = app_client.post(
+        "/api/hall-of-fame/period-favourites", json={"session_id": first, "period_id": p2025}
+    )
+    assert added.status_code == 200, added.text
+
+    def finished(period: str | None, **extra: str) -> list[tuple[str, bool]]:
+        params = {"medium": "game", **extra} | ({} if period is None else {"period": period})
+        groups = app_client.get("/api/library", params=params).json()["groups"]
+        return [
+            (i["title"], i["period_favourite"])
+            for g in groups
+            if g["key"] == "finished"
+            for i in g["items"]
+        ]
+
+    assert finished(None) == [("Replayed", True), ("Better", False)]
+    assert finished(p2025) == [("Replayed", True)]
+    assert finished(p2026) == [("Better", False), ("Replayed", False)]
+
+    policies = {p["name"]: p["id"] for p in app_client.get("/api/sort-policies").json()}
+    spreadsheet = policies["Spreadsheet order"]
+
+    def group_of(period: str | None) -> str:
+        params = {"medium": "game", "policy": spreadsheet}
+        params |= {} if period is None else {"period": period}
+        groups = app_client.get("/api/library", params=params).json()["groups"]
+        [key] = [g["key"] for g in groups for i in g["items"] if i["title"] == "Replayed"]
+        return str(key)
+
+    assert group_of(None) == "period_favourites"
+    assert group_of(p2025) == "period_favourites"
+    assert group_of(p2026) == "finished"

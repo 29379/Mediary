@@ -95,6 +95,30 @@ def shown_in_period(entry: Entry, period_id: uuid.UUID) -> bool:
     return not periods or period_id in periods
 
 
+def is_period_favourite(
+    entry: Entry,
+    favourites: Mapping[uuid.UUID, frozenset[uuid.UUID]],
+    period_id: uuid.UUID | None,
+) -> bool:
+    """Whether the library shows an ENTRY as ❤️ (ADR-0026). `favourites` maps a SESSION to the
+    PERIODS it is ❤️ in. All periods (`period_id` None): a ❤️ in any PERIOD; one PERIOD: only a
+    ❤️ in that PERIOD, so another PERIOD's ❤️ neither shows nor sorts there."""
+    periods = (favourites.get(session.id, frozenset()) for session in entry.sessions)
+    if period_id is None:
+        return any(periods)
+    return any(period_id in found for found in periods)
+
+
+def favourite_periods(db: Session) -> dict[uuid.UUID, frozenset[uuid.UUID]]:
+    """Every ❤️ row as SESSION → the PERIODS it is ❤️ in."""
+    found: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for session_id, period_id in db.execute(
+        select(PeriodFavourite.session_id, PeriodFavourite.period_id)
+    ):
+        found.setdefault(session_id, set()).add(period_id)
+    return {session_id: frozenset(periods) for session_id, periods in found.items()}
+
+
 def shown_platform(entry: Entry) -> str | None:
     """The Platform column (stage 48, ADR-0023): the latest SESSION's PLATFORM, else the
     PLATFORMS of the ENTRY's COPIES (a Steam COPY shows "Steam"). Fetched `details.platforms`
@@ -218,7 +242,8 @@ def load_library(
     today: date | None = None,
 ) -> Library:
     """The sorted library. With `period_id` only the ENTRIES `shown_in_period` are kept, after
-    sorting, so scores and groups are those of the whole MEDIUM (ADR-0022)."""
+    sorting, so scores and groups are those of the whole MEDIUM (ADR-0022); only that PERIOD's
+    ❤️ counts for the ❤️ flag (ADR-0026)."""
     view = None if view_id is None else views.get_view(db, view_id)
     if view_id is not None and view is None:
         raise PolicyNotFoundError("view not found")
@@ -252,7 +277,7 @@ def load_library(
     )
     covers: dict[uuid.UUID, str | None] = dict(db.execute(current_covers).all())
     all_time = set(db.scalars(select(AllTimeItem.entry_id)))
-    favourite_sessions = set(db.scalars(select(PeriodFavourite.session_id)))
+    favourites = favourite_periods(db)
 
     items: list[SortItem] = []
     rows: dict[uuid.UUID, RowInfo] = {}
@@ -262,7 +287,7 @@ def load_library(
             entry,
             preferences,
             all_time=entry.id in all_time,
-            period_favourite=any(s.id in favourite_sessions for s in entry.sessions),
+            period_favourite=is_period_favourite(entry, favourites, period_id),
         )
         items.append(item)
         latest = latest_session(entry.sessions)
