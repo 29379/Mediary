@@ -17,18 +17,26 @@ $builtIndex = Join-Path $frontend 'dist\index.html'
 $builtGuest = Join-Path $frontend 'dist\guest\guest.html'
 
 function Get-NewestSourceTime {
-    $inputs = @('src', 'public', 'index.html', 'guest.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'vite.guest.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json') |
+    # Only the two source folders are walked. The single files are read directly: with
+    # -Recurse, Windows PowerShell treats a file name as a filter and walks the whole
+    # frontend tree (node_modules, dist) for it, which took ~40 s (audit, 25/12/2026).
+    $folders = @('src', 'public') |
         ForEach-Object { Join-Path $frontend $_ } |
-        Where-Object { Test-Path $_ }
-    $newest = Get-ChildItem -Path $inputs -Recurse -File |
-        Sort-Object LastWriteTimeUtc -Descending |
-        Select-Object -First 1
+        Where-Object { Test-Path -LiteralPath $_ -PathType Container }
+    $files = @('index.html', 'guest.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'vite.guest.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json') |
+        ForEach-Object { Join-Path $frontend $_ } |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+    $items = @(Get-ChildItem -LiteralPath $folders -Recurse -File) + @(Get-Item -LiteralPath $files)
+    $newest = $items | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
     return $newest.LastWriteTimeUtc
 }
 
 function Test-BuildStale {
     if (-not (Test-Path $builtIndex) -or -not (Test-Path $builtGuest)) { return $true }
-    return (Get-NewestSourceTime) -gt (Get-Item $builtIndex).LastWriteTimeUtc
+    # The build is as old as its older output (the app page is written before the guest page).
+    $built = @((Get-Item $builtIndex).LastWriteTimeUtc, (Get-Item $builtGuest).LastWriteTimeUtc) |
+        Sort-Object | Select-Object -First 1
+    return (Get-NewestSourceTime) -gt $built
 }
 
 if ($ForceBuild -or (Test-BuildStale)) {
@@ -39,7 +47,9 @@ if ($ForceBuild -or (Test-BuildStale)) {
             npm ci
             if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
         }
-        npm run build
+        # The bundles only: the full type check (`npm run build`, scripts/check.ps1) is left
+        # out here, as `tsc -b` re-checks everything on every run (~15 s; audit, 25/12/2026).
+        npm run build:bundle
         if ($LASTEXITCODE -ne 0) { throw 'the frontend build failed' }
     }
     finally {

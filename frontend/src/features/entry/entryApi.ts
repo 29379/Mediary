@@ -8,6 +8,7 @@ import {
   type EntryOut,
   type HofConflict,
   type Medium,
+  type OverCapPeriod,
 } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
 import {
@@ -141,13 +142,37 @@ export function useMergeEntry(entry: EntryOut) {
 export interface HofPrompt {
   readonly target: HofTarget;
   readonly conflict: HofConflict;
+  /** A session edit left the list over its cap (stage 49): trim only, nothing is added after. */
+  readonly trimOnly?: boolean;
+  readonly periodName?: string;
+}
+
+/** Remove-only trim prompts for the PERIODS a session edit left over their cap (ADR-0025). */
+export function trimPrompts(
+  sessionId: string,
+  periods: readonly OverCapPeriod[],
+): readonly HofPrompt[] {
+  return periods.map((period) => ({
+    target: { kind: 'period', sessionId, periodId: period.period_id },
+    conflict: period,
+    trimOnly: true,
+    periodName: period.period_name,
+  }));
 }
 
 /** HALL OF FAME adds and removals; a 409 on an add becomes a `prompt` for the full / trim dialogs. */
 export function useHofActions(entry: EntryOut) {
   const client = useQueryClient();
   const medium = entry.work.medium;
-  const [prompt, setPrompt] = useState<HofPrompt | null>(null);
+  // Open dialogs, first shown first: one 409 prompt, or the trims a session edit asked for.
+  const [queue, setQueue] = useState<readonly HofPrompt[]>([]);
+  const prompt = queue[0] ?? null;
+  const setPrompt = (next: HofPrompt | null) => {
+    setQueue(next ? [next] : []);
+  };
+  const next = () => {
+    setQueue((old) => old.slice(1));
+  };
 
   // The dashboards' 🏆 / ❤️ widgets follow at once (round-2 note on stages 11–12).
   const refresh = () => refreshLibraryData(client, LIBRARY_DATA_KEYS);
@@ -203,8 +228,9 @@ export function useHofActions(entry: EntryOut) {
     );
   };
 
-  /** Trim an OVER CAP list, then try the add again. */
-  const trimAndAdd = (target: HofTarget, removeIds: readonly string[]) => {
+  /** Trim an OVER CAP list, then try the add again (a trim-only prompt just closes). */
+  const trimAndAdd = (current: HofPrompt, removeIds: readonly string[]) => {
+    const { target } = current;
     mutate(async () => {
       if (target.kind === 'all_time') {
         await apiRequest('post', '/api/hall-of-fame/all-time/trim', {
@@ -216,14 +242,22 @@ export function useHofActions(entry: EntryOut) {
           body: { medium, session_ids: [...removeIds] },
         });
       }
+      if (current.trimOnly) {
+        next();
+        return null;
+      }
       return addOrPrompt(target);
     });
   };
 
   return {
     prompt,
-    dismiss: () => {
-      setPrompt(null);
+    dismiss: next,
+    /** Opens a remove-only trim for each PERIOD a session edit left over its cap. */
+    offerTrims: (sessionId: string, periods: readonly OverCapPeriod[]) => {
+      if (periods.length > 0) {
+        setQueue(trimPrompts(sessionId, periods));
+      }
     },
     addTo,
     remove,

@@ -957,7 +957,10 @@ export interface paths {
     delete: operations['delete_session_api_sessions__session_id__delete'];
     options?: never;
     head?: never;
-    /** Update Session */
+    /**
+     * Update Session
+     * @description Edit a session. A PERIOD change takes its ❤️ along for a 🏆 entry, else removes it.
+     */
     patch: operations['update_session_api_sessions__session_id__patch'];
     trace?: never;
   };
@@ -3764,6 +3767,32 @@ export interface components {
       /** Buy */
       buy?: boolean | null;
     };
+    /**
+     * OverCapPeriodOut
+     * @description A ❤️ list a session edit left over its cap (stage 49): offered for trimming at once.
+     */
+    OverCapPeriodOut: {
+      /** Message */
+      message: string;
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason: 'full' | 'over_cap';
+      /** Candidates */
+      candidates: components['schemas']['HofItemOut'][];
+      /** Cap */
+      cap: number;
+      /** N */
+      n?: number | null;
+      /**
+       * Period Id
+       * Format: uuid
+       */
+      period_id: string;
+      /** Period Name */
+      period_name: string;
+    };
     /** OwnedOut */
     OwnedOut: {
       /** Platform */
@@ -4547,6 +4576,53 @@ export interface components {
       imported_scores: components['schemas']['ImportedScoreOut'][];
       /** Favourite In */
       favourite_in: string[];
+    };
+    /** SessionUpdateOut */
+    SessionUpdateOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      work: components['schemas']['WorkOut'];
+      /** Priority */
+      priority: number | null;
+      /** Pin Position */
+      pin_position: number | null;
+      /** Hidden From Friends */
+      hidden_from_friends: boolean;
+      /** Protected */
+      protected: boolean | null;
+      /** Protected Effective */
+      protected_effective: boolean;
+      /** Want Lines */
+      want_lines: components['schemas']['WantLineOut'][];
+      /** Tags */
+      tags: string[];
+      /** Custom Fields */
+      custom_fields: {
+        [key: string]: unknown;
+      };
+      status: components['schemas']['Status'];
+      /** Quality */
+      quality: number | null;
+      /** Enjoyment */
+      enjoyment: number | null;
+      /** Unsplit */
+      unsplit: boolean;
+      /** Sessions */
+      sessions: components['schemas']['SessionOut'][];
+      /** Copies */
+      copies: components['schemas']['CopyOut'][];
+      hof: components['schemas']['HofStateOut'];
+      cover: components['schemas']['CoverUrlsOut'];
+      /** Covers */
+      covers: components['schemas']['CoverOut'][];
+      /**
+       * Over Cap Periods
+       * @default []
+       */
+      over_cap_periods: components['schemas']['OverCapPeriodOut'][];
     };
     /** ShopIn */
     ShopIn: {
@@ -7524,7 +7600,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['EntryOut'];
+          'application/json': components['schemas']['SessionUpdateOut'];
         };
       };
       /** @description Validation Error */

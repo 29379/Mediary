@@ -17,7 +17,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from mediary.hall_of_fame.models import PeriodFavourite
-from mediary.hall_of_fame.service import renumber_all_time, renumber_period
+from mediary.hall_of_fame.service import (
+    reconcile_period_favourites,
+    renumber_all_time,
+    renumber_period,
+)
 from mediary.imports.matching import normalise_title
 from mediary.library.enums import (
     CopyFormat,
@@ -370,6 +374,7 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
     backlog = Status(changes.get("status", session.status)) is Status.BACKLOG
     if backlog and changes.get("period_id") is not None:
         raise ValueError("a Backlog session has no period")
+    old_period_id = session.period_id
     if "status" in changes:
         session.status = Status(changes["status"])
     for which, (value, precision) in new_dates.items():
@@ -402,6 +407,9 @@ def update_session(db: Session, session: EntrySession, changes: Mapping[str, Any
     if cleared:
         session.period = None
     db.flush()
+    if session.period_id != old_period_id:
+        # The session's ❤️ leaves the old PERIOD: removed, or moved along for a 🏆 ENTRY.
+        reconcile_period_favourites(db, [session.id])
     if dates_changed or cleared or "status" in changes or "period_id" in changes:
         prune_empty_yearly_periods(db)
     return session

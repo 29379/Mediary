@@ -2551,6 +2551,7 @@
           "entries"
         ],
         "summary": "Update Session",
+        "description": "Edit a session. A PERIOD change takes its ❤️ along for a 🏆 entry, else removes it.",
         "operationId": "update_session_api_sessions__session_id__patch",
         "parameters": [
           {
@@ -2580,7 +2581,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EntryOut"
+                  "$ref": "#/components/schemas/SessionUpdateOut"
                 }
               }
             }
@@ -11160,6 +11161,64 @@
         "type": "object",
         "title": "OfferPatch"
       },
+      "OverCapPeriodOut": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "full",
+              "over_cap"
+            ],
+            "title": "Reason"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/HofItemOut"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "cap": {
+            "type": "integer",
+            "title": "Cap"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "period_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Period Id"
+          },
+          "period_name": {
+            "type": "string",
+            "title": "Period Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "reason",
+          "candidates",
+          "cap",
+          "period_id",
+          "period_name"
+        ],
+        "title": "OverCapPeriodOut",
+        "description": "A ❤️ list a session edit left over its cap (stage 49): offered for trimming at once."
+      },
       "OwnedOut": {
         "properties": {
           "platform": {
@@ -13479,6 +13538,165 @@
           "favourite_in"
         ],
         "title": "SessionOut"
+      },
+      "SessionUpdateOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "work": {
+            "$ref": "#/components/schemas/WorkOut"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "pin_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Position"
+          },
+          "hidden_from_friends": {
+            "type": "boolean",
+            "title": "Hidden From Friends"
+          },
+          "protected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protected"
+          },
+          "protected_effective": {
+            "type": "boolean",
+            "title": "Protected Effective"
+          },
+          "want_lines": {
+            "items": {
+              "$ref": "#/components/schemas/WantLineOut"
+            },
+            "type": "array",
+            "title": "Want Lines"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "custom_fields": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Custom Fields"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "enjoyment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enjoyment"
+          },
+          "unsplit": {
+            "type": "boolean",
+            "title": "Unsplit"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionOut"
+            },
+            "type": "array",
+            "title": "Sessions"
+          },
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/CopyOut"
+            },
+            "type": "array",
+            "title": "Copies"
+          },
+          "hof": {
+            "$ref": "#/components/schemas/HofStateOut"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/CoverUrlsOut"
+          },
+          "covers": {
+            "items": {
+              "$ref": "#/components/schemas/CoverOut"
+            },
+            "type": "array",
+            "title": "Covers"
+          },
+          "over_cap_periods": {
+            "items": {
+              "$ref": "#/components/schemas/OverCapPeriodOut"
+            },
+            "type": "array",
+            "title": "Over Cap Periods",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "work",
+          "priority",
+          "pin_position",
+          "hidden_from_friends",
+          "protected",
+          "protected_effective",
+          "want_lines",
+          "tags",
+          "custom_fields",
+          "status",
+          "quality",
+          "enjoyment",
+          "unsplit",
+          "sessions",
+          "copies",
+          "hof",
+          "cover",
+          "covers"
+        ],
+        "title": "SessionUpdateOut"
       },
       "ShopIn": {
         "properties": {

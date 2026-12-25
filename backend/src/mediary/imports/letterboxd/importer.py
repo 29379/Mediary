@@ -49,7 +49,7 @@ from mediary.imports.ratings import (
     set_imported_score,
     to_rating,
 )
-from mediary.imports.report import ImportReport
+from mediary.imports.report import ImportReport, reconcile_favourites
 from mediary.imports.review import ReviewKind
 from mediary.library.enums import Medium
 from mediary.library.models import Entry, EntrySession
@@ -179,6 +179,7 @@ def run_import(
         for film in films:
             report.read += 1
             run.film(film)
+        reconcile_favourites(db, report)
         if dry_run:
             db.rollback()
             return report, []

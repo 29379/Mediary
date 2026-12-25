@@ -10,6 +10,7 @@ import {
   type PlatformOut,
   type SessionIn,
   type SessionOut,
+  type SessionUpdateOut,
   type WantLineOut,
 } from '../../shared/api/client.ts';
 import { useBackStep } from '../../shared/ui/returnPoint.ts';
@@ -119,11 +120,20 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
 
   const sessionActions: SessionActions = {
     update: (session: SessionOut, body: SessionIn) => {
-      run(() =>
-        apiRequest('patch', '/api/sessions/{session_id}', {
-          params: { session_id: session.id },
-          body,
-        }),
+      // A PERIOD change can leave a ❤️ list over its cap (stage 49): offer the trim at once.
+      write.mutate(
+        () =>
+          apiRequest('patch', '/api/sessions/{session_id}', {
+            params: { session_id: session.id },
+            body,
+          }),
+        {
+          onSuccess: (updated) => {
+            if ('over_cap_periods' in updated) {
+              hof.offerTrims(session.id, (updated as SessionUpdateOut).over_cap_periods);
+            }
+          },
+        },
       );
     },
     confirmSplit: (session) => {
@@ -288,7 +298,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
           }}
           onTrim={(removeIds) => {
             if (hof.prompt) {
-              hof.trimAndAdd(hof.prompt.target, removeIds);
+              hof.trimAndAdd(hof.prompt, removeIds);
             }
           }}
           onCancel={hof.dismiss}

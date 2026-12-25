@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from mediary.api.covers import CoverOut
 from mediary.api.deps import Db, Jobs
+from mediary.api.hall_of_fame import OverCapPeriodOut, over_cap_periods
 from mediary.api.imports import JobStarted
 from mediary.covers import service as covers
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
@@ -550,12 +551,25 @@ def add_session(entry_id: uuid.UUID, db: Db, body: SessionIn | None = None) -> E
     return entry_out(db, entry_id)
 
 
+class SessionUpdateOut(EntryOut):
+    # Stage 49 (ADR-0025): the old / new PERIOD of a moved session when its ❤️ list is now over
+    # its cap (a ❤️ moved in, or the cap shrank); the entry page offers a trim at once.
+    over_cap_periods: list[OverCapPeriodOut] = []
+
+
 @session_router.patch("/{session_id}")
-def update_session(session_id: uuid.UUID, body: SessionIn, db: Db) -> EntryOut:
+def update_session(session_id: uuid.UUID, body: SessionIn, db: Db) -> SessionUpdateOut:
+    """Edit a session. A PERIOD change takes its ❤️ along for a 🏆 entry, else removes it."""
     session = _session(db, session_id)
+    medium = session.entry.work.medium
+    old_period_id = session.period_id
     with _invalid_input():
         service.update_session(db, session, changes_of(body))
-    return entry_out(db, session.entry_id)
+    new_period_id = session.period_id
+    moved = [] if new_period_id == old_period_id else [old_period_id, new_period_id]
+    over = over_cap_periods(db, medium, [p for p in moved if p is not None])
+    out = entry_out(db, session.entry_id)
+    return SessionUpdateOut.model_validate({**out.model_dump(), "over_cap_periods": over})
 
 
 @session_router.delete("/{session_id}", responses={409: {"description": "the last session"}})

@@ -3,6 +3,9 @@
 from typing import Any
 
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from mediary.hall_of_fame.service import reconcile_period_favourites
 
 
 class OverCapList(BaseModel):
@@ -59,3 +62,13 @@ class ImportReport(BaseModel):
             f"updated {self.updated}, skipped {self.skipped}, warnings {len(self.warnings)}, "
             f"over cap {len(self.over_cap)}, unmatched {len(self.unmatched)}"
         )
+
+
+def reconcile_favourites(db: Session, report: ImportReport) -> None:
+    """Run before an importer commits (or rolls back a dry run): a ❤️ whose SESSION the run
+    moved to another PERIOD follows it or goes (ADR-0025), counted in the report."""
+    result = reconcile_period_favourites(db)
+    if result.moved:
+        report.count("period favourites moved", result.moved)
+    if result.removed:
+        report.count("period favourites removed", result.removed)

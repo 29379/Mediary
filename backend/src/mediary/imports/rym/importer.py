@@ -38,7 +38,7 @@ from mediary.imports.ratings import (
     set_imported_score,
     to_rating,
 )
-from mediary.imports.report import ImportReport
+from mediary.imports.report import ImportReport, reconcile_favourites
 from mediary.imports.review import ReviewKind
 from mediary.imports.rym.reader import (
     MediaType,
@@ -233,6 +233,7 @@ def run_import(
             report.read += 1
             run.row(album)
         run.finish()
+        reconcile_favourites(db, report)
         if dry_run:
             db.rollback()
             return report, []

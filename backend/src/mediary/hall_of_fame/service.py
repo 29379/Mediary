@@ -5,9 +5,10 @@ only flush.
 """
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import distinct, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
@@ -198,3 +199,92 @@ def trim_period(
     if len(removed) != len(set(session_ids)):
         raise NotInListError("some sessions are not among the period's favourites")
     _trim(db, items, removed, cap)
+
+
+@dataclass(frozen=True)
+class Reconciled:
+    """What `reconcile_period_favourites` did; `touched` = the (PERIOD, MEDIUM) lists changed."""
+
+    moved: int = 0
+    removed: int = 0
+    touched: frozenset[tuple[uuid.UUID, Medium]] = frozenset()
+
+
+def _entry_has_favourite(db: Session, entry_id: uuid.UUID, period_id: uuid.UUID) -> bool:
+    return (
+        db.scalar(
+            select(PeriodFavourite.id)
+            .join(EntrySession, EntrySession.id == PeriodFavourite.session_id)
+            .where(EntrySession.entry_id == entry_id, PeriodFavourite.period_id == period_id)
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def _list_length(db: Session, medium: Medium, period_id: uuid.UUID) -> int:
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(PeriodFavourite)
+            .where(PeriodFavourite.medium == medium, PeriodFavourite.period_id == period_id)
+        )
+        or 0
+    )
+
+
+def reconcile_period_favourites(
+    db: Session, session_ids: Collection[uuid.UUID] | None = None
+) -> Reconciled:
+    """A ❤️ follows its SESSION's PERIOD (ADR-0025, stage 49). For every ❤️ row whose SESSION is
+    now in another PERIOD: a 🏆 ENTRY's row moves to the end of the new PERIOD's list (over its
+    cap allowed: the list is then OVER CAP), unless the ENTRY already has a ❤️ there; every
+    other row is deleted. Touched lists are renumbered.
+
+    With `session_ids` (the sessions an edit changed) a session left with no PERIOD (back in
+    Backlog) loses its ❤️ too. The sweep without them (importers, after a run) leaves such
+    rows alone: an imported Backlog row's ❤️ names its sheet's PERIOD (stage 30).
+
+    Every code path that changes an existing SESSION's PERIOD calls this before committing."""
+    db.flush()
+    moved_away = EntrySession.period_id != PeriodFavourite.period_id
+    query = (
+        select(PeriodFavourite)
+        .join(EntrySession, EntrySession.id == PeriodFavourite.session_id)
+        .order_by(PeriodFavourite.period_id, PeriodFavourite.position)
+        .options(selectinload(PeriodFavourite.session).selectinload(EntrySession.period))
+    )
+    if session_ids is None:
+        query = query.where(EntrySession.period_id.is_not(None), moved_away)
+    else:
+        query = query.where(
+            PeriodFavourite.session_id.in_(list(session_ids)),
+            or_(EntrySession.period_id.is_(None), moved_away),
+        )
+    stray = list(db.scalars(query))
+    if not stray:
+        return Reconciled()
+    all_time = set(db.scalars(select(AllTimeItem.entry_id)))
+    touched: set[tuple[uuid.UUID, Medium]] = set()
+    moved = removed = 0
+    for favourite in stray:
+        session = favourite.session
+        touched.add((favourite.period_id, favourite.medium))
+        new = session.period
+        if (
+            new is not None
+            and session.entry_id in all_time
+            and not _entry_has_favourite(db, session.entry_id, new.id)
+        ):
+            favourite.position = _list_length(db, favourite.medium, new.id)
+            favourite.period = new
+            touched.add((new.id, favourite.medium))
+            moved += 1
+        else:
+            db.delete(favourite)
+            removed += 1
+        db.flush()
+    for period_id, medium in touched:
+        renumber_period(db, period_id, medium)
+    db.flush()
+    return Reconciled(moved=moved, removed=removed, touched=frozenset(touched))

@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from mediary.covers.storage import CoverStore
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.hall_of_fame.rules import add_period_favourite, add_to_all_time, is_over_cap
-from mediary.hall_of_fame.service import played_counts
+from mediary.hall_of_fame.service import period_items, played_counts
 from mediary.imports.links import ImportLink, load_links
-from mediary.imports.report import ImportReport
+from mediary.imports.report import ImportReport, reconcile_favourites
 from mediary.imports.spreadsheet.covers import import_covers
 from mediary.imports.spreadsheet.mapper import (
     Favourite,
@@ -47,7 +47,7 @@ from mediary.library.rules import (
     queue_replay,
     stars_to_rating,
 )
-from mediary.library.service import prune_empty_yearly_periods
+from mediary.library.service import period_order, prune_empty_yearly_periods
 from mediary.preferences.service import hof_caps, load_preferences, period_cap_for
 
 IMPORTER = "spreadsheet"
@@ -331,7 +331,11 @@ class _Import:
             self.report.add_over_cap(f"🏆 {MEDIUM}", len(self.all_time), self.all_time_cap)
         self.db.flush()
         played = played_counts(self.db, MEDIUM)
-        for period, items in self.favourites.items():
+        # Read again: `reconcile_favourites` may have moved or removed rows of the cache.
+        lists: dict[Period, list[PeriodFavourite]] = defaultdict(list)
+        for favourite in period_items(self.db, MEDIUM):
+            lists[favourite.period].append(favourite)
+        for period, items in sorted(lists.items(), key=lambda pair: period_order(pair[0])):
             cap = period_cap_for(self.caps, played.get(period.id, 0))
             if is_over_cap(len(items), cap):
                 self.report.add_over_cap(f"❤️ {period.name} {MEDIUM}", len(items), cap)
@@ -361,6 +365,7 @@ def import_spreadsheet(
     for group in groups:
         run.group(group, sheets)
     db.flush()
+    reconcile_favourites(db, report)  # a ❤️ left on a PERIOD its session moved out of
     prune_empty_yearly_periods(db)  # e.g. a year left with only Backlog rows
     run.report_over_cap()
     if covers is not None:

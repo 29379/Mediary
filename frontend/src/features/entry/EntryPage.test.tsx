@@ -472,6 +472,61 @@ describe('EntryPage', () => {
     ]);
   });
 
+  it('offers a remove-only trim when a session edit leaves a ❤️ list over its cap (stage 49)', async () => {
+    const two = [0, 1].map((i) => ({ ...hofItem(i), session_id: `s-top-${String(i)}` }));
+    const overCap = {
+      period_id: 'p-2024',
+      period_name: '2024',
+      message: '❤️ 2024 holds 2, over its cap of 1',
+      reason: 'over_cap',
+      candidates: two,
+      cap: 1,
+      n: 2,
+    };
+    const { calls } = stubApi({
+      'PATCH /api/sessions/*': { ...makeEntry(), over_cap_periods: [overCap] },
+      'POST /api/hall-of-fame/period-favourites/p-2024/trim': makeHof(),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const form = screen.getByRole('form', { name: 'Edit session' });
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Finish precision' }), {
+      target: { value: 'month' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    const dialog = await screen.findByRole('dialog', { name: /❤️ 2024 is over its cap/ });
+    expect(within(dialog).getByText('❤️ 2 / 1 · 2 played → 1 slot')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: '1. Top 0' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 1' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(writes(calls).map((call) => call.path)).toEqual([
+      '/api/sessions/s-1',
+      '/api/hall-of-fame/period-favourites/p-2024/trim',
+    ]);
+    expect(writes(calls)[1]?.body).toEqual({ medium: 'game', session_ids: ['s-top-0'] });
+  });
+
+  it('does not open a trim after a session edit with no list over its cap', async () => {
+    const { calls } = stubApi({
+      'PATCH /api/sessions/*': { ...makeEntry(), over_cap_periods: [] },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const form = screen.getByRole('form', { name: 'Edit session' });
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Finish precision' }), {
+      target: { value: 'month' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(writes(calls)).toHaveLength(1);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('edits copies and want lines in the details tab (stage 31)', async () => {
     const wanted = makeEntry({
       want_lines: [

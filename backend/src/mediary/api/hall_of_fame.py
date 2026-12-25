@@ -2,7 +2,7 @@
 mediary.hall_of_fame.service). Every change returns the MEDIUM's lists as they are now."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -64,6 +64,13 @@ class HofConflict(BaseModel):
     candidates: list[HofItemOut]
     cap: int
     n: int | None = None  # ❤️ lists: played entries in the PERIOD, which set the cap
+
+
+class OverCapPeriodOut(HofConflict):
+    """A ❤️ list a session edit left over its cap (stage 49): offered for trimming at once."""
+
+    period_id: uuid.UUID
+    period_name: str
 
 
 class HofConflictResponse(BaseModel):
@@ -177,6 +184,33 @@ def _conflict(
         n=n,
     )
     return HTTPException(409, detail.model_dump(mode="json"))
+
+
+def over_cap_periods(
+    db: Session, medium: Medium, period_ids: Collection[uuid.UUID]
+) -> list[OverCapPeriodOut]:
+    """The given PERIODS whose ❤️ list of the MEDIUM is now over its cap, in period order (a
+    PERIOD pruned meanwhile is skipped)."""
+    db.flush()
+    preferences = load_preferences(db)
+    periods = db.scalars(select(Period).where(Period.id.in_(list(period_ids))))
+    result: list[OverCapPeriodOut] = []
+    for period in sorted(periods, key=library.period_order):
+        items = service.period_items(db, medium, period.id)
+        cap, n = _period_cap(db, medium, period.id)
+        if is_over_cap(len(items), cap):
+            result.append(
+                OverCapPeriodOut(
+                    message=f"❤️ {period.name} holds {len(items)}, over its cap of {cap}",
+                    reason="over_cap",
+                    candidates=[_item(item, preferences) for item in items],
+                    cap=cap,
+                    n=n,
+                    period_id=period.id,
+                    period_name=period.name,
+                )
+            )
+    return result
 
 
 @router.get("")

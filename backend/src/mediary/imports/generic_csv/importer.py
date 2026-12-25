@@ -55,7 +55,7 @@ from mediary.imports.ratings import (
     set_imported_score,
     to_rating,
 )
-from mediary.imports.report import ImportReport
+from mediary.imports.report import ImportReport, reconcile_favourites
 from mediary.imports.review import ReviewKind
 from mediary.library import locks
 from mediary.library.enums import DatePrecision, Medium, Status
@@ -327,6 +327,7 @@ def run_import(
             run.row(row)
         new_entries = {medium: rows.new_entries for medium, rows in run.libraries.items()}
         _list_unsearchable(report, new_entries)
+        reconcile_favourites(db, report)
         if dry_run:
             db.rollback()
             return report, {}

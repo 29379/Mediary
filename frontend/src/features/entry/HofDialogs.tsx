@@ -93,7 +93,8 @@ function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** The list is OVER CAP (from an import): remove enough items, then the add is tried again. */
+/** The list is OVER CAP (from an import): remove enough items, then the add is tried again.
+ * A trim-only prompt (a session edit left the list over its cap, stage 49) adds nothing after. */
 function TrimDialog({
   prompt,
   medium,
@@ -111,10 +112,11 @@ function TrimDialog({
   const hof = useHallOfFame(medium, true);
   const { target, conflict } = prompt;
   const periodName =
-    target.kind === 'period'
+    prompt.periodName ??
+    (target.kind === 'period'
       ? (hof.data?.periods.find((period) => period.period_id === target.periodId)?.period_name ??
         null)
-      : null;
+      : null);
   const need = trimNeeded(conflict.candidates.length, conflict.cap);
   const toggle = (id: string) => {
     setSelected((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
@@ -158,7 +160,8 @@ function TrimDialog({
             onTrim(selected);
           }}
         >
-          Remove {selected.length} and add
+          Remove {selected.length}
+          {prompt.trimOnly ? '' : ' and add'}
         </button>
         <button type="button" onClick={onCancel}>
           Cancel
