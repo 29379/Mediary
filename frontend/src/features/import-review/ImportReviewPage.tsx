@@ -13,6 +13,7 @@ import {
   itemsOfMedium,
   type MediumFilter,
   payloadYear,
+  primaryCandidate,
   readConflict,
   readMatch,
   scoreText,
@@ -34,6 +35,8 @@ function MatchItem({ item, resolve }: { item: ReviewItem; resolve: Resolve }) {
     resolve.mutate({ itemId: item.id, body });
   };
   const busy = resolve.isPending;
+  const candidates = item.candidates.map(readMatch);
+  const primary = primaryCandidate(item.title, candidates);
 
   return (
     <>
@@ -41,8 +44,7 @@ function MatchItem({ item, resolve }: { item: ReviewItem; resolve: Resolve }) {
         <p className="muted">No candidates. Search by hand or keep it unmatched.</p>
       ) : (
         <ul className="hits" aria-label="Candidates">
-          {item.candidates.map((raw, index) => {
-            const candidate = readMatch(raw);
+          {candidates.map((candidate, index) => {
             const key = `${String(index)}-${candidate.source}`;
             return (
               <li key={key} className="hit">
@@ -69,17 +71,18 @@ function MatchItem({ item, resolve }: { item: ReviewItem; resolve: Resolve }) {
                   {index === 0 ? (
                     <button
                       type="button"
-                      className="primary"
+                      className={primary === 0 ? 'primary' : undefined}
                       disabled={busy}
                       onClick={() => {
                         send({ action: 'confirm' });
                       }}
                     >
-                      Confirm
+                      {candidate.kind === 'new entry' ? 'Keep as a separate game' : 'Confirm'}
                     </button>
                   ) : (
                     <button
                       type="button"
+                      className={primary === index ? 'primary' : undefined}
                       disabled={busy}
                       onClick={() => {
                         send({ action: 'pick', candidate_index: index });

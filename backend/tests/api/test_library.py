@@ -225,3 +225,70 @@ def test_library_query_count_does_not_grow(sessions: sessionmaker[Session]) -> N
     large = _count_queries(sessions)
     assert small == large
     assert large <= 15
+
+
+def _play(client: TestClient, session_id: str, period_id: str | None, status: str) -> None:
+    body: dict[str, str | None] = {"status": status}
+    if period_id is not None:
+        body["period_id"] = period_id
+    response = client.patch(f"/api/sessions/{session_id}", json=body)
+    assert response.status_code == 200, response.text
+
+
+def test_period_filter_keeps_the_backlog_unplaced_entries_and_scores(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """ADR-0022: a PERIOD shows its entries, the Backlog and entries with no PERIOD at all."""
+    with sessions.begin() as db:
+        y2022, y2023 = Period(name="2022"), Period(name="2023")
+        db.add_all([y2022, y2023])
+        db.flush()
+        p2022, p2023 = str(y2022.id), str(y2023.id)
+    played_2023 = add_game(app_client, "Played 2023", length=10)
+    played_2022 = add_game(app_client, "Played 2022", length=100)
+    both = add_game(app_client, "Both years", length=20)
+    replay = add_game(app_client, "Replay queued", length=30)
+    untidied = add_game(app_client, "Untidied", length=40)
+    add_game(app_client, "Waiting", length=50)
+    add_game(app_client, "No length")
+    _play(app_client, played_2023["sessions"][0]["id"], p2023, "finished")
+    _play(app_client, played_2022["sessions"][0]["id"], p2022, "dropped")
+    _play(app_client, both["sessions"][0]["id"], p2022, "finished")
+    added = app_client.post(f"/api/entries/{both['id']}/sessions").json()["sessions"]
+    [second] = [s for s in added if s["id"] != both["sessions"][0]["id"]]
+    _play(app_client, second["id"], p2023, "finished")
+    _play(app_client, replay["sessions"][0]["id"], p2022, "finished")
+    app_client.post(f"/api/entries/{replay['id']}/sessions").raise_for_status()
+    _play(app_client, untidied["sessions"][0]["id"], None, "in_progress")
+
+    def titles(period: str | None) -> dict[str, list[str]]:
+        params = {"medium": "game"} | ({} if period is None else {"period": period})
+        body = app_client.get("/api/library", params=params).json()
+        assert body["total"] == sum(len(g["items"]) for g in body["groups"])
+        return {g["key"]: sorted(i["title"] for i in g["items"]) for g in body["groups"]}
+
+    everything = titles(None)
+    assert sum(len(t) for t in everything.values()) == 7
+    assert titles(p2023) == {
+        "in_progress": ["Untidied"],
+        "backlog": ["No length", "Replay queued", "Waiting"],
+        "finished": ["Both years", "Played 2023"],
+    }
+    assert titles(p2022) == {
+        "in_progress": ["Untidied"],
+        "backlog": ["No length", "Replay queued", "Waiting"],
+        "finished": ["Both years"],
+        "dropped": ["Played 2022"],
+    }
+
+    def scores(period: str | None) -> dict[str, float]:
+        params = {"medium": "game"} | ({} if period is None else {"period": period})
+        groups = app_client.get("/api/library", params=params).json()["groups"]
+        return {i["title"]: i["breakdown"]["total"] for g in groups for i in g["items"]}
+
+    filtered = scores(p2023)
+    assert filtered == {title: scores(None)[title] for title in filtered}
+
+    missing = str(uuid.uuid4())
+    response = app_client.get("/api/library", params={"medium": "game", "period": missing})
+    assert response.status_code == 404

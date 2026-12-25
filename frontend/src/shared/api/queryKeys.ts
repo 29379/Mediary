@@ -20,6 +20,8 @@ export const FRIENDS_KEY = 'friends';
 export const PICK_PARTY_KEY = 'pick-party';
 /** IMPORT REVIEW's "Sessions to tidy": no PERIOD or UNSPLIT ratings (24/12/2026). */
 export const TIDY_SESSIONS_KEY = ['tidy-sessions'] as const;
+/** Every PERIOD (yearly ones come and go with sessions, so library writes refresh it). */
+export const PERIODS_KEY = ['periods'] as const;
 
 /** Everything derived from entries, sessions, want lines and the HALL OF FAME (the SHOPPING
  * LIST shows want lines and entry titles, so it follows them). */
@@ -33,6 +35,7 @@ export const LIBRARY_DATA_KEYS: readonly (readonly unknown[])[] = [
   [FRIENDS_KEY], // the comparison and "in my library" marks follow my data
   [PICK_PARTY_KEY], // the setup lists Backlog + Paused entries
   TIDY_SESSIONS_KEY, // the Import review page lists sessions missing a PERIOD or a split
+  PERIODS_KEY, // a dated session can create or prune a yearly PERIOD
 ];
 
 /** Marks every view of the library data stale; the ones on screen refetch at once. */

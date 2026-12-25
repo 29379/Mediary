@@ -54,6 +54,36 @@ function conflict(reason: 'full' | 'over_cap', candidates = TOP_TEN) {
 }
 
 describe('EntryPage', () => {
+  it('goes back to the page the entry was opened from (ADR-0022)', async () => {
+    stubApi();
+    window.sessionStorage.setItem('mediary.returnPoint', '{"path":"/library/game","idx":0}');
+    window.history.replaceState({ idx: 1 }, '');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/library/game', '/entries/e-1']} initialIndex={1}>
+          <Routes>
+            <Route path="/entries/:entryId" element={<EntryPage />} />
+            <Route path="/library/:medium" element={<p>Library page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: '← Go back' }));
+    expect(await screen.findByText('Library page')).toBeInTheDocument();
+    window.history.replaceState(null, '');
+  });
+
+  it('links to the library when the entry was opened directly', async () => {
+    stubApi();
+    renderPage();
+    expect(await screen.findByRole('link', { name: '← Library' })).toHaveAttribute(
+      'href',
+      '/library/game',
+    );
+    expect(screen.queryByRole('button', { name: '← Go back' })).not.toBeInTheDocument();
+  });
+
   it('hides the entry from friends with the checkbox (stage 40)', async () => {
     const { calls } = stubApi({
       'PATCH /api/entries/e-1': { ...makeEntry(), hidden_from_friends: true },

@@ -8,6 +8,7 @@ import {
   type ViewOut,
 } from '../../shared/api/client.ts';
 import { readCurrentMedium, rememberMedium } from '../../shared/ui/currentMedium.ts';
+import { useHistoryValue } from '../../shared/ui/useHistoryValue.ts';
 import { useIsPhone } from '../../shared/ui/useMediaQuery.ts';
 import { useStoredState } from '../../shared/ui/useStoredState.ts';
 import { BulkBar, RefetchToast } from './BulkActions.tsx';
@@ -18,6 +19,7 @@ import { LAYOUT_KEY, LAYOUTS, type Layout } from './layout.ts';
 import { useApiTask, usePolicies, useRowActions, useViews, viewsKey } from './libraryApi.ts';
 import { LibraryView } from './LibraryView.tsx';
 import { ENABLED_MEDIA, ITEM_NOUN, MEDIUM_CHIPS, enabledMedium } from './media.ts';
+import { usePeriodFilter, type PeriodFilter } from './periodFilter.ts';
 import { PolicyEditor } from './PolicyEditor.tsx';
 import { filterGroups } from './librarySearch.ts';
 import { previewItem } from './policyEditor.ts';
@@ -77,6 +79,28 @@ function LayoutToggle({
   );
 }
 
+/** All periods or one PERIOD (ADR-0022); the Backlog is shown either way. */
+function PeriodSelect({ filter }: { filter: PeriodFilter }) {
+  return (
+    <select
+      className="library-period"
+      aria-label="Period"
+      title="Show the entries played in one period; the Backlog is always shown"
+      value={filter.period ?? ''}
+      onChange={(event) => {
+        filter.choose(event.target.value === '' ? null : event.target.value);
+      }}
+    >
+      <option value="">All periods</option>
+      {filter.periods.map((period) => (
+        <option key={period.id} value={period.id}>
+          {period.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function findItem(groups: readonly { items: readonly LibraryItem[] }[], id: string | null) {
   if (id === null) {
     return null;
@@ -110,14 +134,23 @@ function MediumLibrary({ medium }: { medium: Medium }) {
   const policies = usePolicies();
   const view: ViewOut | null = views.data?.find((v) => v.id === viewId) ?? null;
   const { working, dirty, change, discard } = useWorkingView(view, medium, storedLayout);
-  const library = useLibrary({
-    medium,
-    view: view?.id,
-    policy: working.policyId ?? undefined,
-  });
+  const periodFilter = usePeriodFilter();
+  const period = periodFilter.period;
+  const library = useLibrary(
+    {
+      medium,
+      view: view?.id,
+      policy: working.policyId ?? undefined,
+      period: period ?? undefined,
+    },
+    period !== undefined,
+  );
   const rows = useRowActions();
   // Edited rows hold their place until Re-sort; another VIEW or policy re-sorts (stage 30).
-  const deferred = useDeferredOrder(library.data, `${view?.id ?? ''}|${working.policyId ?? ''}`);
+  const deferred = useDeferredOrder(
+    library.data,
+    `${view?.id ?? ''}|${working.policyId ?? ''}|${period ?? ''}`,
+  );
   const display = deferred.shown?.library;
   const actions = holdingActions(rows.actions, deferred.hold);
   const viewTask = useApiTask([viewsKey(medium)]);
@@ -125,7 +158,7 @@ function MediumLibrary({ medium }: { medium: Medium }) {
   // Ticked rows in tick order: the bulk actions use them, and the policy preview picks one.
   const [tickOrder, setTickOrder] = useState<readonly string[]>([]);
   const checked = useMemo(() => new Set(tickOrder), [tickOrder]);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useHistoryValue('library.search');
   const shown = useMemo(
     () => display && { ...display, groups: filterGroups(display.groups, query) },
     [display, query],
@@ -219,6 +252,7 @@ function MediumLibrary({ medium }: { medium: Medium }) {
               setQuery(event.target.value);
             }}
           />
+          <PeriodSelect filter={periodFilter} />
           <ViewSwitcher
             views={views.data ?? []}
             selected={view}
@@ -299,6 +333,9 @@ function MediumLibrary({ medium }: { medium: Medium }) {
             <p className="library-summary muted">
               {countLabel(library.data.total, ITEM_NOUN[medium])} · sorted by{' '}
               {library.data.policy_name}
+              {period && (
+                <> · {periodFilter.periods.find((p) => p.id === period)?.name} and the Backlog</>
+              )}
             </p>
             {editing && (
               <BulkBar

@@ -169,6 +169,30 @@ describe('ImportReviewPage', () => {
     expect(resolveBodies(calls)).toEqual([{ action: 'confirm' }]);
   });
 
+  it('makes the same-title library game the main choice for a Steam item', async () => {
+    const steam = makeItem({
+      importer: 'steam_owned',
+      title: 'STAR WARS™ Knights of the Old Republic™',
+      candidates: [
+        { source: 'steam', title: 'STAR WARS™ Knights of the Old Republic™', kind: 'new entry' },
+        { source: 'library', title: 'Star Wars: Knights of the Old Republic', year: 2003 },
+      ],
+    });
+    const { calls } = stubQueue([steam]);
+    renderPage();
+
+    const card = await screen.findByRole('article', { name: steam.title });
+    const keep = within(card).getByRole('button', { name: 'Keep as a separate game' });
+    const pick = within(card).getByRole('button', { name: 'Pick' });
+    expect(keep).not.toHaveClass('primary');
+    expect(pick).toHaveClass('primary');
+    fireEvent.click(pick);
+
+    await waitFor(() => {
+      expect(resolveBodies(calls)).toEqual([{ action: 'pick', candidate_index: 1 }]);
+    });
+  });
+
   it('remembers the medium filter after leaving the page', async () => {
     stubQueue([makeItem()]);
     renderPage();

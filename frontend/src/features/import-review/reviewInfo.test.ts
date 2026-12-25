@@ -6,6 +6,7 @@ import {
   itemMedium,
   conflictFields,
   hitAsCandidate,
+  primaryCandidate,
   readConflict,
   readMatch,
   scoreText,
@@ -68,5 +69,20 @@ describe('itemMedium', () => {
   it('knows the film importers', () => {
     expect(itemMedium('letterboxd', {})).toBe('film');
     expect(itemMedium('filmweb', {})).toBe('film');
+  });
+});
+
+describe('primaryCandidate', () => {
+  const steamNew = readMatch({ source: 'steam', title: 'Hades', kind: 'new entry' });
+  const library = (title: string) => readMatch({ source: 'library', title });
+
+  it('points at the library game with the same title, not the new entry', () => {
+    expect(primaryCandidate('HADES™', [steamNew, library('Celeste'), library('Hades')])).toBe(2);
+  });
+
+  it('keeps the first candidate otherwise', () => {
+    expect(primaryCandidate('Hades', [steamNew, library('Hades II')])).toBe(0);
+    expect(primaryCandidate('Hades', [readMatch({ source: 'rawg', title: 'Hades' })])).toBe(0);
+    expect(primaryCandidate('Hades', [])).toBe(0);
   });
 });

@@ -116,6 +116,50 @@ describe('LibraryPage', () => {
     );
   });
 
+  it('filters by one PERIOD, remembered across MEDIUMS (ADR-0022)', async () => {
+    stubViewport(1280);
+    const periods = [
+      { id: 'p-2022', name: '2022', kind: 'year', start_date: '2022-01-01', end_date: null },
+      { id: 'p-2023', name: '2023', kind: 'year', start_date: '2023-01-01', end_date: null },
+    ];
+    const { calls } = stubApi({ 'GET /api/periods': periods });
+    renderPage();
+    await screen.findByText(/sorted by/);
+    const select = screen.getByRole('combobox', { name: 'Period' });
+    expect(select).toHaveValue('');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['All periods', '2023', '2022']);
+
+    fireEvent.change(select, { target: { value: 'p-2023' } });
+    expect(await screen.findByText(/2023 and the Backlog/)).toBeInTheDocument();
+    expect(window.localStorage.getItem('mediary.library.period')).toBe('p-2023');
+    expect(calls.at(-1)?.search).toContain('period=p-2023');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Movies' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent('/library/film');
+    });
+    await waitFor(() => {
+      const last = calls.filter((c) => c.path === '/api/library').at(-1);
+      expect(last?.search).toBe('?medium=film&period=p-2023');
+    });
+    expect(screen.getByRole('combobox', { name: 'Period' })).toHaveValue('p-2023');
+  });
+
+  it('falls back to All periods when the remembered PERIOD is gone', async () => {
+    stubViewport(1280);
+    window.localStorage.setItem('mediary.library.period', 'p-pruned');
+    const { calls } = stubApi({ 'GET /api/periods': [] });
+    renderPage();
+    await screen.findByText(/sorted by/);
+    const loads = calls.filter((c) => c.path === '/api/library');
+    expect(loads.map((c) => c.search)).toEqual(['?medium=game']);
+    expect(window.localStorage.getItem('mediary.library.period')).toBeNull();
+  });
+
   it('loads the library for the medium and remembers the layout', async () => {
     stubViewport(1280);
     const { fetchMock } = stubApi();

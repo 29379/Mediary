@@ -52,6 +52,8 @@ export interface CoverActions {
   readonly crop: (coverId: string, box: Box, onDone?: () => void) => void;
   readonly autoCrop: (coverId: string) => void;
   readonly reject: (coverId: string) => void;
+  /** No current cover: the TITLE TILE shows; nothing is rejected (stage 46). */
+  readonly showTitleTile: () => void;
   readonly accept: (coverId: string) => void;
   readonly busy: boolean;
   /** "Working… 40 %" while a job runs. */
@@ -156,6 +158,9 @@ export function useCoverActions(entryId: string, onChanged: () => unknown): Cove
           body: { cover_id: coverId },
         }),
       );
+    },
+    showTitleTile: () => {
+      runWrite(() => apiRequest('post', '/api/entries/{entry_id}/cover/clear', { params }));
     },
     accept: (coverId) => {
       runWrite(() =>

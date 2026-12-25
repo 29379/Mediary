@@ -177,4 +177,17 @@ describe('Cover tab', () => {
       ]);
     });
   });
+
+  it('switches to the title tile without rejecting anything', async () => {
+    const { calls } = stubApi({
+      'POST /api/entries/e-1/cover/clear': [OLD, { ...CURRENT, current: false }],
+    });
+    await openCoverTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use title tile' }));
+
+    await waitFor(() => {
+      expect(posts(calls).map((call) => call.path)).toEqual(['/api/entries/e-1/cover/clear']);
+    });
+  });
 });

@@ -980,6 +980,54 @@
         }
       }
     },
+    "/api/entries/{entry_id}/cover/clear": {
+      "post": {
+        "tags": [
+          "covers"
+        ],
+        "summary": "Clear Cover",
+        "description": "Use the TITLE TILE: no cover stays current, none is rejected. Returns every cover.",
+        "operationId": "clear_cover_api_entries__entry_id__cover_clear_post",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CoverOut"
+                  },
+                  "title": "Response Clear Cover Api Entries  Entry Id  Cover Clear Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entries/{entry_id}/cover/accept": {
       "post": {
         "tags": [
@@ -1780,7 +1828,7 @@
           "library"
         ],
         "summary": "Get Library",
-        "description": "The library sorted and grouped by a SORT POLICY: `policy` if given, else the VIEW's,\nelse the MEDIUM's default, else the global one. Pinned items lead their group.",
+        "description": "The library sorted and grouped by a SORT POLICY: `policy` if given, else the VIEW's,\nelse the MEDIUM's default, else the global one. Pinned items lead their group. `period`\nkeeps the ENTRIES with a SESSION in that PERIOD, the Backlog and the ENTRIES with no PERIOD\n(ADR-0022).",
         "operationId": "get_library_api_library_get",
         "parameters": [
           {
@@ -1832,6 +1880,23 @@
               ],
               "title": "Policy"
             }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
           }
         ],
         "responses": {
@@ -1846,7 +1911,7 @@
             }
           },
           "404": {
-            "description": "unknown view or policy"
+            "description": "unknown view, policy or period"
           },
           "422": {
             "description": "Validation Error",

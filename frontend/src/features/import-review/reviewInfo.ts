@@ -50,6 +50,29 @@ export function readConflict(raw: Raw): ConflictValue {
   return { source: text(raw, 'source') ?? 'unknown source', value: shown };
 }
 
+/** A title folded for a loose "same title" check: case, accents, punctuation, ™ / ®. */
+function foldTitle(title: string): string {
+  return title
+    .replace(/[™®©]/gu, '')
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/** Which button is the main one in a match item (stage 46): an importer's "new entry"
+ * candidate (index 0) is never the default when a library game has the same title, so a
+ * hasty confirm can't split one game in two. Returns the candidate index to highlight. */
+export function primaryCandidate(itemTitle: string, candidates: readonly MatchCandidate[]): number {
+  if (candidates[0]?.kind !== 'new entry') return 0;
+  const wanted = foldTitle(itemTitle);
+  const same = candidates.findIndex(
+    (candidate, index) =>
+      index > 0 && candidate.source === 'library' && foldTitle(candidate.title) === wanted,
+  );
+  return same === -1 ? 0 : same;
+}
+
 /** "92 % title match"; nothing for a candidate added by hand. */
 export function scoreText(score: number | null): string | null {
   return score === null ? null : `${String(Math.round(score * 100))} % title match`;

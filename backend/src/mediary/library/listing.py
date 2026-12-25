@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from mediary.covers.models import Cover
 from mediary.covers.service import derivative_url
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
-from mediary.library.enums import CopyFormat, Medium
+from mediary.library.enums import CopyFormat, Medium, Status
 from mediary.library.media import load_media_settings
-from mediary.library.models import Entry, EntrySession, WantLine, Work
+from mediary.library.models import Entry, EntrySession, Period, WantLine, Work
 from mediary.library.rules import latest_session, representative_ratings
 from mediary.preferences.service import Preferences, display_title, load_preferences
 from mediary.sorting.policy import (
@@ -83,6 +83,25 @@ class Library:
 
 class PolicyNotFoundError(LookupError):
     pass
+
+
+def shown_in_period(entry: Entry, period_id: uuid.UUID) -> bool:
+    """Whether the library's PERIOD filter shows an ENTRY (ADR-0022): the Backlog always (a
+    Backlog SESSION has no PERIOD), an ENTRY none of whose SESSIONS has a PERIOD, and one with a
+    SESSION in the chosen PERIOD."""
+    if latest_session(entry.sessions).status is Status.BACKLOG:
+        return True
+    periods = {session.period_id for session in entry.sessions} - {None}
+    return not periods or period_id in periods
+
+
+def keep_groups(groups: list[Group], kept: set[uuid.UUID]) -> list[Group]:
+    """The groups with only the kept ENTRIES, in the same order; emptied groups are dropped."""
+    filtered = (
+        Group(group.key, group.label, tuple(i for i in group.items if i.item.entry_id in kept))
+        for group in groups
+    )
+    return [group for group in filtered if group.items]
 
 
 def title_tile_url(title: str, year: int | None, medium: Medium, kind: str) -> str:
@@ -184,14 +203,19 @@ def load_library(
     medium: Medium | None = None,
     view_id: uuid.UUID | None = None,
     policy_id: uuid.UUID | None = None,
+    period_id: uuid.UUID | None = None,
     today: date | None = None,
 ) -> Library:
+    """The sorted library. With `period_id` only the ENTRIES `shown_in_period` are kept, after
+    sorting, so scores and groups are those of the whole MEDIUM (ADR-0022)."""
     view = None if view_id is None else views.get_view(db, view_id)
     if view_id is not None and view is None:
         raise PolicyNotFoundError("view not found")
     policy = None if policy_id is None else views.get_policy(db, policy_id)
     if policy_id is not None and policy is None:
         raise PolicyNotFoundError("sort policy not found")
+    if period_id is not None and db.get(Period, period_id) is None:
+        raise PolicyNotFoundError("period not found")
     if medium is None and view is not None:
         medium = view.medium
     chosen_id, chosen_name, config = resolve_config(db, medium, view, policy)
@@ -261,4 +285,7 @@ def load_library(
         today=day,
         unknown_priority=load_sort_defaults().score.unknown_priority,
     )
+    if period_id is not None:
+        kept = {entry.id for entry in entries if shown_in_period(entry, period_id)}
+        groups = keep_groups(groups, kept)
     return Library(chosen_id, chosen_name, groups, rows)

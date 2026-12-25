@@ -455,6 +455,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/entries/{entry_id}/cover/clear': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Clear Cover
+     * @description Use the TITLE TILE: no cover stays current, none is rejected. Returns every cover.
+     */
+    post: operations['clear_cover_api_entries__entry_id__cover_clear_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/entries/{entry_id}/cover/accept': {
     parameters: {
       query?: never;
@@ -697,7 +717,9 @@ export interface paths {
     /**
      * Get Library
      * @description The library sorted and grouped by a SORT POLICY: `policy` if given, else the VIEW's,
-     *     else the MEDIUM's default, else the global one. Pinned items lead their group.
+     *     else the MEDIUM's default, else the global one. Pinned items lead their group. `period`
+     *     keeps the ENTRIES with a SESSION in that PERIOD, the Backlog and the ENTRIES with no PERIOD
+     *     (ADR-0022).
      */
     get: operations['get_library_api_library_get'];
     put?: never;
@@ -6291,6 +6313,37 @@ export interface operations {
       };
     };
   };
+  clear_cover_api_entries__entry_id__cover_clear_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CoverOut'][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   accept_cover_api_entries__entry_id__cover_accept_post: {
     parameters: {
       query?: never;
@@ -6844,6 +6897,7 @@ export interface operations {
         medium?: components['schemas']['Medium'] | null;
         view?: string | null;
         policy?: string | null;
+        period?: string | null;
       };
       header?: never;
       path?: never;
@@ -6860,7 +6914,7 @@ export interface operations {
           'application/json': components['schemas']['LibraryOut'];
         };
       };
-      /** @description unknown view or policy */
+      /** @description unknown view, policy or period */
       404: {
         headers: {
           [name: string]: unknown;

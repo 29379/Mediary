@@ -7,9 +7,13 @@ import { afterEach, vi } from 'vitest';
 HTMLCanvasElement.prototype.getContext = (() =>
   null) as typeof HTMLCanvasElement.prototype.getContext;
 
+// jsdom doesn't scroll; the shell's scroll memory (stage 47) calls this on every navigation.
+window.scrollTo = (() => undefined) as typeof window.scrollTo;
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   window.localStorage.clear();
+  window.sessionStorage.clear();
   delete document.documentElement.dataset.theme;
 });

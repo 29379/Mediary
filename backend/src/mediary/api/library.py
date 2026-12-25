@@ -102,17 +102,20 @@ class PeriodOut(BaseModel):
     end_date: date | None
 
 
-@router.get("/library", responses={404: {"description": "unknown view or policy"}})
+@router.get("/library", responses={404: {"description": "unknown view, policy or period"}})
 def get_library(
     db: Db,
     medium: Medium | None = None,
     view: uuid.UUID | None = None,
     policy: uuid.UUID | None = None,
+    period: uuid.UUID | None = None,
 ) -> LibraryOut:
     """The library sorted and grouped by a SORT POLICY: `policy` if given, else the VIEW's,
-    else the MEDIUM's default, else the global one. Pinned items lead their group."""
+    else the MEDIUM's default, else the global one. Pinned items lead their group. `period`
+    keeps the ENTRIES with a SESSION in that PERIOD, the Backlog and the ENTRIES with no PERIOD
+    (ADR-0022)."""
     try:
-        library = load_library(db, medium=medium, view_id=view, policy_id=policy)
+        library = load_library(db, medium=medium, view_id=view, policy_id=policy, period_id=period)
     except PolicyNotFoundError as error:
         raise HTTPException(404, str(error)) from error
 

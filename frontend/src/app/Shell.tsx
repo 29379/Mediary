@@ -1,8 +1,10 @@
 import { NavLink, Outlet } from 'react-router';
 
 import { useTheme } from '../shared/theme/theme.ts';
+import { useReturnPoint } from '../shared/ui/returnPoint.ts';
 import { useIsPhone } from '../shared/ui/useMediaQuery.ts';
 import { NAV_SECTIONS, PHONE_TABS, SIDEBAR_ITEMS, type NavItem } from './navigation.ts';
+import { useScrollMemory } from './scrollMemory.ts';
 import { useSectionMemory } from './sectionMemory.ts';
 import './Shell.css';
 
@@ -44,6 +46,8 @@ export function ThemeToggle() {
 export function Shell() {
   const isPhone = useIsPhone();
   const target = useSectionMemory(NAV_SECTIONS);
+  useScrollMemory();
+  useReturnPoint();
   return (
     <div className={isPhone ? 'shell shell-phone' : 'shell'}>
       {isPhone ? (

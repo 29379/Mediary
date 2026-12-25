@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import {
   apiRequest,
@@ -12,6 +12,7 @@ import {
   type SessionOut,
   type WantLineOut,
 } from '../../shared/api/client.ts';
+import { useBackStep } from '../../shared/ui/returnPoint.ts';
 import { CoverTab } from '../covers/index.ts';
 import { SideDatasetCards, useLinkedSubjects } from '../side-datasets/index.ts';
 import { DeleteEntryDialog } from './DeleteEntryDialog.tsx';
@@ -294,10 +295,26 @@ export function EntryPage() {
   const { entryId = '' } = useParams();
   const entry = useEntry(entryId);
   const medium = entry.data?.work.medium ?? 'game';
+  const navigate = useNavigate();
+  // Back to the exact page (and scroll position) the entry was opened from (ADR-0022); an
+  // entry opened directly has no such page and links to its library instead.
+  const backStep = useBackStep();
   return (
     <div className="entry-page">
       <nav className="entry-back">
-        <Link to={`/library/${medium}`}>← Library</Link>
+        {backStep === null ? (
+          <Link to={`/library/${medium}`}>← Library</Link>
+        ) : (
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              void navigate(backStep);
+            }}
+          >
+            ← Go back
+          </button>
+        )}
       </nav>
       {entry.isPending && <p className="muted">Loading…</p>}
       {entry.error && (

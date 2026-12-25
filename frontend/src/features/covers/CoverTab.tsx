@@ -214,6 +214,16 @@ export function CoverTab({ entry, onChanged }: { entry: EntryOut; onChanged: () 
                 </button>
                 <button
                   type="button"
+                  disabled={actions.busy}
+                  title="Show the generated title tile instead; the image stays in the history"
+                  onClick={() => {
+                    actions.showTitleTile();
+                  }}
+                >
+                  Use title tile
+                </button>
+                <button
+                  type="button"
                   className="danger"
                   disabled={actions.busy}
                   onClick={() => {
