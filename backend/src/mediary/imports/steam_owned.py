@@ -44,7 +44,8 @@ from mediary.imports.library_match import (
 from mediary.imports.matching import MatchSettings, load_match_settings, normalise_title
 from mediary.imports.report import ImportReport
 from mediary.imports.review import ImportReviewItem, ReviewKind, queue_review
-from mediary.library import locks, service
+from mediary.library import locks, protection, service
+from mediary.library.deletions import BLOCKED, Deletions
 from mediary.library.enums import CopyFormat, Medium, Status
 from mediary.library.models import Copy, Entry, Platform, Work, WorkExternalId
 from mediary.library.quick_add import complete_entry
@@ -187,6 +188,15 @@ class _Run:
         ]
         self.new_entries: list[NewSteamEntry] = []
         self.with_cover = set(db.scalars(select(Cover.entry_id)))
+        # PROTECTED entries and DELETED ENTRIES (stage 48, ADR-0023).
+        self.defaults = protection.load_defaults(db)
+        self.deleted = Deletions.load(db)
+
+    def _protected(self, entry: Entry) -> bool:
+        if protection.is_protected(entry, self.defaults):
+            self.report.count(protection.SKIPPED)
+            return True
+        return False
 
     def _unfinished(self, entry: Entry, decision: ImportReviewItem | None) -> bool:
         """A WORK an earlier run created and never completed (it stopped halfway, K.8): still
@@ -221,8 +231,16 @@ class _Run:
                 report.skipped += 1
                 report.count("deleted in the app, not re-created")
                 return
-            if self._join_same_title(game):
-                report.updated += 1
+            if self.deleted.blocked(ids={STEAM: game.app_id}):
+                report.skipped += 1
+                report.count(BLOCKED)
+                return
+            joined = self._join_same_title(game)
+            if joined is not None:
+                if joined:
+                    report.updated += 1
+                else:
+                    report.skipped += 1
                 return
             self._create(game)
             report.created += 1
@@ -232,6 +250,9 @@ class _Run:
             report.skipped += 1
             report.warn(f"{game.name!r}: Steam app {game.app_id} belongs to a non-game work")
             return
+        if self._protected(entry):
+            report.skipped += 1
+            return
         if self._unfinished(entry, decision):
             self.new_entries.append(NewSteamEntry(work_id, entry.id, game.name))
             report.count("unfinished entries to complete")
@@ -240,20 +261,23 @@ class _Run:
         else:
             report.skipped += 1
 
-    def _join_same_title(self, game: OwnedGame) -> bool:
+    def _join_same_title(self, game: OwnedGame) -> bool | None:
         """An unknown app id joins the one library game (no Steam ID yet) with the same
         normalised title: Steam ID, COPY and playtime, no new entry (stage 46, ADR-0021).
-        No such game, or several, and the usual new entry + review follows."""
+        No such game, or several, and the usual new entry + review follows (None). A PROTECTED
+        same-title game (stage 48) is left as it is and no duplicate is made (False)."""
         key = normalise_title(game.name)
         same = [work for work in self.library if key and key in work.local.keys]
         if len(same) != 1:
-            return False
+            return None
         entry = self.entries[same[0].id]
-        if not locks.may_add_id(entry.work, STEAM):
+        if self._protected(entry):
             return False
+        if not locks.may_add_id(entry.work, STEAM):
+            return None
         ids = valid_ids({STEAM: game.app_id}, self.report.warn)
         if not ids:
-            return False
+            return None
         entry.work.external_ids.append(WorkExternalId(source=STEAM, value=game.app_id))
         self.id_index[(STEAM, game.app_id)] = entry.work_id
         self.library = [work for work in self.library if work.id != entry.work_id]
@@ -322,6 +346,13 @@ class _Run:
         target = self.entries.get(target_id)
         if target is None:
             self.report.warn(f"{game.name!r}: the game picked in review is not in the library")
+            return own
+        if protection.is_protected(target, self.defaults) or (
+            imported is not None and protection.is_protected(imported, self.defaults)
+        ):
+            self.report.warn(
+                f"{game.name!r}: a protected entry would change; unprotect it to merge"
+            )
             return own
         if any(external.source == STEAM for external in target.work.external_ids):
             self.report.warn(

@@ -54,6 +54,9 @@ class Preferences(BaseModel):
     title_first: TitleFirst = TitleFirst.ORIGINAL
     # Overrides of the media.toml caps; a MEDIUM left out keeps its default.
     hof_caps: dict[Medium, HofCaps] = {}
+    # PROTECTED by default (stage 48, ADR-0023): the switch an ENTRY without its own follows;
+    # a MEDIUM left out is off, so new entries start unprotected.
+    protected_by_default: dict[Medium, bool] = {}
 
     @field_validator("hof_caps", mode="before")
     @classmethod

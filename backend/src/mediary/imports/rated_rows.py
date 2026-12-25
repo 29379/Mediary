@@ -58,7 +58,8 @@ from mediary.imports.matching import (
 )
 from mediary.imports.report import ImportReport
 from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState, queue_review
-from mediary.library import locks
+from mediary.library import locks, protection
+from mediary.library.deletions import BLOCKED, Deletions
 from mediary.library.enums import DatePrecision, Medium, Status
 from mediary.library.media import load_media_settings
 from mediary.library.models import Entry, EntrySession, Period, Work, WorkExternalId
@@ -178,6 +179,9 @@ class LibraryRows:
             self._index(entry)
         self.periods = list(db.scalars(select(Period)))
         self.new_entries: list[NewEntry] = []
+        # PROTECTED entries and DELETED ENTRIES (stage 48, ADR-0023).
+        self.defaults = protection.load_defaults(db)
+        self.deleted = Deletions.load(db)
         # WORKS the user kept unmatched in IMPORT REVIEW (enrichment): never searched again.
         self.kept_unmatched = {
             item.source_key
@@ -204,16 +208,30 @@ class LibraryRows:
 
     # --- finding the ENTRY --------------------------------------------------------------
 
+    def protected(self, entry: Entry) -> bool:
+        """A PROTECTED entry (stage 48): the row is skipped and counted, the entry untouched."""
+        if protection.is_protected(entry, self.defaults):
+            self.report.count(protection.SKIPPED)
+            return True
+        return False
+
     def find_entry(self, row: RowWork, link_keys: Sequence[str]) -> Entry | None:
-        """The row's ENTRY by the order in the module docstring; None = it waits in review."""
+        """The row's ENTRY by the order in the module docstring; None = it waits in review,
+        or its ENTRY is protected, or it was deleted by the owner (stage 48)."""
         for key in link_keys:
             linked = self.links.get(key)
             if linked is not None:
+                if self.protected(linked.entry):
+                    return None
                 self._adopt(linked.entry, row)
                 return linked.entry
+        found = self._find_unlinked(row, link_keys)
+        return None if found is None or self.protected(found) else found
+
+    def _find_unlinked(self, row: RowWork, link_keys: Sequence[str]) -> Entry | None:
         decision = self.decisions.get((ReviewKind.MATCH, row.key))
         if decision is not None and decision.state is not ReviewState.OPEN:
-            return self._decided(row, decision)
+            return self._decided(row, decision, link_keys)
         exact = self._exact(row)
         if len(exact) == 1:
             self.report.count("matched in the library by title")
@@ -228,7 +246,7 @@ class LibraryRows:
             self.report.count("matched in the library by a source id")
             return owner
         free = {s: v for s, v in ids.items() if (s, v) not in self.id_index}
-        return self.create(row, {"external_ids": free} if free else None)
+        return self.create(row, {"external_ids": free} if free else None, link_keys)
 
     def needs_search(self, row: RowWork, link_keys: Sequence[str]) -> bool:
         """`find_entry` would reach the SOURCE search (step 4) for this row, or the row's
@@ -236,6 +254,8 @@ class LibraryRows:
         linked = next((self.links[key] for key in link_keys if key in self.links), None)
         if linked is not None:
             return self._unmatched(linked.entry, row)
+        if self.deleted.blocked(self.importer, link_keys):
+            return False  # deleted by the owner (stage 48): never re-created, so not searched
         return (ReviewKind.MATCH, row.key) not in self.decisions and not self._exact(row)
 
     def _unmatched(self, entry: Entry, row: RowWork) -> bool:
@@ -311,26 +331,38 @@ class LibraryRows:
         )
         self.report.count("sent to import review")
 
-    def _decided(self, row: RowWork, decision: ImportReviewItem) -> Entry | None:
+    def _decided(
+        self, row: RowWork, decision: ImportReviewItem, link_keys: Sequence[str] = ()
+    ) -> Entry | None:
         if decision.state is ReviewState.UNMATCHED or not decision.choice:
-            return self.create(row)  # kept unmatched: a WORK of its own, no external IDs
+            # kept unmatched: a WORK of its own, no external IDs
+            return self.create(row, link_keys=link_keys)
         work_id = chosen_work(decision.choice, self.id_index)
         if work_id is not None:
             entry = self.entries.get(work_id)
             if entry is None:
                 self.report.warn(f"{row.title!r}: the work picked in review is not a {self.medium}")
             return entry
-        return self.create(row, decision.choice)
+        return self.create(row, decision.choice, link_keys)
 
     # --- creating -----------------------------------------------------------------------
 
-    def create(self, row: RowWork, hit: Mapping[str, Any] | None = None) -> Entry:
-        """A new WORK + ENTRY (one blank Backlog SESSION), from the row or a searched hit."""
+    def create(
+        self,
+        row: RowWork,
+        hit: Mapping[str, Any] | None = None,
+        link_keys: Sequence[str] = (),
+    ) -> Entry | None:
+        """A new WORK + ENTRY (one blank Backlog SESSION), from the row or a searched hit.
+        None when the owner deleted the ENTRY these link keys or IDs belonged to (stage 48)."""
         title = str(hit.get("title") or row.title) if hit else row.title
         polish = (hit.get("polish_title") if hit else None) or row.polish_title
         year = hit.get("year") if hit and isinstance(hit.get("year"), int) else row.year
         raw_ids = {str(s): str(v) for s, v in ((hit or {}).get("external_ids") or {}).items()}
         ids = valid_ids(raw_ids, self.report.warn)
+        if self.deleted.blocked(self.importer, link_keys, ids):
+            self.report.count(BLOCKED)
+            return None
         creator_key = load_media_settings()[self.medium].creator_detail
         # With no SOURCE ID the row's creator is all there is (the Creator column); with one,
         # completing the entry fills the SOURCE's own names.

@@ -106,6 +106,14 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
         }),
       );
     },
+    setProtected: (value) => {
+      run(() =>
+        apiRequest('patch', '/api/entries/{entry_id}', {
+          params: entryParams,
+          body: { protected: value },
+        }),
+      );
+    },
     pending,
   };
 

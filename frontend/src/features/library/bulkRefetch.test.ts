@@ -18,13 +18,25 @@ describe('refetchSummary', () => {
         },
       }),
     );
-    expect(summary.counts).toEqual({ fetched: 1, exhausted: 1, failed: 0 });
+    expect(summary.counts).toEqual({ fetched: 1, exhausted: 1, failed: 0, protected: 0 });
     expect(summary.entries[1]).toEqual({
       entryId: 'e-2',
       status: 'exhausted',
       message: 'Nothing new.',
     });
     expect(summaryLine(summary)).toBe('1 fetched, 1 exhausted, 0 failed');
+  });
+
+  it('names the protected entries a bulk job left alone (stage 48)', () => {
+    const summary = refetchSummary(
+      makeJob({
+        result: {
+          entries: [{ entry_id: 'e-1', status: 'protected', message: 'protected; unprotect it' }],
+        },
+      }),
+    );
+    expect(summary.entries[0]?.status).toBe('protected');
+    expect(summaryLine(summary)).toBe('0 fetched, 0 exhausted, 0 failed, 1 protected');
   });
 
   it('copes with an empty or odd result', () => {

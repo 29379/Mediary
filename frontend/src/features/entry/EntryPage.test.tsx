@@ -84,6 +84,44 @@ describe('EntryPage', () => {
     expect(screen.queryByRole('button', { name: '← Go back' })).not.toBeInTheDocument();
   });
 
+  it('sets the protection switch and shows the badge (stage 48)', async () => {
+    const { calls } = stubApi({
+      'PATCH /api/entries/e-1': { ...makeEntry(), protected: true, protected_effective: true },
+    });
+    renderPage();
+    const select = await screen.findByRole('combobox', { name: 'Protection' });
+    expect(select).toHaveValue('default');
+    expect(screen.queryByText('🛡 Protected')).not.toBeInTheDocument();
+    fireEvent.change(select, { target: { value: 'on' } });
+    await waitFor(() => {
+      expect(writes(calls)).toEqual([
+        expect.objectContaining({
+          method: 'PATCH',
+          path: '/api/entries/e-1',
+          body: { protected: true },
+        }),
+      ]);
+    });
+    fireEvent.change(select, { target: { value: 'default' } });
+    await waitFor(() => {
+      expect(writes(calls).at(-1)).toEqual(expect.objectContaining({ body: { protected: null } }));
+    });
+  });
+
+  it('shows a protected entry with a badge and Enrich disabled (stage 48)', async () => {
+    stubApi({
+      'GET /api/entries/e-1': { ...makeEntry(), protected: null, protected_effective: true },
+    });
+    renderPage();
+    expect(await screen.findByText('🛡 Protected')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Protection' })).toHaveDisplayValue(
+      'Medium default (protected)',
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(await screen.findByRole('button', { name: 'Enrich / refresh' })).toBeDisabled();
+    expect(screen.getByRole('note')).toHaveTextContent('Unprotect it');
+  });
+
   it('hides the entry from friends with the checkbox (stage 40)', async () => {
     const { calls } = stubApi({
       'PATCH /api/entries/e-1': { ...makeEntry(), hidden_from_friends: true },

@@ -57,6 +57,8 @@ export type ReviewItem = Schemas['ReviewItemOut'];
 export type TidySession = Schemas['TidySessionOut'];
 export type Resolution = Schemas['Resolution'];
 export type Preferences = Schemas['Preferences'];
+/** A DELETED ENTRY (stage 48): Settings → Deleted by you. */
+export type DeletedEntry = Schemas['DeletedEntryOut'];
 export type TitleFirst = Schemas['TitleFirst'];
 export type PeriodMode = Schemas['PeriodMode'];
 export type WidgetKind = Schemas['WidgetKind'];

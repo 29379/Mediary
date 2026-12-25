@@ -10,6 +10,7 @@ import { SettingsPage } from './SettingsPage.tsx';
 const SETTINGS: Preferences = {
   title_first: 'original',
   hof_caps: { game: { all_time: 10, period_step: 4, period_min: 1, period_max: 10 } },
+  protected_by_default: {},
 };
 
 describe('SettingsPage', () => {

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from mediary.imports.matching import normalise_title
 from mediary.imports.report import ImportReport
 from mediary.imports.spreadsheet.reader import CellValue, SheetRow, open_workbook
+from mediary.library import protection
 from mediary.library.enums import Medium, PlatformKind
 from mediary.library.models import Entry, Platform, Work
 from mediary.library.seed import ANY_PLATFORM
@@ -197,6 +198,7 @@ class _Import:
             for key in {normalise_title(t) for t in titles if t}:
                 self.entries.setdefault(key, []).append(entry)
         self.any_platform = db.scalar(select(Platform).where(Platform.name == ANY_PLATFORM))
+        self.defaults = protection.load_defaults(db)
 
     def shop(self, name: str, budget: int | None) -> Shop:
         shop = self.shops.get(name.casefold())
@@ -236,7 +238,10 @@ class _Import:
     def link_entry(self, item: ShoppingItem, entry: Entry) -> None:
         lines = sorted(entry.want_lines, key=lambda line: line.platform.name.casefold())
         line = next((line for line in lines if line.id not in self.taken_lines), None)
-        if line is None and not lines and self.any_platform is not None:
+        protected = protection.is_protected(entry, self.defaults)  # PROTECTED (stage 48)
+        if line is None and not lines and self.any_platform is not None and protected:
+            self.report.count(f"want lines {protection.SKIPPED}")
+        elif line is None and not lines and self.any_platform is not None:
             line = add_want_line(self.db, entry, self.any_platform.id)
             self.report.count("want lines created")
         if line is None:

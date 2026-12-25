@@ -121,7 +121,11 @@ class _Run:
     def row(self, row: CsvRow) -> None:
         rows, report = self.library(row.medium), self.report
         key = link_key(self.file_id, row)
-        entry = self._by_id(rows, row, key) or rows.find_entry(row_work(self.file_id, row), [key])
+        by_id = self._by_id(rows, row, key)
+        if by_id is not None and rows.protected(by_id):  # PROTECTED (stage 48)
+            report.skipped += 1
+            return
+        entry = by_id or rows.find_entry(row_work(self.file_id, row), [key])
         if entry is None:
             report.skipped += 1  # waits in IMPORT REVIEW (several library entries match)
             return

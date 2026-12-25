@@ -285,6 +285,9 @@ def update_entry(db: Session, entry: Entry, changes: Mapping[str, Any]) -> Entry
         entry.tags = _tags(db, list(changes["tags"]))
     if "hidden_from_friends" in changes:
         entry.hidden_from_friends = bool(changes["hidden_from_friends"])
+    if "protected" in changes:  # PROTECTED (stage 48): None = the MEDIUM's default
+        value = changes["protected"]
+        entry.protected = None if value is None else bool(value)
     db.flush()
     return entry
 

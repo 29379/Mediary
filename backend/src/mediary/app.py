@@ -14,6 +14,7 @@ from mediary import __version__
 from mediary.api import (
     covers,
     dashboards,
+    deleted_entries,
     entries,
     export,
     friends,
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(wanted.router)
     app.include_router(shopping.router)
     app.include_router(entries.pin_router)
+    app.include_router(deleted_entries.router)
     app.include_router(works.router)
     app.include_router(hall_of_fame.router)
     app.include_router(search.router)

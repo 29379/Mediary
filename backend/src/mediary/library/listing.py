@@ -18,7 +18,7 @@ from mediary.covers.service import derivative_url
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.library.enums import CopyFormat, Medium, Status
 from mediary.library.media import load_media_settings
-from mediary.library.models import Entry, EntrySession, Period, WantLine, Work
+from mediary.library.models import Copy, Entry, EntrySession, Period, WantLine, Work
 from mediary.library.rules import latest_session, representative_ratings
 from mediary.preferences.service import Preferences, display_title, load_preferences
 from mediary.sorting.policy import (
@@ -65,7 +65,7 @@ class RowInfo:
     parts: int | None  # the MEDIUM's parts detail (album tracks, TV episodes)
     sections: int | None  # the MEDIUM's sections detail (TV seasons)
     progress: float | None  # the latest SESSION's PROGRESS
-    platform: str | None  # the latest SESSION's PLATFORM
+    platform: str | None  # the latest SESSION's PLATFORM, else the COPIES' (`shown_platform`)
     unsplit: bool  # the representative SESSION is UNSPLIT
     unreleased: bool
     note_excerpt: str | None  # the newest THOUGHTS NOTE, shortened
@@ -93,6 +93,17 @@ def shown_in_period(entry: Entry, period_id: uuid.UUID) -> bool:
         return True
     periods = {session.period_id for session in entry.sessions} - {None}
     return not periods or period_id in periods
+
+
+def shown_platform(entry: Entry) -> str | None:
+    """The Platform column (stage 48, ADR-0023): the latest SESSION's PLATFORM, else the
+    PLATFORMS of the ENTRY's COPIES (a Steam COPY shows "Steam"). Fetched `details.platforms`
+    is metadata only and never shown here."""
+    latest = latest_session(entry.sessions)
+    if latest.platform is not None:
+        return latest.platform.name
+    names = sorted({copy.platform.name for copy in entry.copies}, key=str.casefold)
+    return ", ".join(names) or None
 
 
 def keep_groups(groups: list[Group], kept: set[uuid.UUID]) -> list[Group]:
@@ -227,7 +238,7 @@ def load_library(
         .options(
             joinedload(Entry.work),
             selectinload(Entry.sessions).selectinload(EntrySession.platform),
-            selectinload(Entry.copies),
+            selectinload(Entry.copies).selectinload(Copy.platform),
             selectinload(Entry.want_lines).selectinload(WantLine.platform),
             selectinload(Entry.tags),
         )
@@ -271,7 +282,7 @@ def load_library(
             parts=parts(entry.work),
             sections=sections(entry.work),
             progress=latest.progress,
-            platform=latest.platform.name if latest.platform else None,
+            platform=shown_platform(entry),
             unsplit=ratings.session.unsplit if ratings else False,
             unreleased=is_unreleased(item, day),
             note_excerpt=_newest_note(entry.sessions),

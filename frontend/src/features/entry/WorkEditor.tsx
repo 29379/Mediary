@@ -416,9 +416,18 @@ export function EnrichPanel({ entry }: { entry: EntryOut }) {
   return (
     <section aria-labelledby="details-enrich">
       <h2 id="details-enrich">Sources</h2>
-      <button type="button" disabled={enrich.running} onClick={enrich.start}>
+      <button
+        type="button"
+        disabled={enrich.running || entry.protected_effective}
+        onClick={enrich.start}
+      >
         {enrich.running ? 'Enriching…' : 'Enrich / refresh'}
       </button>
+      {entry.protected_effective && (
+        <p className="muted hint" role="note">
+          This entry is protected. Unprotect it (Protection, above) to enrich it.
+        </p>
+      )}
       {enrich.running && (
         <p className="muted" role="status">
           {`${String(percent)} %`}

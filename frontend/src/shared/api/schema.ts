@@ -809,7 +809,11 @@ export interface paths {
     get: operations['get_entry_api_entries__entry_id__get'];
     put?: never;
     post?: never;
-    /** Delete Entry */
+    /**
+     * Delete Entry
+     * @description The owner's delete. It is recorded as a DELETED ENTRY first (stage 48), so no importer
+     *     brings it back until it is restored.
+     */
     delete: operations['delete_entry_api_entries__entry_id__delete'];
     options?: never;
     head?: never;
@@ -851,7 +855,8 @@ export interface paths {
      * Enrich Entry
      * @description Enrich / refresh (stage 29): a job asks every SOURCE of the WORK's MEDIUM again,
      *     replaces the details they give and fills empty fields (locked fields stay as edited),
-     *     then fetches a cover if there is none. Unsure matches go to IMPORT REVIEW.
+     *     then fetches a cover if there is none. Unsure matches go to IMPORT REVIEW. A PROTECTED
+     *     entry is refused (409, stage 48): unprotect it first.
      */
     post: operations['enrich_entry_api_entries__entry_id__enrich_post'];
     delete?: never;
@@ -1203,6 +1208,46 @@ export interface paths {
      */
     put: operations['reorder_pins_api_pins_order_put'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/deleted-entries': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Deleted
+     * @description Every ENTRY the owner deleted, newest first.
+     */
+    get: operations['list_deleted_api_deleted_entries_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/deleted-entries/{record_id}/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore Deleted
+     * @description Forget the deletion: the next run of its importer may create the ENTRY again.
+     */
+    post: operations['restore_deleted_api_deleted_entries__record_id__restore_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2921,6 +2966,26 @@ export interface components {
        */
       policy_id: string;
     };
+    /** DeletedEntryOut */
+    DeletedEntryOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      medium: components['schemas']['Medium'];
+      /** Title */
+      title: string;
+      /** Year */
+      year: number | null;
+      /** Keys */
+      keys: string[];
+      /**
+       * Deleted At
+       * Format: date-time
+       */
+      deleted_at: string;
+    };
     /** DisagreementOut */
     DisagreementOut: {
       work: components['schemas']['FriendWorkOut'];
@@ -3035,6 +3100,10 @@ export interface components {
       pin_position: number | null;
       /** Hidden From Friends */
       hidden_from_friends: boolean;
+      /** Protected */
+      protected: boolean | null;
+      /** Protected Effective */
+      protected_effective: boolean;
       /** Want Lines */
       want_lines: components['schemas']['WantLineOut'][];
       /** Tags */
@@ -3070,6 +3139,8 @@ export interface components {
       tags?: string[] | null;
       /** Hidden From Friends */
       hidden_from_friends?: boolean | null;
+      /** Protected */
+      protected?: boolean | null;
     };
     /** ExternalIdOut */
     ExternalIdOut: {
@@ -4160,6 +4231,13 @@ export interface components {
        */
       hof_caps: {
         [key: string]: components['schemas']['HofCaps'];
+      };
+      /**
+       * Protected By Default
+       * @default {}
+       */
+      protected_by_default: {
+        [key: string]: boolean;
       };
     };
     /** PriceOfferOut */
@@ -7195,6 +7273,13 @@ export interface operations {
           'application/json': components['schemas']['JobStarted'];
         };
       };
+      /** @description the entry is protected */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
       /** @description Validation Error */
       422: {
         headers: {
@@ -8148,6 +8233,62 @@ export interface operations {
         content: {
           'application/json': components['schemas']['PinOut'][];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_deleted_api_deleted_entries_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DeletedEntryOut'][];
+        };
+      };
+    };
+  };
+  restore_deleted_api_deleted_entries__record_id__restore_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        record_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

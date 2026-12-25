@@ -50,6 +50,7 @@ from mediary.imports.review import ImportReviewItem, ReviewKind, ReviewState, qu
 from mediary.imports.saved_pages import glitchwave, hltb, metacritic
 from mediary.imports.saved_pages.page import SavedRating
 from mediary.imports.saved_pages.settings import SiteSpec, load_saved_pages_settings, site_spec
+from mediary.library import protection
 from mediary.library.enums import Medium
 from mediary.library.models import Entry, EntrySession, Work, WorkExternalId
 from mediary.library.rules import latest_session, representative_ratings
@@ -163,6 +164,7 @@ class _Run:
         )
         self.entries: dict[uuid.UUID, Entry] = {entry.work_id: entry for entry in entries}
         self.library = [LibraryWork(e.work_id, local_work(e.work)) for e in self.entries.values()]
+        self.defaults = protection.load_defaults(db)  # PROTECTED entries (stage 48)
         self.by_title: dict[str, list[LibraryWork]] = defaultdict(list)
         for work in self.library:
             for key in work.local.keys:
@@ -181,9 +183,12 @@ class _Run:
             return
         session = self.links.get(row.key)
         created = session is None
+        if session is not None and self._protected(session.entry):
+            report.skipped += 1
+            return
         if session is None:
             entry = self._find_entry(row)
-            if entry is None:
+            if entry is None or self._protected(entry):
                 report.skipped += 1
                 return
             rated = representative_ratings(entry)
@@ -198,6 +203,13 @@ class _Run:
             report.updated += 1
         else:
             report.skipped += 1
+
+    def _protected(self, entry: Entry) -> bool:
+        """A PROTECTED entry (stage 48): no score, rating or link is written."""
+        if protection.is_protected(entry, self.defaults):
+            self.report.count(protection.SKIPPED)
+            return True
+        return False
 
     def _find_entry(self, row: SavedRating) -> Entry | None:
         decision = self.decisions.get((ReviewKind.MATCH, row.key))

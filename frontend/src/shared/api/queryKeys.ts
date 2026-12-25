@@ -22,6 +22,8 @@ export const PICK_PARTY_KEY = 'pick-party';
 export const TIDY_SESSIONS_KEY = ['tidy-sessions'] as const;
 /** Every PERIOD (yearly ones come and go with sessions, so library writes refresh it). */
 export const PERIODS_KEY = ['periods'] as const;
+/** DELETED ENTRIES (stage 48): Settings → Deleted by you; an entry delete adds one. */
+export const DELETED_ENTRIES_KEY = ['deleted-entries'] as const;
 
 /** Everything derived from entries, sessions, want lines and the HALL OF FAME (the SHOPPING
  * LIST shows want lines and entry titles, so it follows them). */
@@ -36,6 +38,7 @@ export const LIBRARY_DATA_KEYS: readonly (readonly unknown[])[] = [
   [PICK_PARTY_KEY], // the setup lists Backlog + Paused entries
   TIDY_SESSIONS_KEY, // the Import review page lists sessions missing a PERIOD or a split
   PERIODS_KEY, // a dated session can create or prune a yearly PERIOD
+  DELETED_ENTRIES_KEY, // deleting an entry records it (stage 48)
 ];
 
 /** Marks every view of the library data stale; the ones on screen refetch at once. */

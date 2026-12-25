@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, selectinload, sessionmaker
 from mediary.config import Settings
 from mediary.imports.matching import MatchSettings, load_match_settings
 from mediary.imports.report import ImportReport
-from mediary.library import locks
+from mediary.library import locks, protection
 from mediary.library.media import load_media_settings
 from mediary.library.models import Work
 from mediary.metadata.http import create_http_client
@@ -83,6 +83,10 @@ def refresh_work(
     with sessions.begin() as db:
         work = db.get(Work, work_id)
         if work is None:  # deleted while the job ran
+            report.skipped = 1
+            return report
+        if protection.work_is_protected(db, work_id):  # PROTECTED (stage 48): left alone
+            report.count(protection.SKIPPED)
             report.skipped = 1
             return report
         _apply(work, found, settings, report.count)

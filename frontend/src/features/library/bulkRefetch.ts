@@ -5,7 +5,7 @@ import { apiRequest, type JobOut } from '../../shared/api/client.ts';
 import { useJobTask } from '../../shared/api/jobs.ts';
 import { LIBRARY_KEY } from './libraryApi.ts';
 
-export type RefetchStatus = 'fetched' | 'exhausted' | 'failed';
+export type RefetchStatus = 'fetched' | 'exhausted' | 'failed' | 'protected';
 
 export interface RefetchOutcome {
   readonly entryId: string;
@@ -18,7 +18,7 @@ export interface RefetchSummary {
   readonly entries: readonly RefetchOutcome[];
 }
 
-const STATUSES: readonly RefetchStatus[] = ['fetched', 'exhausted', 'failed'];
+const STATUSES: readonly RefetchStatus[] = ['fetched', 'exhausted', 'failed', 'protected'];
 
 function asStatus(value: unknown): RefetchStatus {
   return STATUSES.find((status) => status === value) ?? 'failed';
@@ -36,7 +36,7 @@ export function refetchSummary(job: JobOut): RefetchSummary {
       message: typeof entry.message === 'string' ? entry.message : null,
     };
   });
-  const counts = { fetched: 0, exhausted: 0, failed: 0 };
+  const counts = { fetched: 0, exhausted: 0, failed: 0, protected: 0 };
   for (const entry of entries) {
     counts[entry.status] += 1;
   }
@@ -44,7 +44,9 @@ export function refetchSummary(job: JobOut): RefetchSummary {
 }
 
 export function summaryLine(summary: RefetchSummary): string {
-  return STATUSES.map((status) => `${String(summary.counts[status])} ${status}`).join(', ');
+  return STATUSES.filter((status) => status !== 'protected' || summary.counts[status] > 0)
+    .map((status) => `${String(summary.counts[status])} ${status}`)
+    .join(', ');
 }
 
 /** Starts the job and polls it; the library refetches when it ends. */

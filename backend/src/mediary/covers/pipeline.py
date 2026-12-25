@@ -27,7 +27,7 @@ from mediary.covers import service
 from mediary.covers.models import Cover, set_current
 from mediary.covers.settings import CoverSettings, load_cover_settings
 from mediary.covers.storage import CoverStore, CoverStoreError, content_hash
-from mediary.library import locks
+from mediary.library import locks, protection
 from mediary.library.enums import Medium
 from mediary.library.models import Work, WorkExternalId
 from mediary.metadata.http import (
@@ -52,6 +52,7 @@ class FetchStatus(enum.StrEnum):
     FETCHED = "fetched"  # a new (or chosen) cover is now current
     EXHAUSTED = "exhausted"  # no candidate left that was not tried; nothing changed
     FAILED = "failed"  # the entry is gone or the chosen candidate could not be used
+    PROTECTED = "protected"  # a bulk job left a PROTECTED entry alone (stage 48)
 
 
 @dataclass(frozen=True)
@@ -257,6 +258,8 @@ class CoverPipeline:
             work = db.get(Work, work_id)
             if work is None or not locks.may_add_id(work, source):
                 return False
+            if protection.work_is_protected(db, work_id):
+                return True  # PROTECTED (stage 48): used for this fetch, never stored
             work.external_ids.append(WorkExternalId(source=source, value=value))
         return True
 
@@ -265,6 +268,8 @@ class CoverPipeline:
         unless another SOURCE gives a new one (`mediary covers refetch --current-source`,
         stage 46): the next image of the same SOURCE (another RAWG in-game shot) is not
         better, so the earlier cover is made current again. Returns the outcome label."""
+        if self.is_protected(entry_id):
+            return FetchStatus.PROTECTED.value
         with self.sessions() as db:
             covers = service.entry_covers(db, entry_id)
             before = next((cover.id for cover in covers if cover.current), None)
@@ -278,12 +283,20 @@ class CoverPipeline:
                 return f"kept (only {source} images left)"
             return f"new cover from {new.source if new else '?'}"
 
+    def is_protected(self, entry_id: uuid.UUID) -> bool:
+        with self.sessions() as db:
+            return protection.entry_is_protected(db, entry_id)
+
     def bulk_refetch(
         self, entry_ids: Sequence[uuid.UUID], progress: Progress | None = None
     ) -> list[FetchResult]:
         results: list[FetchResult] = []
         for done, entry_id in enumerate(entry_ids):
-            results.append(self.fetch(entry_id))
+            if self.is_protected(entry_id):  # PROTECTED (stage 48): left alone
+                message = "protected; unprotect it to re-fetch its cover"
+                results.append(FetchResult(entry_id, FetchStatus.PROTECTED, message))
+            else:
+                results.append(self.fetch(entry_id))
             if progress is not None:
                 progress((done + 1) / len(entry_ids), results[-1].message)
         return results

@@ -5,6 +5,7 @@ import { apiGet, apiRequest, type Preferences, type TitleFirst } from '../../sha
 import { allCredits } from '../entry/credits.ts';
 import { DataSafety } from './DataSafety.tsx';
 import { HofCapsForm } from './HofCapsForm.tsx';
+import { ProtectionSettings } from './ProtectionSettings.tsx';
 import './settings.css';
 
 const SETTINGS_KEY = ['settings'] as const;
@@ -95,6 +96,15 @@ export function SettingsPage() {
       {settings.data && (
         <HofCapsForm
           key={JSON.stringify(settings.data.hof_caps)}
+          settings={settings.data}
+          pending={save.isPending}
+          onSave={(body) => {
+            save.mutate(body);
+          }}
+        />
+      )}
+      {settings.data && (
+        <ProtectionSettings
           settings={settings.data}
           pending={save.isPending}
           onSave={(body) => {

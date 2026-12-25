@@ -29,7 +29,7 @@ from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.hall_of_fame.service import renumber_all_time, renumber_period
 from mediary.imports.links import ImportLink
 from mediary.imports.review import ImportReviewItem
-from mediary.library import locks
+from mediary.library import locks, protection
 from mediary.library.enums import DatePrecision, Status
 from mediary.library.models import Entry, EntrySession, WorkExternalId
 from mediary.library.service import delete_entry
@@ -86,6 +86,10 @@ def _merge_work(db: Session, source: Entry, target: Entry, report: MergeReport) 
     db.flush()  # the unique (source, value) pairs are free now
     kept.external_ids.extend(WorkExternalId(source=s, value=v) for s, v in moving)
     report.count("external IDs", len(moving))
+    if protection.is_protected(target, protection.load_defaults(db)):
+        # A PROTECTED kept entry (stage 48, ADR-0023) keeps every value it has: no gap filling.
+        report.kept.append("every field of the protected entry")
+        return
     # The kept WORK's locked fields stay as the user edited them (`mediary.library.locks`).
     if kept.polish_title is None and gone.polish_title is not None:
         locks.write(kept, "polish_title", gone.polish_title)
@@ -96,16 +100,19 @@ def _merge_work(db: Session, source: Entry, target: Entry, report: MergeReport) 
     kept.details = {**locks.public_details(gone.details), **kept.details}
 
 
-def _merge_entry_fields(source: Entry, target: Entry, report: MergeReport) -> None:
-    if target.priority is None:
+def _merge_entry_fields(
+    source: Entry, target: Entry, report: MergeReport, *, protected: bool = False
+) -> None:
+    if target.priority is None and not protected:
         target.priority = source.priority
-    if target.pin_position is None:
+    if target.pin_position is None and not protected:
         target.pin_position = source.pin_position
     names = {tag.name for tag in target.tags}
     new_tags = [tag for tag in source.tags if tag.name not in names]
     target.tags.extend(new_tags)
     report.count("tags", len(new_tags))
-    target.custom_fields = {**source.custom_fields, **target.custom_fields}
+    if not protected:
+        target.custom_fields = {**source.custom_fields, **target.custom_fields}
     owned = {(copy.platform_id, copy.format) for copy in target.copies}
     for copy in list(source.copies):
         if (copy.platform_id, copy.format) not in owned:
@@ -223,7 +230,8 @@ def merge_entries(db: Session, source: Entry, target: Entry) -> MergeReport:
         raise MergeError("both entries must be the same medium")
     report = MergeReport()
     _merge_work(db, source, target, report)
-    _merge_entry_fields(source, target, report)
+    protected = protection.is_protected(target, protection.load_defaults(db))
+    _merge_entry_fields(source, target, report, protected=protected)
     _merge_sessions(db, source, target, report)
     _dedupe_favourites(db, target)
     _move_rows(db, source, target, report)

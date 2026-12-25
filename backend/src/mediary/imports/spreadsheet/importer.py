@@ -34,7 +34,8 @@ from mediary.imports.spreadsheet.mapper import (
     spread_years,
 )
 from mediary.imports.spreadsheet.reader import open_workbook
-from mediary.library import locks
+from mediary.library import locks, protection
+from mediary.library.deletions import BLOCKED, Deletions
 from mediary.library.enums import DatePrecision, Medium, PeriodKind, Status
 from mediary.library.models import Entry, EntrySession, ImportedScore, Period, Platform, Work
 from mediary.library.period_settings import load_period_settings
@@ -108,6 +109,9 @@ class _Import:
         self.links = load_links(db, IMPORTER)
         self.periods = list(db.scalars(select(Period)))
         self.platforms = {platform.name: platform for platform in db.scalars(select(Platform))}
+        # PROTECTED entries and DELETED ENTRIES (stage 48, ADR-0023).
+        self.defaults = protection.load_defaults(db)
+        self.deleted = Deletions.load(db)
         self.sheet_periods: dict[str, Period] = {}
         self.spread: dict[str, int] = {}  # source_key → year, for `years` sheets
         self.caps = hof_caps(load_preferences(db), MEDIUM)
@@ -186,6 +190,16 @@ class _Import:
     def group(self, group: GameGroup, sheets: dict[str, SheetSpec]) -> None:
         linked = [self.links.get(row.source_key) for row in group.rows]
         existing = next((session for session in linked if session is not None), None)
+        if existing is not None and protection.is_protected(existing.entry, self.defaults):
+            # PROTECTED (stage 48): nothing of the group is written, nor any of its rows linked.
+            self.report.count(protection.SKIPPED)
+            self.report.skipped += len(group.rows)
+            return
+        keys = [row.source_key for row in group.rows]
+        if existing is None and self.deleted.blocked(IMPORTER, keys):
+            self.report.count(BLOCKED)
+            self.report.skipped += len(group.rows)
+            return
         if existing is None:
             work = Work(medium=MEDIUM, original_title=group.latest.title)
             entry = new_entry(work)
@@ -247,7 +261,8 @@ class _Import:
                 status_changed,
                 period is not before,
                 _set(session, "period", period),
-                _set(session, "platform", self.platform(row.platform)),
+                # A blank cell keeps the SESSION's PLATFORM (stage 48: set by hand, maybe).
+                row.platform is not None and _set(session, "platform", self.platform(row.platform)),
                 _set(session, "note", row.note),
                 self.ratings(session, row),
             ]

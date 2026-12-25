@@ -31,6 +31,27 @@ function ownership(entry: EntryOut): string {
       )}`;
 }
 
+type ProtectionValue = 'default' | 'on' | 'off';
+
+/** The select's value for the entry's own switch (stage 48). */
+function protectionValue(flag: boolean | null): ProtectionValue {
+  if (flag === null) return 'default';
+  return flag ? 'on' : 'off';
+}
+
+function protectionOf(value: string): boolean | null {
+  if (value === 'on') return true;
+  if (value === 'off') return false;
+  return null;
+}
+
+function defaultLabel(entry: EntryOut): string {
+  if (entry.protected !== null) return 'Medium default';
+  return entry.protected_effective
+    ? 'Medium default (protected)'
+    : 'Medium default (not protected)';
+}
+
 export interface HeaderActions {
   readonly setPriority: (priority: number | null) => void;
   readonly toggleAllTime: () => void;
@@ -38,6 +59,8 @@ export interface HeaderActions {
   readonly askMerge: () => void;
   /** VISIBILITY (stage 40): leave the entry out of the FRIENDS FILE. */
   readonly setHidden: (hidden: boolean) => void;
+  /** PROTECTED (stage 48): the entry's own switch; null = follow its MEDIUM's default. */
+  readonly setProtected: (value: boolean | null) => void;
   readonly pending: boolean;
 }
 
@@ -73,6 +96,14 @@ export function EntryHeader({ entry, actions }: { entry: EntryOut; actions: Head
               ❤️ {favourite.period_name}
             </span>
           ))}
+          {entry.protected_effective && (
+            <span
+              className="hof-badge protected"
+              title="No enrichment, refresh, import or bulk cover job changes this entry"
+            >
+              🛡 Protected
+            </span>
+          )}
         </div>
         <dl className="entry-facts">
           <div>
@@ -142,6 +173,21 @@ export function EntryHeader({ entry, actions }: { entry: EntryOut; actions: Head
             }}
           />{' '}
           Hide from export
+        </label>
+        <label className="entry-protection">
+          Protection{' '}
+          <select
+            aria-label="Protection"
+            value={protectionValue(entry.protected)}
+            disabled={actions.pending}
+            onChange={(event) => {
+              actions.setProtected(protectionOf(event.target.value));
+            }}
+          >
+            <option value="default">{defaultLabel(entry)}</option>
+            <option value="on">Protected</option>
+            <option value="off">Not protected</option>
+          </select>
         </label>
         <div className="form-actions">
           <button

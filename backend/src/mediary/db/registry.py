@@ -13,6 +13,7 @@ def load_metadata() -> MetaData:
     import mediary.imports.links
     import mediary.imports.review
     import mediary.jobs.models
+    import mediary.library.deletions
     import mediary.library.models
     import mediary.preferences.models
     import mediary.shopping.models

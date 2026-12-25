@@ -2165,6 +2165,7 @@
           "entries"
         ],
         "summary": "Delete Entry",
+        "description": "The owner's delete. It is recorded as a DELETED ENTRY first (stage 48), so no importer\nbrings it back until it is restored.",
         "operationId": "delete_entry_api_entries__entry_id__delete",
         "parameters": [
           {
@@ -2248,7 +2249,7 @@
           "entries"
         ],
         "summary": "Enrich Entry",
-        "description": "Enrich / refresh (stage 29): a job asks every SOURCE of the WORK's MEDIUM again,\nreplaces the details they give and fills empty fields (locked fields stay as edited),\nthen fetches a cover if there is none. Unsure matches go to IMPORT REVIEW.",
+        "description": "Enrich / refresh (stage 29): a job asks every SOURCE of the WORK's MEDIUM again,\nreplaces the details they give and fills empty fields (locked fields stay as edited),\nthen fetches a cover if there is none. Unsure matches go to IMPORT REVIEW. A PROTECTED\nentry is refused (409, stage 48): unprotect it first.",
         "operationId": "enrich_entry_api_entries__entry_id__enrich_post",
         "parameters": [
           {
@@ -2272,6 +2273,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "the entry is protected"
           },
           "422": {
             "description": "Validation Error",
@@ -3588,6 +3592,72 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/deleted-entries": {
+      "get": {
+        "tags": [
+          "deleted entries"
+        ],
+        "summary": "List Deleted",
+        "description": "Every ENTRY the owner deleted, newest first.",
+        "operationId": "list_deleted_api_deleted_entries_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeletedEntryOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Deleted Api Deleted Entries Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/deleted-entries/{record_id}/restore": {
+      "post": {
+        "tags": [
+          "deleted entries"
+        ],
+        "summary": "Restore Deleted",
+        "description": "Forget the deletion: the next run of its importer may create the ENTRY again.",
+        "operationId": "restore_deleted_api_deleted_entries__record_id__restore_post",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Record Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not found"
           },
           "422": {
             "description": "Validation Error",
@@ -8667,6 +8737,55 @@
         ],
         "title": "DefaultIn"
       },
+      "DeletedEntryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keys"
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deleted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "medium",
+          "title",
+          "year",
+          "keys",
+          "deleted_at"
+        ],
+        "title": "DeletedEntryOut"
+      },
       "DisagreementOut": {
         "properties": {
           "work": {
@@ -8995,6 +9114,21 @@
             "type": "boolean",
             "title": "Hidden From Friends"
           },
+          "protected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protected"
+          },
+          "protected_effective": {
+            "type": "boolean",
+            "title": "Protected Effective"
+          },
           "want_lines": {
             "items": {
               "$ref": "#/components/schemas/WantLineOut"
@@ -9078,6 +9212,8 @@
           "priority",
           "pin_position",
           "hidden_from_friends",
+          "protected",
+          "protected_effective",
           "want_lines",
           "tags",
           "custom_fields",
@@ -9132,6 +9268,17 @@
               }
             ],
             "title": "Hidden From Friends"
+          },
+          "protected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protected"
           }
         },
         "type": "object",
@@ -12372,6 +12519,17 @@
             },
             "type": "object",
             "title": "Hof Caps",
+            "default": {}
+          },
+          "protected_by_default": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Medium"
+            },
+            "type": "object",
+            "title": "Protected By Default",
             "default": {}
           }
         },

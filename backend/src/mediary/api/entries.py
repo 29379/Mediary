@@ -21,7 +21,7 @@ from mediary.covers import service as covers
 from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.imports import refresh
 from mediary.jobs import JobContext
-from mediary.library import locks, service, wanted
+from mediary.library import deletions, locks, protection, service, wanted
 from mediary.library.enums import CopyFormat, DatePrecision, Medium, PlatformKind, Status
 from mediary.library.listing import build_item, cover_urls, creators, parts
 from mediary.library.media import load_media_settings
@@ -147,6 +147,9 @@ class EntryOut(BaseModel):
     priority: int | None
     pin_position: int | None
     hidden_from_friends: bool  # VISIBILITY (stage 40): left out of the FRIENDS FILE
+    # PROTECTED (stage 48): the ENTRY's own switch (null = its MEDIUM's default) and the result
+    protected: bool | None
+    protected_effective: bool
     want_lines: list[WantLineOut]  # WANT; empty = not wanted
     tags: list[str]
     custom_fields: dict[str, Any]
@@ -258,6 +261,8 @@ def entry_out(db: Session, entry_id: uuid.UUID) -> EntryOut:
         priority=entry.priority,
         pin_position=entry.pin_position,
         hidden_from_friends=entry.hidden_from_friends,
+        protected=entry.protected,
+        protected_effective=protection.is_protected(entry, protection.load_defaults(db)),
         want_lines=[
             WantLineOut(
                 id=line.id,
@@ -324,6 +329,8 @@ class EntryPatch(BaseModel):
     priority: Priority | None = None
     tags: list[str] | None = None
     hidden_from_friends: bool | None = None  # "Hide from friends" (stage 40)
+    # PROTECTED (stage 48): true / false, or null to follow the MEDIUM's default.
+    protected: bool | None = None
 
 
 class SessionIn(BaseModel):
@@ -453,7 +460,10 @@ def get_entry(entry_id: uuid.UUID, db: Db, request: Request, jobs: Jobs) -> Entr
     out = entry_out(db, entry_id)
     work = out.work
     ids = {external.source for external in work.external_ids}
-    stale = refresh.stale_sources(ids, work.details, date.today())
+    # A PROTECTED entry (stage 48) is never refreshed; its data stays as the owner keeps it.
+    stale = (
+        [] if out.protected_effective else refresh.stale_sources(ids, work.details, date.today())
+    )
     claimed: set[uuid.UUID] = request.app.state.refresh_claims
     if stale and work.id not in claimed:
         claimed.add(work.id)
@@ -474,7 +484,11 @@ def update_entry(entry_id: uuid.UUID, body: EntryPatch, db: Db) -> EntryOut:
 
 @router.delete("/{entry_id}", status_code=204)
 def delete_entry(entry_id: uuid.UUID, db: Db) -> Response:
-    service.delete_entry(db, _entry(db, entry_id))
+    """The owner's delete. It is recorded as a DELETED ENTRY first (stage 48), so no importer
+    brings it back until it is restored."""
+    entry = _entry(db, entry_id)
+    deletions.record_deletion(db, entry)
+    service.delete_entry(db, entry)
     return Response(status_code=204)
 
 
@@ -500,12 +514,19 @@ def merge_entry(entry_id: uuid.UUID, body: MergeIn, db: Db) -> MergeOut:
     return MergeOut(entry=entry_out(db, target.id), moved=report.moved, kept=report.kept)
 
 
-@router.post("/{entry_id}/enrich", status_code=202)
+@router.post(
+    "/{entry_id}/enrich",
+    status_code=202,
+    responses={409: {"description": "the entry is protected"}},
+)
 def enrich_entry(entry_id: uuid.UUID, db: Db, request: Request, jobs: Jobs) -> JobStarted:
     """Enrich / refresh (stage 29): a job asks every SOURCE of the WORK's MEDIUM again,
     replaces the details they give and fills empty fields (locked fields stay as edited),
-    then fetches a cover if there is none. Unsure matches go to IMPORT REVIEW."""
+    then fetches a cover if there is none. Unsure matches go to IMPORT REVIEW. A PROTECTED
+    entry is refused (409, stage 48): unprotect it first."""
     entry = _entry(db, entry_id)
+    if protection.is_protected(entry, protection.load_defaults(db)):
+        raise HTTPException(409, "this entry is protected; unprotect it to enrich it")
     work_id = entry.work_id
     sessions, settings = request.app.state.sessions, request.app.state.settings
 

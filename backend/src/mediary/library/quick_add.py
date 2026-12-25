@@ -19,7 +19,7 @@ from mediary.covers.pipeline import CoverPipeline, cover_sources
 from mediary.covers.service import entry_covers
 from mediary.covers.storage import CoverStore
 from mediary.imports.enrichment import enrich_work
-from mediary.library import service
+from mediary.library import protection, service
 from mediary.library.enums import DatePrecision, Medium, Status
 from mediary.library.models import Entry, Work
 from mediary.metadata.http import create_http_client
@@ -80,6 +80,9 @@ def complete_entry(
     `manual` is the entry page's Enrich / refresh (stage 29): every SOURCE is asked and
     its details replace the stored ones (`enrich_work(..., manual=True)`), and a cover is fetched
     only when the entry has none."""
+    with sessions() as db:
+        if protection.entry_is_protected(db, entry_id):  # PROTECTED (stage 48): left alone
+            return {"enrichment": None, "cover": None, "protected": True}
     if progress is not None:
         progress(0.0, "metadata")
     report = enrich_work(sessions, sources, length_source, work_id, manual=manual)

@@ -20,6 +20,7 @@ from mediary.covers.storage import CoverStore, CoverStoreError
 from mediary.imports.report import ImportReport
 from mediary.imports.spreadsheet.mapper import GameRow, SpreadsheetSpec
 from mediary.imports.spreadsheet.reader import open_workbook
+from mediary.library import protection
 from mediary.library.models import EntrySession
 
 SOURCE = "spreadsheet"
@@ -37,6 +38,7 @@ def import_covers(
     """Link every anchored picture to its row's ENTRY. With no store (a dry run) the mapping is
     only counted; nothing is written."""
     row_keys = {(row.sheet, row.row): row.source_key for row in rows}
+    defaults = protection.load_defaults(db)
     covers: dict[object, list[Cover]] = defaultdict(list)
     if store is not None:
         for cover in db.scalars(select(Cover).order_by(Cover.fetched_at, Cover.created_at)):
@@ -54,9 +56,12 @@ def import_covers(
                     report.warn(f"cover in {sheet.name!r} row {image.row} has no imported row")
                     continue
                 linked += 1
+                entry = session.entry
+                if protection.is_protected(entry, defaults):  # PROTECTED (stage 48)
+                    report.count(f"covers {protection.SKIPPED}")
+                    continue
                 if store is None:
                     continue
-                entry = session.entry
                 try:
                     added = add_prepared_image(
                         db,

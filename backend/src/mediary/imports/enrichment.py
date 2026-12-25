@@ -50,7 +50,7 @@ from mediary.imports.review import (
     queue_review,
     reopen,
 )
-from mediary.library import locks
+from mediary.library import locks, protection
 from mediary.library.enums import DatePrecision, Medium
 from mediary.library.media import load_media_settings
 from mediary.library.models import Work, WorkExternalId
@@ -420,7 +420,13 @@ def run_enrichment(
         if source.disabled_reason:
             report.warn(f"{source.name} skipped: {source.disabled_reason}")
     with sessions() as db:
-        works = unmatched_works(db, {source.name for source in sources}, limit, medium)
+        # PROTECTED entries (stage 48) are left alone; the report says how many.
+        protected = protection.protected_work_ids(db)
+        found = unmatched_works(db, {source.name for source in sources}, None, medium)
+        works = [work for work in found if work.id not in protected]
+        if len(works) < len(found):
+            report.count(protection.SKIPPED, len(found) - len(works))
+        works = works[:limit] if limit is not None else works
         index: dict[tuple[str, str], uuid.UUID] = {
             (row.source, row.value): row.work_id for row in db.scalars(select(WorkExternalId))
         }
@@ -505,6 +511,10 @@ def enrich_work(
         if row is None:
             report.warn(f"work {work_id} not found")
             return report
+        if protection.work_is_protected(db, work_id):
+            report.count(protection.SKIPPED)
+            report.skipped = 1
+            return report
         work = _snapshot(row)
         index: dict[tuple[str, str], uuid.UUID] = {
             (r.source, r.value): r.work_id for r in db.scalars(select(WorkExternalId))
@@ -554,6 +564,10 @@ def _refresh_one(
     with sessions.begin() as db:
         row = db.get(Work, work.id, options=[selectinload(Work.external_ids)])
         if row is None:  # deleted while the job ran
+            report.skipped += 1
+            return
+        if protection.work_is_protected(db, work.id):  # protected while the job ran
+            report.count(protection.SKIPPED)
             report.skipped += 1
             return
         changed = _store(
@@ -622,6 +636,10 @@ def _enrich_one(
     with sessions.begin() as db:
         row = db.get(Work, work.id, options=[selectinload(Work.external_ids)])
         if row is None:  # deleted while the job ran
+            report.skipped += 1
+            return
+        if protection.work_is_protected(db, work.id):  # protected while the job ran
+            report.count(protection.SKIPPED)
             report.skipped += 1
             return
         changed = _store(db, row, outcome, settings, enricher.id_index)
