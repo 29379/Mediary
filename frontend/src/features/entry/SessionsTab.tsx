@@ -16,6 +16,7 @@ import { slotsTitle } from '../settings/hofCaps.ts';
 import type { HofTarget } from './hof.ts';
 import { PreciseDateInput } from './PreciseDateInput.tsx';
 import {
+  datesInOrder,
   draftFromSession,
   isDated,
   newestFirst,
@@ -24,7 +25,13 @@ import {
 } from './sessionDraft.ts';
 
 export interface SessionActions {
-  readonly update: (session: SessionOut, body: SessionIn) => void;
+  /** Saves the edit; `onDone` runs once the server has answered, with its error if refused,
+   * so the editor closes only on success and keeps the draft otherwise (stage 51). */
+  readonly update: (
+    session: SessionOut,
+    body: SessionIn,
+    onDone?: (error: Error | null) => void,
+  ) => void;
   readonly confirmSplit: (session: SessionOut) => void;
   readonly add: () => void;
   readonly remove: (session: SessionOut) => void;
@@ -113,12 +120,25 @@ function SessionEditor({
   const set = (changes: Partial<SessionDraft>) => {
     setDraft((old) => ({ ...old, ...changes }));
   };
+  const [problem, setProblem] = useState<string | null>(null);
   const save = () => {
-    const body = sessionPatch(session, draft);
-    if (body) {
-      actions.update(session, body);
+    if (!datesInOrder(draft)) {
+      setProblem('The finish date is before the start date.');
+      return;
     }
-    onClose();
+    const body = sessionPatch(session, draft);
+    if (!body) {
+      onClose();
+      return;
+    }
+    setProblem(null);
+    actions.update(session, body, (error) => {
+      if (error) {
+        setProblem(error.message); // the draft stays, nothing typed is lost
+      } else {
+        onClose();
+      }
+    });
   };
   return (
     <form
@@ -254,8 +274,13 @@ function SessionEditor({
           }}
         />
       </label>
+      {problem && (
+        <p role="alert" className="error">
+          {problem}
+        </p>
+      )}
       <div className="form-actions">
-        <button type="submit" className="primary">
+        <button type="submit" className="primary" disabled={actions.pending}>
           Save
         </button>
         <button type="button" onClick={onClose}>

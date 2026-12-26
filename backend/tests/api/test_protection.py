@@ -48,7 +48,7 @@ def test_enrich_is_refused_for_a_protected_entry(app_client: TestClient) -> None
 
 def test_a_deleted_entry_is_listed_and_restored(app_client: TestClient) -> None:
     entry = add_game(app_client, "Celeste", external_ids={"steam": "504230"})
-    assert app_client.delete(f"/api/entries/{entry['id']}").status_code == 204
+    assert app_client.delete(f"/api/entries/{entry['id']}").status_code == 200
 
     [deleted] = app_client.get("/api/deleted-entries").json()
 

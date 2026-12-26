@@ -12,6 +12,10 @@ A protected ENTRY is skipped as a whole by enrichment, the TMDB refresh, every i
 the bulk cover jobs: its WORK, SESSIONS, COPIES, want lines and covers stay as they are. Each
 writer counts it in its report under `SKIPPED`. Migration `0024` switched every ENTRY that
 existed then to True; new ENTRIES start with None.
+
+**A new ENTRY** (ADR-0027, stage 51): the import run or QUICK-ADD that creates an ENTRY, and
+its completion (metadata + cover), pass `new=True`. Only an explicit switch (True) protects
+it then: the MEDIUM's default starts to apply once that work is done. Nothing is stored.
 """
 
 import uuid
@@ -40,26 +44,29 @@ def load_defaults(db: Session) -> dict[Medium, bool]:
     return {medium: stored.get(medium, False) for medium in Medium}
 
 
-def effective(flag: bool | None, medium: Medium, defaults: Defaults) -> bool:
-    """The ENTRY's own switch, else its MEDIUM's default."""
-    return flag if flag is not None else defaults.get(medium, False)
+def effective(flag: bool | None, medium: Medium, defaults: Defaults, *, new: bool = False) -> bool:
+    """The ENTRY's own switch, else its MEDIUM's default. For a `new` ENTRY (being created or
+    completed by the run that made it) only the own switch counts (ADR-0027)."""
+    if flag is not None:
+        return flag
+    return False if new else defaults.get(medium, False)
 
 
-def is_protected(entry: Entry, defaults: Defaults) -> bool:
-    return effective(entry.protected, entry.work.medium, defaults)
+def is_protected(entry: Entry, defaults: Defaults, *, new: bool = False) -> bool:
+    return effective(entry.protected, entry.work.medium, defaults, new=new)
 
 
-def entry_is_protected(db: Session, entry_id: uuid.UUID) -> bool:
+def entry_is_protected(db: Session, entry_id: uuid.UUID, *, new: bool = False) -> bool:
     """One ENTRY's state, read fresh (a job checks it again inside its write)."""
     row = db.execute(
         select(Entry.protected, Work.medium).join(Work).where(Entry.id == entry_id)
     ).first()
-    return row is not None and effective(row[0], row[1], load_defaults(db))
+    return row is not None and effective(row[0], row[1], load_defaults(db), new=new)
 
 
-def work_is_protected(db: Session, work_id: uuid.UUID) -> bool:
+def work_is_protected(db: Session, work_id: uuid.UUID, *, new: bool = False) -> bool:
     entry_id = db.scalar(select(Entry.id).where(Entry.work_id == work_id))
-    return entry_id is not None and entry_is_protected(db, entry_id)
+    return entry_id is not None and entry_is_protected(db, entry_id, new=new)
 
 
 def _condition(defaults: Defaults) -> ColumnElement[bool]:

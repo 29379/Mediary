@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { makeSession } from './__fixtures__/entry.ts';
+import type { PreciseDate } from './dates.ts';
 import {
+  datesInOrder,
   draftFromSession,
   isDated,
   periodIsPickable,
@@ -102,5 +104,30 @@ describe('session draft', () => {
   it('orders sessions newest first', () => {
     const sessions = [makeSession({ id: 'a', sequence: 0 }), makeSession({ id: 'b', sequence: 1 })];
     expect(newestFirst(sessions).map((s) => s.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('datesInOrder (stage 51)', () => {
+  const draft = (
+    start: string | null,
+    startPrecision: PreciseDate['precision'],
+    finish: string | null,
+    finishPrecision: PreciseDate['precision'],
+  ) => ({
+    start: { date: start, precision: startPrecision },
+    finish: { date: finish, precision: finishPrecision },
+  });
+
+  it('refuses a finish before the start', () => {
+    expect(datesInOrder(draft('2026-03-10', 'day', '2026-03-09', 'day'))).toBe(false);
+    expect(datesInOrder(draft('2026-05-01', 'month', '2026-04-01', 'month'))).toBe(false);
+  });
+
+  it('compares at the coarser precision and lets unknown dates pass', () => {
+    expect(datesInOrder(draft('2026-12-01', 'month', '2026-01-01', 'year'))).toBe(true);
+    expect(datesInOrder(draft('2026-03-10', 'day', '2026-03-01', 'month'))).toBe(true);
+    expect(datesInOrder(draft('2026-03-10', 'day', null, 'unknown'))).toBe(true);
+    expect(datesInOrder(draft('2027-01-01', 'year', '2026-01-01', 'unknown'))).toBe(true);
+    expect(datesInOrder(draft('2026-03-10', 'day', '2026-03-10', 'day'))).toBe(true);
   });
 });

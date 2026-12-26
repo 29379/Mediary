@@ -175,7 +175,11 @@ def test_the_import_sweep_moves_hearts_and_keeps_backlog_ones(
         report = ImportReport(importer="test", dry_run=False)
         reconcile_favourites(db, report)
 
-    assert report.counts == {"period favourites moved": 1, "period favourites removed": 1}
+    assert report.counts == {
+        "period favourites moved": 1,
+        "period favourites removed": 1,
+        "empty yearly periods removed": 1,  # 2023 is left empty (stage 51)
+    }
     assert _titles(app_client, "2023") == []
     assert _titles(app_client, "2024") == ["Star"]
 
@@ -187,3 +191,56 @@ def test_the_import_sweep_moves_hearts_and_keeps_backlog_ones(
         row.status, row.period = Status.BACKLOG, None
         assert reconcile_period_favourites(db).removed == 0
     assert "Shelved" in _titles(app_client, "2024")
+
+
+def _three_played_two_hearts(client: TestClient) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A, B, C finished in 2023 with step 2: cap ceil(3 / 2) = 2, A and B ❤️ (2 / 2). Losing C
+    from 2023 shrinks the cap to 1, so the list goes over it. Returns (A, C)."""
+    assert set_caps(client, step=2).status_code == 200
+    a = finished_in(client, "A", "2023-03-01")
+    b = finished_in(client, "B", "2023-04-01")
+    c = finished_in(client, "C", "2023-05-01")
+    for entry in (a, b):
+        assert heart(client, entry["sessions"][0]["id"]).status_code == 200
+    return a, c
+
+
+def test_deleting_a_session_offers_the_trim_it_made_necessary(app_client: TestClient) -> None:
+    """Stage 51 (ADR-0027): the session delete names the PERIOD left over its cap."""
+    _, c = _three_played_two_hearts(app_client)
+    played = c["sessions"][0]["id"]
+    app_client.post(f"/api/entries/{c['id']}/sessions").raise_for_status()
+
+    result = app_client.delete(f"/api/sessions/{played}")
+
+    assert result.status_code == 200
+    [over] = result.json()["over_cap_periods"]
+    assert (over["period_name"], over["cap"], len(over["candidates"])) == ("2023", 1, 2)
+
+
+def test_deleting_an_entry_offers_the_trim_it_made_necessary(app_client: TestClient) -> None:
+    _, c = _three_played_two_hearts(app_client)
+
+    result = app_client.delete(f"/api/entries/{c['id']}")
+
+    assert result.status_code == 200
+    assert [p["period_name"] for p in result.json()["over_cap_periods"]] == ["2023"]
+
+
+def test_a_merge_offers_the_trim_it_made_necessary(app_client: TestClient) -> None:
+    a, c = _three_played_two_hearts(app_client)
+
+    result = app_client.post(f"/api/entries/{c['id']}/merge", json={"target_entry_id": a["id"]})
+
+    assert result.status_code == 200
+    assert [p["period_name"] for p in result.json()["over_cap_periods"]] == ["2023"]
+
+
+def test_a_delete_within_the_cap_offers_nothing(app_client: TestClient) -> None:
+    assert set_caps(app_client, step=1).status_code == 200
+    finished_in(app_client, "Kept", "2023-03-01")
+    gone = finished_in(app_client, "Gone", "2023-04-01")
+
+    result = app_client.delete(f"/api/entries/{gone['id']}")
+
+    assert result.json()["over_cap_periods"] == []

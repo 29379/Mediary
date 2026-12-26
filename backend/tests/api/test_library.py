@@ -274,10 +274,10 @@ def test_period_filter_keeps_the_backlog_unplaced_entries_and_scores(
         "backlog": ["No length", "Replay queued", "Waiting"],
         "finished": ["Both years", "Played 2023"],
     }
-    assert titles(p2022) == {
+    assert titles(p2022) == {  # the replay's 2022 SESSION is Finished (ADR-0027)
         "in_progress": ["Untidied"],
-        "backlog": ["No length", "Replay queued", "Waiting"],
-        "finished": ["Both years"],
+        "backlog": ["No length", "Waiting"],
+        "finished": ["Both years", "Replay queued"],
         "dropped": ["Played 2022"],
     }
 
@@ -348,3 +348,70 @@ def test_a_heart_counts_only_in_its_own_period_view(
     assert group_of(None) == "period_favourites"
     assert group_of(p2025) == "period_favourites"
     assert group_of(p2026) == "finished"
+
+
+def test_a_period_row_shows_that_periods_session(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """The owner's Lego Batman (stage 51, ADR-0027): Finished in Childhood, Dropped in 2026. A
+    PERIOD view groups, rates and edits the row by that PERIOD's SESSION; All periods by the
+    latest."""
+    with sessions.begin() as db:
+        childhood, y2026 = Period(name="Childhood"), Period(name="2026")
+        db.add_all([childhood, y2026])
+        db.flush()
+        p_child, p2026 = str(childhood.id), str(y2026.id)
+    game = add_game(app_client, "Lego Batman")
+    first = game["sessions"][0]["id"]
+    app_client.patch(
+        f"/api/sessions/{first}",
+        json={"status": "finished", "period_id": p_child, "quality": 4, "enjoyment": 5},
+    ).raise_for_status()
+    added = app_client.post(f"/api/entries/{game['id']}/sessions").json()["sessions"]
+    [second] = [s for s in added if s["id"] != first]
+    app_client.patch(
+        f"/api/sessions/{second['id']}",
+        json={"status": "dropped", "period_id": p2026, "quality": 2},
+    ).raise_for_status()
+
+    def row(period: str | None) -> tuple[str, dict[str, object]]:
+        params = {"medium": "game"} | ({} if period is None else {"period": period})
+        groups = app_client.get("/api/library", params=params).json()["groups"]
+        [(key, item)] = [(g["key"], i) for g in groups for i in g["items"]]
+        return key, item
+
+    key, item = row(p_child)
+    assert key == "finished"
+    assert (item["status"], item["quality"], item["enjoyment"]) == ("finished", 4, 5)
+    assert item["session_id"] == item["rated_session_id"] == first
+    for period in (p2026, None):
+        key, item = row(period)
+        assert key == "dropped"
+        assert (item["status"], item["quality"], item["enjoyment"]) == ("dropped", 2, None)
+        assert item["session_id"] == item["rated_session_id"] == second["id"]
+
+
+def test_a_row_with_no_rated_session_in_the_period_shows_no_ratings(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """In one PERIOD, ratings from another PERIOD's SESSION don't show; a rating edit goes to
+    the shown SESSION."""
+    with sessions.begin() as db:
+        y2025, y2026 = Period(name="2025"), Period(name="2026")
+        db.add_all([y2025, y2026])
+        db.flush()
+        p2025, p2026 = str(y2025.id), str(y2026.id)
+    game = add_game(app_client, "Replayed")
+    first = game["sessions"][0]["id"]
+    _play(app_client, first, p2025, "finished")
+    added = app_client.post(f"/api/entries/{game['id']}/sessions").json()["sessions"]
+    [second] = [s for s in added if s["id"] != first]
+    app_client.patch(
+        f"/api/sessions/{second['id']}",
+        json={"status": "finished", "period_id": p2026, "quality": 3},
+    ).raise_for_status()
+
+    body = app_client.get("/api/library", params={"medium": "game", "period": p2025}).json()
+    [item] = [i for g in body["groups"] for i in g["items"]]
+    assert item["quality"] is None
+    assert item["session_id"] == item["rated_session_id"] == first

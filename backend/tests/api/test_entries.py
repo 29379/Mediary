@@ -104,7 +104,7 @@ def test_update_entry_priority_tags(app_client: TestClient) -> None:
 
 def test_delete_entry(app_client: TestClient) -> None:
     entry = add_game(app_client, "Gone", external_ids={"steam": "1"})
-    assert app_client.delete(f"/api/entries/{entry['id']}").status_code == 204
+    assert app_client.delete(f"/api/entries/{entry['id']}").status_code == 200
     assert app_client.get(f"/api/entries/{entry['id']}").status_code == 404
     add_game(app_client, "Gone again", external_ids={"steam": "1"})  # the id is free again
 

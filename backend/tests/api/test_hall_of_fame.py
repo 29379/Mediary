@@ -6,8 +6,9 @@ from typing import Any
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
-from mediary.hall_of_fame.models import AllTimeItem
+from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.library.models import Entry
+from mediary.library.rules import yearly_period
 from tests.api.test_entries import add_game, library_titles
 
 
@@ -253,3 +254,47 @@ def test_an_old_fixed_period_cap_is_ignored(
         db.add(AppSetting(key="preferences", value=value))
     caps = app_client.get("/api/settings").json()["hof_caps"]["game"]
     assert caps == {"all_time": 5, "period_step": 4, "period_min": 1, "period_max": 10}
+
+
+def test_a_favourite_only_names_its_sessions_own_period(app_client: TestClient) -> None:
+    """Stage 51: a `period_id` other than the session's PERIOD is refused (ADR-0025)."""
+    entry = finished_in_2024(app_client, "Only 2024")
+    finished_in_2024(app_client, "Other")
+    session_id = entry["sessions"][0]["id"]
+    other = add_game(app_client, "In 2025")
+    app_client.patch(
+        f"/api/sessions/{other['sessions'][0]['id']}",
+        json={"status": "finished", "finish_date": "2025-03-01"},
+    )
+    periods = {p["name"]: p["id"] for p in app_client.get("/api/periods").json()}
+
+    wrong = app_client.post(
+        "/api/hall-of-fame/period-favourites",
+        json={"session_id": session_id, "period_id": periods["2025"]},
+    )
+    assert wrong.status_code == 422
+    right = app_client.post(
+        "/api/hall-of-fame/period-favourites",
+        json={"session_id": session_id, "period_id": periods["2024"]},
+    )
+    assert right.status_code == 200
+
+
+def test_removing_the_heart_that_held_a_year_prunes_it(
+    app_client: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """Stage 51: a yearly PERIOD kept only by a ❤️ (an imported Backlog row's) goes with it."""
+    entry = add_game(app_client, "Imported backlog heart")
+    session_id = uuid.UUID(entry["sessions"][0]["id"])
+    with sessions.begin() as db:
+        period = yearly_period(2019)
+        db.add(period)
+        db.flush()
+        db.add(PeriodFavourite(period=period, medium="game", session_id=session_id, position=0))
+        period_id = str(period.id)
+    assert "2019" in {p["name"] for p in app_client.get("/api/periods").json()}
+
+    gone = app_client.delete(f"/api/hall-of-fame/period-favourites/{period_id}/{session_id}")
+
+    assert gone.status_code == 200
+    assert "2019" not in {p["name"] for p in app_client.get("/api/periods").json()}

@@ -57,6 +57,8 @@ def backup_database(data_dir: Path, keep: int, now: datetime | None = None) -> S
         closing(sqlite3.connect(partial)) as copy,
     ):
         source.backup(copy)
+        # The live database runs in WAL (ADR-0027); a snapshot stays one standalone file.
+        copy.execute("PRAGMA journal_mode=DELETE")
     problem = integrity_problem(partial)
     if problem is not None:
         corrupt = target.with_name(target.name.removesuffix(BACKUP_FILES.suffix) + CORRUPT_SUFFIX)

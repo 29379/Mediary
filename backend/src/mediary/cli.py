@@ -83,9 +83,6 @@ def _seed(_: argparse.Namespace) -> None:
 
 
 def _print_report(report: ImportReport) -> None:
-    # A redirected Windows console may not encode 🏆 / ❤️; never crash on output.
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(errors="replace")
     print(report.summary())
     for name, count in report.counts.items():
         print(f"  {name}: {count}")
@@ -347,8 +344,6 @@ def _sources(medium: Medium, http: HttpClient, keys: ApiKeys) -> list[MetadataSo
 
 
 def _meta_search(args: argparse.Namespace) -> None:
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(errors="replace")
     settings = load_settings()
     with create_http_client(settings.data_dir) as http:
         for source in _sources(Medium(args.medium), http, settings.keys):
@@ -472,6 +467,15 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def safe_console() -> None:
+    """A redirected or non-UTF-8 Windows console (cp1252) can't encode 🏆, ❤️ or →: replace
+    such characters instead of crashing, for every command and `--help` (stage 51)."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> None:
+    safe_console()
     args = build_parser().parse_args(argv)
     args.handler(args)

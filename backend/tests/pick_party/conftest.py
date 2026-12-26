@@ -72,7 +72,8 @@ def party_client(
     runtime.fetcher = fetcher
     runtime.listener = FakeListener(runtime)  # type: ignore[assignment]
     monkeypatch.setattr(
-        "mediary.api.pick_party.run_complete_entry", lambda *_: {"enrichment": {}, "cover": None}
+        "mediary.api.pick_party.run_complete_entry",
+        lambda *_, **__: {"enrichment": {}, "cover": None},
     )
     return app_client
 

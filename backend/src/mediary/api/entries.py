@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -483,14 +483,26 @@ def update_entry(entry_id: uuid.UUID, body: EntryPatch, db: Db) -> EntryOut:
     return entry_out(db, entry_id)
 
 
-@router.delete("/{entry_id}", status_code=204)
-def delete_entry(entry_id: uuid.UUID, db: Db) -> Response:
+def _session_periods(entry: Entry) -> set[uuid.UUID]:
+    """The PERIODS the ENTRY's SESSIONS are in: where its loss can shrink a ❤️ cap."""
+    return {session.period_id for session in entry.sessions if session.period_id is not None}
+
+
+class DeleteEntryOut(BaseModel):
+    # Stage 51 (ADR-0027): the PERIODS whose ❤️ list the delete left over its cap (their cap
+    # shrank); the entry page offers a trim before it leaves.
+    over_cap_periods: list[OverCapPeriodOut] = []
+
+
+@router.delete("/{entry_id}")
+def delete_entry(entry_id: uuid.UUID, db: Db) -> DeleteEntryOut:
     """The owner's delete. It is recorded as a DELETED ENTRY first (stage 48), so no importer
-    brings it back until it is restored."""
+    brings it back until it is restored. Answers the ❤️ lists left over their cap."""
     entry = _entry(db, entry_id)
+    medium, periods = entry.work.medium, _session_periods(entry)
     deletions.record_deletion(db, entry)
     service.delete_entry(db, entry)
-    return Response(status_code=204)
+    return DeleteEntryOut(over_cap_periods=over_cap_periods(db, medium, periods))
 
 
 class MergeIn(BaseModel):
@@ -501,6 +513,8 @@ class MergeOut(BaseModel):
     entry: EntryOut  # the kept entry, after the merge
     moved: dict[str, int]  # what moved, e.g. {"sessions": 2, "copies": 1}
     kept: list[str]  # the kept entry's own values that won, e.g. "steam ID 292030"
+    # Stage 51: ❤️ lists the merge left over their cap (two entries' sessions became one's).
+    over_cap_periods: list[OverCapPeriodOut] = []
 
 
 @router.post("/{entry_id}/merge", responses={422: {"description": "not mergeable"}})
@@ -508,11 +522,15 @@ def merge_entry(entry_id: uuid.UUID, body: MergeIn, db: Db) -> MergeOut:
     """Merge this ENTRY (a duplicate) into `target_entry_id` and delete it with its WORK (K.10).
     Sessions, copies, IDs, covers, 🏆, tier-list tiles and side-dataset links move over."""
     source, target = _entry(db, entry_id), _entry(db, body.target_entry_id)
+    medium, periods = target.work.medium, _session_periods(source) | _session_periods(target)
     try:
         report = merge_entries(db, source, target)
     except MergeError as error:
         raise HTTPException(422, str(error)) from error
-    return MergeOut(entry=entry_out(db, target.id), moved=report.moved, kept=report.kept)
+    over = over_cap_periods(db, medium, periods)
+    return MergeOut(
+        entry=entry_out(db, target.id), moved=report.moved, kept=report.kept, over_cap_periods=over
+    )
 
 
 @router.post(
@@ -573,15 +591,18 @@ def update_session(session_id: uuid.UUID, body: SessionIn, db: Db) -> SessionUpd
 
 
 @session_router.delete("/{session_id}", responses={409: {"description": "the last session"}})
-def delete_session(session_id: uuid.UUID, db: Db) -> EntryOut:
-    """Delete a session; an entry's last session cannot be deleted (409)."""
+def delete_session(session_id: uuid.UUID, db: Db) -> SessionUpdateOut:
+    """Delete a session; an entry's last session cannot be deleted (409). Answers the ❤️ list
+    of its PERIOD when the loss left it over its cap (stage 51)."""
     session = _session(db, session_id)
-    entry_id = session.entry_id
+    entry_id, medium, period_id = session.entry_id, session.entry.work.medium, session.period_id
     try:
         service.delete_session(db, session)
     except service.LastSessionError as error:
         raise HTTPException(409, str(error)) from error
-    return entry_out(db, entry_id)
+    over = over_cap_periods(db, medium, [] if period_id is None else [period_id])
+    out = entry_out(db, entry_id)
+    return SessionUpdateOut.model_validate({**out.model_dump(), "over_cap_periods": over})
 
 
 # --- Copies ----------------------------------------------------------------------------------

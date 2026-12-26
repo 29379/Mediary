@@ -25,6 +25,7 @@ import {
   refreshLibraryData,
 } from '../../shared/api/queryKeys.ts';
 import { hofConflict, type HofTarget } from './hof.ts';
+import { useOfferTrims } from './overCapTrims.ts';
 
 export function entryKey(entryId: string): readonly unknown[] {
   return [ENTRY_KEY, entryId];
@@ -95,11 +96,14 @@ export function useEntryWrite(entryId: string) {
 export function useDeleteEntry(entry: EntryOut) {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const offerTrims = useOfferTrims();
   const medium = entry.work.medium;
   return useMutation({
     mutationFn: () =>
       apiRequest('delete', '/api/entries/{entry_id}', { params: { entry_id: entry.id } }),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
+      // A ❤️ list the delete left over its cap: the trim stays open in the library (stage 51).
+      offerTrims(medium, result.over_cap_periods);
       client.removeQueries({ queryKey: [...entryKey(entry.id)] });
       await navigate(`/library/${medium}`);
       await refreshLibraryData(client, [
@@ -117,6 +121,7 @@ export function useDeleteEntry(entry: EntryOut) {
 export function useMergeEntry(entry: EntryOut) {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const offerTrims = useOfferTrims();
   return useMutation({
     mutationFn: (targetId: string) =>
       apiRequest('post', '/api/entries/{entry_id}/merge', {
@@ -124,6 +129,7 @@ export function useMergeEntry(entry: EntryOut) {
         body: { target_entry_id: targetId },
       }),
     onSuccess: async (result) => {
+      offerTrims(result.entry.work.medium, result.over_cap_periods); // stage 51
       client.removeQueries({ queryKey: [...entryKey(entry.id)] });
       client.setQueryData(entryKey(result.entry.id), result.entry);
       await navigate(`/entries/${result.entry.id}`);

@@ -143,7 +143,7 @@ def test_deleting_an_entry_drops_its_lines_and_merge_moves_them(app_client: Test
     assert lines_of(merged["entry"]) == [("PS5", "physical"), ("Steam", "digital")]
     assert merged["moved"]["want lines"] == 1
 
-    assert app_client.delete(f"/api/entries/{kept}").status_code == 204
+    assert app_client.delete(f"/api/entries/{kept}").status_code == 200
     assert app_client.get("/api/wanted").json() == []
     assert app_client.delete(f"/api/platforms/{steam}").status_code == 204  # no longer in use
 

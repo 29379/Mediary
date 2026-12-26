@@ -95,7 +95,7 @@ function capitalise(text: string): string {
 
 /** The list is OVER CAP (from an import): remove enough items, then the add is tried again.
  * A trim-only prompt (a session edit left the list over its cap, stage 49) adds nothing after. */
-function TrimDialog({
+export function TrimDialog({
   prompt,
   medium,
   pending,

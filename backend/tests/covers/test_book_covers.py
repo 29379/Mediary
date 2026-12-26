@@ -162,7 +162,7 @@ def test_a_manual_book_keeps_author_pages_and_year_and_scores_pages_as_hours(
 ) -> None:
     """AC4 + AC3: a book typed by hand (no search hit) with author / pages / year; 400 pages
     are 10 estimated hours with the default 40 pages / h."""
-    monkeypatch.setattr(quick_add, "run_complete_entry", lambda *_: {"enrichment": {}})
+    monkeypatch.setattr(quick_add, "run_complete_entry", lambda *_, **__: {"enrichment": {}})
     body = {
         "medium": "book",
         "title": "A Self-Published Novel",

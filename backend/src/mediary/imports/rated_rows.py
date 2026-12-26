@@ -179,6 +179,9 @@ class LibraryRows:
             self._index(entry)
         self.periods = list(db.scalars(select(Period)))
         self.new_entries: list[NewEntry] = []
+        # The ENTRIES this run created: their MEDIUM's protected default doesn't apply to the
+        # run that makes them (ADR-0027), so their own rows are written.
+        self.created_ids: set[uuid.UUID] = set()
         # PROTECTED entries and DELETED ENTRIES (stage 48, ADR-0023).
         self.defaults = protection.load_defaults(db)
         self.deleted = Deletions.load(db)
@@ -209,8 +212,9 @@ class LibraryRows:
     # --- finding the ENTRY --------------------------------------------------------------
 
     def protected(self, entry: Entry) -> bool:
-        """A PROTECTED entry (stage 48): the row is skipped and counted, the entry untouched."""
-        if protection.is_protected(entry, self.defaults):
+        """A PROTECTED entry (stage 48): the row is skipped and counted, the entry untouched.
+        An ENTRY this run created counts as new (only its own switch protects it, ADR-0027)."""
+        if protection.is_protected(entry, self.defaults, new=entry.id in self.created_ids):
             self.report.count(protection.SKIPPED)
             return True
         return False
@@ -380,6 +384,7 @@ class LibraryRows:
         self.db.add(entry)
         self.db.flush()
         self.entries[work.id] = entry
+        self.created_ids.add(entry.id)
         for source, value in ids.items():
             self.id_index[(source, value)] = work.id
         self._index(entry)
@@ -560,6 +565,8 @@ def complete_with_sources(
         length = length_source(medium, http)
 
         def complete(new: NewEntry) -> Mapping[str, Any]:
-            return complete_entry(sessions, sources, length, pipeline, new.work_id, new.entry_id)
+            return complete_entry(
+                sessions, sources, length, pipeline, new.work_id, new.entry_id, new=True
+            )
 
         complete_new_entries(report, new_entries, complete, progress)

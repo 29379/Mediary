@@ -175,6 +175,54 @@ def test_new_entries_start_unprotected_and_the_medium_default_applies(
     assert score_count(seeded) > 0
 
 
+@pytest.mark.parametrize("name", RATED)
+def test_a_rated_row_import_writes_the_entries_it_creates_under_the_medium_default(
+    name: str, seeded: sessionmaker[Session], tmp_path: Path
+) -> None:
+    """Stage 51 (ADR-0027): with the MEDIUM's default on, the run that creates an ENTRY still
+    writes its rows; the default holds from the next run on."""
+    medium = {"letterboxd": Medium.FILM, "filmweb": Medium.FILM, "rym": Medium.ALBUM}
+    with seeded.begin() as db:
+        defaults = dict.fromkeys(Medium, True) if name == "generic_csv" else {medium[name]: True}
+        save_preferences(db, Preferences(protected_by_default=defaults))
+    run = RATED[name](tmp_path)
+
+    first = run(seeded)
+
+    assert score_count(seeded) > 0
+    assert SKIPPED not in first.counts
+    drop_scores(seeded)
+    again = run(seeded)  # no longer new: the default protects them now
+    assert again.counts[SKIPPED] > 0
+    assert score_count(seeded) == 0
+
+
+def test_completing_a_new_entry_ignores_the_medium_default(
+    sessions: sessionmaker[Session],
+) -> None:
+    """Stage 51: QUICK-ADD's and an import's completion (`new=True`) fetch metadata and a cover
+    under the MEDIUM's default; an ENTRY's own switch still stops it."""
+    work_id = add_work(sessions, "Super Mario Odyssey", 2017, ids={"steam": "494420"})
+    with sessions() as db:
+        entry_id: uuid.UUID = db.scalars(text("SELECT id FROM entries")).one()
+        entry_id = uuid.UUID(str(entry_id)) if not isinstance(entry_id, uuid.UUID) else entry_id
+    with sessions.begin() as db:
+        save_preferences(db, Preferences(protected_by_default={Medium.GAME: True}))
+    steam, hltb = sources()
+    pipeline = FakePipeline()
+
+    held = complete_entry(sessions, [steam], hltb, pipeline, work_id, entry_id)  # type: ignore[arg-type]
+    assert held["protected"] is True
+    done = complete_entry(sessions, [steam], hltb, pipeline, work_id, entry_id, new=True)  # type: ignore[arg-type]
+    assert "protected" not in done
+    assert pipeline.fetched == [entry_id]
+    assert done["enrichment"]["skipped"] == 0
+
+    set_protected(sessions, True)  # the ENTRY's own switch wins even for a new ENTRY
+    blocked = complete_entry(sessions, [steam], hltb, pipeline, work_id, entry_id, new=True)  # type: ignore[arg-type]
+    assert blocked["protected"] is True
+
+
 # --- Steam owned games (audit row 7) -----------------------------------------------------------
 
 

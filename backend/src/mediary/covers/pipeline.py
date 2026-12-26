@@ -173,8 +173,12 @@ class CoverPipeline:
         ]
         return views, warnings
 
-    def fetch(self, entry_id: uuid.UUID, url: str | None = None) -> FetchResult:
-        """Fetch a new cover (the first untried candidate), or the candidate with `url`."""
+    def fetch(
+        self, entry_id: uuid.UUID, url: str | None = None, *, new: bool = False
+    ) -> FetchResult:
+        """Fetch a new cover (the first untried candidate), or the candidate with `url`. `new`:
+        the ENTRY was just created, so an ID a SOURCE resolves is stored unless the ENTRY's own
+        switch protects it (ADR-0027)."""
         try:
             with self.sessions() as db:
                 entry = snapshot(db, entry_id)
@@ -187,7 +191,7 @@ class CoverPipeline:
         warnings: list[str] = []
         seen: set[str] = set()
         for source in self.sources.get(entry.medium, ()):
-            entry = self._resolve(entry, source, warnings)
+            entry = self._resolve(entry, source, warnings, new=new)
             for candidate in source_candidates(entry.external_ids, source, warnings):
                 if candidate.url in seen or candidate.url in entry.tried_urls:
                     continue
@@ -224,7 +228,12 @@ class CoverPipeline:
         return FetchResult(entry.entry_id, FetchStatus.FETCHED, message, cover, tuple(warnings))
 
     def _resolve(
-        self, entry: EntrySnapshot, source: MetadataSource, warnings: list[str]
+        self,
+        entry: EntrySnapshot,
+        source: MetadataSource,
+        warnings: list[str],
+        *,
+        new: bool = False,
     ) -> EntrySnapshot:
         """`entry` with the SOURCE's ID found by title + year when it has none and the SOURCE
         can `resolve` (SteamGridDB). On an ENTRY's WORK the ID is stored too, unless another
@@ -240,11 +249,16 @@ class CoverPipeline:
             return entry
         if found is None:
             return entry
-        if entry.work_id is not None and not self._store_id(entry.work_id, name, found, warnings):
+        stored = entry.work_id is None or self._store_id(
+            entry.work_id, name, found, warnings, new=new
+        )
+        if not stored:
             return entry
         return replace(entry, external_ids={**entry.external_ids, name: found})
 
-    def _store_id(self, work_id: uuid.UUID, source: str, value: str, warnings: list[str]) -> bool:
+    def _store_id(
+        self, work_id: uuid.UUID, source: str, value: str, warnings: list[str], *, new: bool = False
+    ) -> bool:
         with self.sessions.begin() as db:
             owner = db.scalar(
                 select(WorkExternalId.work_id).where(
@@ -258,7 +272,7 @@ class CoverPipeline:
             work = db.get(Work, work_id)
             if work is None or not locks.may_add_id(work, source):
                 return False
-            if protection.work_is_protected(db, work_id):
+            if protection.work_is_protected(db, work_id, new=new):
                 return True  # PROTECTED (stage 48): used for this fetch, never stored
             work.external_ids.append(WorkExternalId(source=source, value=value))
         return True

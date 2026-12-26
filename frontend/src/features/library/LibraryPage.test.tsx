@@ -336,7 +336,7 @@ describe('LibraryPage', () => {
       }),
       expect.objectContaining({
         method: 'PATCH',
-        path: '/api/sessions/s-new',
+        path: `/api/sessions/${SILENT_HILL.session_id}`, // the row's own session (ADR-0027)
         body: { status: 'finished', confirm_split: false },
       }),
     ]);

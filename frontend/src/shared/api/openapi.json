@@ -2165,7 +2165,7 @@
           "entries"
         ],
         "summary": "Delete Entry",
-        "description": "The owner's delete. It is recorded as a DELETED ENTRY first (stage 48), so no importer\nbrings it back until it is restored.",
+        "description": "The owner's delete. It is recorded as a DELETED ENTRY first (stage 48), so no importer\nbrings it back until it is restored. Answers the ❤️ lists left over their cap.",
         "operationId": "delete_entry_api_entries__entry_id__delete",
         "parameters": [
           {
@@ -2180,8 +2180,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteEntryOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -2603,7 +2610,7 @@
           "entries"
         ],
         "summary": "Delete Session",
-        "description": "Delete a session; an entry's last session cannot be deleted (409).",
+        "description": "Delete a session; an entry's last session cannot be deleted (409). Answers the ❤️ list\nof its PERIOD when the loss left it over its cap (stage 51).",
         "operationId": "delete_session_api_sessions__session_id__delete",
         "parameters": [
           {
@@ -2623,7 +2630,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EntryOut"
+                  "$ref": "#/components/schemas/SessionUpdateOut"
                 }
               }
             }
@@ -8738,6 +8745,20 @@
         ],
         "title": "DefaultIn"
       },
+      "DeleteEntryOut": {
+        "properties": {
+          "over_cap_periods": {
+            "items": {
+              "$ref": "#/components/schemas/OverCapPeriodOut"
+            },
+            "type": "array",
+            "title": "Over Cap Periods",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "DeleteEntryOut"
+      },
       "DeletedEntryOut": {
         "properties": {
           "id": {
@@ -10833,6 +10854,16 @@
             ],
             "title": "Sections"
           },
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "rated_session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Rated Session Id"
+          },
           "progress": {
             "anyOf": [
               {
@@ -10943,6 +10974,8 @@
           "creators",
           "parts",
           "sections",
+          "session_id",
+          "rated_session_id",
           "progress",
           "status",
           "quality",
@@ -11085,6 +11118,14 @@
             },
             "type": "array",
             "title": "Kept"
+          },
+          "over_cap_periods": {
+            "items": {
+              "$ref": "#/components/schemas/OverCapPeriodOut"
+            },
+            "type": "array",
+            "title": "Over Cap Periods",
+            "default": []
           }
         },
         "type": "object",

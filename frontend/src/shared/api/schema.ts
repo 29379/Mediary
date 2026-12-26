@@ -812,7 +812,7 @@ export interface paths {
     /**
      * Delete Entry
      * @description The owner's delete. It is recorded as a DELETED ENTRY first (stage 48), so no importer
-     *     brings it back until it is restored.
+     *     brings it back until it is restored. Answers the ❤️ lists left over their cap.
      */
     delete: operations['delete_entry_api_entries__entry_id__delete'];
     options?: never;
@@ -952,7 +952,8 @@ export interface paths {
     post?: never;
     /**
      * Delete Session
-     * @description Delete a session; an entry's last session cannot be deleted (409).
+     * @description Delete a session; an entry's last session cannot be deleted (409). Answers the ❤️ list
+     *     of its PERIOD when the loss left it over its cap (stage 51).
      */
     delete: operations['delete_session_api_sessions__session_id__delete'];
     options?: never;
@@ -2969,6 +2970,14 @@ export interface components {
        */
       policy_id: string;
     };
+    /** DeleteEntryOut */
+    DeleteEntryOut: {
+      /**
+       * Over Cap Periods
+       * @default []
+       */
+      over_cap_periods: components['schemas']['OverCapPeriodOut'][];
+    };
     /** DeletedEntryOut */
     DeletedEntryOut: {
       /**
@@ -3668,6 +3677,16 @@ export interface components {
       parts: number | null;
       /** Sections */
       sections: number | null;
+      /**
+       * Session Id
+       * Format: uuid
+       */
+      session_id: string;
+      /**
+       * Rated Session Id
+       * Format: uuid
+       */
+      rated_session_id: string;
       /** Progress */
       progress: number | null;
       status: components['schemas']['Status'];
@@ -3742,6 +3761,11 @@ export interface components {
       };
       /** Kept */
       kept: string[];
+      /**
+       * Over Cap Periods
+       * @default []
+       */
+      over_cap_periods: components['schemas']['OverCapPeriodOut'][];
     };
     /** OfferIn */
     OfferIn: {
@@ -7244,11 +7268,13 @@ export interface operations {
     requestBody?: never;
     responses: {
       /** @description Successful Response */
-      204: {
+      200: {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['DeleteEntryOut'];
+        };
       };
       /** @description Validation Error */
       422: {
@@ -7558,7 +7584,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['EntryOut'];
+          'application/json': components['schemas']['SessionUpdateOut'];
         };
       };
       /** @description the last session */

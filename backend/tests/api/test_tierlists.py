@@ -134,7 +134,7 @@ def test_place_and_move_persist(app_client: TestClient) -> None:
     assert [(t["label"], t["position"]) for t in renamed["tiers"]][-2:] == [("Top", 4), ("New", 5)]
 
     # deleting the entry takes it off the list
-    assert app_client.delete(f"/api/entries/{games['Hades']}").status_code == 204
+    assert app_client.delete(f"/api/entries/{games['Hades']}").status_code == 200
     assert app_client.get(f"{BASE}/{list_id}").json()["placements"] == []
 
 

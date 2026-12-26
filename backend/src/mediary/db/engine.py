@@ -19,19 +19,29 @@ def database_url(data_dir: Path) -> str:
     return f"sqlite:///{(data_dir / DB_FILE_NAME).as_posix()}"
 
 
-def _enable_foreign_keys(dbapi_connection: Any, _: Any) -> None:
+# How long a connection waits for another one's write lock before failing (ADR-0027): a UI
+# write waits for a background job's transaction instead of failing at Python's default 5 s.
+BUSY_TIMEOUT_MS = 30_000
+
+
+def _configure_connection(dbapi_connection: Any, _: Any) -> None:
+    """Foreign keys on, WAL (readers and a writer overlap) and the busy timeout (ADR-0027).
+    An in-memory database answers `memory` to the WAL request, which is fine."""
     if isinstance(dbapi_connection, SQLiteConnection):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+        cursor.execute("PRAGMA journal_mode=WAL")
         cursor.close()
 
 
 def create_db_engine(url: str) -> Engine:
-    """An engine with SQLite foreign keys on. Creates the database folder when needed."""
+    """An engine with SQLite foreign keys, WAL and a busy timeout on. Creates the database
+    folder when needed."""
     if url.startswith("sqlite:///") and url != "sqlite:///:memory:":
         Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(url)
-    event.listen(engine, "connect", _enable_foreign_keys)
+    event.listen(engine, "connect", _configure_connection)
     return engine
 
 

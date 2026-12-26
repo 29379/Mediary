@@ -84,7 +84,8 @@ class AllTimeIn(BaseModel):
 
 class FavouriteIn(BaseModel):
     session_id: uuid.UUID
-    period_id: uuid.UUID | None = None  # default: the session's PERIOD
+    # The session's own PERIOD; another one is refused (422, stage 51). May be left out.
+    period_id: uuid.UUID | None = None
     replace_session_id: uuid.UUID | None = None  # remove this one first (the list is full)
 
 
@@ -269,10 +270,12 @@ def add_favourite(body: FavouriteIn, db: Db) -> HofOut:
         session = library.get_session(db, body.session_id)
     except library.NotFoundError as error:
         raise HTTPException(404, str(error)) from error
-    period_id = body.period_id or session.period_id
-    period = None if period_id is None else db.get(Period, period_id)
+    if body.period_id is not None and body.period_id != session.period_id:
+        # A ❤️ names its SESSION's PERIOD (ADR-0025); another one would be moved or dropped.
+        raise HTTPException(422, "a session can only be a favourite in its own period")
+    period = None if session.period_id is None else db.get(Period, session.period_id)
     if period is None:
-        raise HTTPException(422, "the session has no period: set one or pass period_id")
+        raise HTTPException(422, "the session has no period: set one first")
     medium = session.entry.work.medium
     cap, played = _period_cap(db, medium, period.id)
     try:
@@ -293,6 +296,7 @@ def remove_favourite(period_id: uuid.UUID, session_id: uuid.UUID, db: Db) -> Hof
         service.remove_favourite(db, medium, period_id, session_id)
     except (library.NotFoundError, service.NotInListError) as error:
         raise HTTPException(404, str(error)) from error
+    library.prune_empty_yearly_periods(db)  # the ❤️ may have been all that kept a year
     return hof_out(db, medium)
 
 
@@ -304,4 +308,5 @@ def trim_period(period_id: uuid.UUID, body: TrimPeriodIn, db: Db) -> HofOut:
         service.trim_period(db, body.medium, period_id, body.session_ids, cap)
     except (service.NotInListError, service.TrimError) as error:
         raise HTTPException(422, str(error)) from error
+    library.prune_empty_yearly_periods(db)  # the ❤️ may have been all that kept a year
     return hof_out(db, body.medium)

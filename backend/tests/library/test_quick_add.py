@@ -56,7 +56,9 @@ class FakePipeline:
     def __init__(self) -> None:
         self.fetched: list[uuid.UUID] = []
 
-    def fetch(self, entry_id: uuid.UUID, url: str | None = None) -> FetchResult:
+    def fetch(
+        self, entry_id: uuid.UUID, url: str | None = None, *, new: bool = False
+    ) -> FetchResult:
         self.fetched.append(entry_id)
         return FetchResult(entry_id, FetchStatus.FETCHED, "new cover from steam (header)")
 
@@ -192,7 +194,7 @@ def test_complete_entry_searches_a_manual_entry(sessions: sessionmaker[Session])
 # --- API ---------------------------------------------------------------------------------
 
 
-def fake_completion(*_: Any) -> dict[str, Any]:
+def fake_completion(*_: Any, **__: Any) -> dict[str, Any]:
     return {"enrichment": {"updated": 1}, "cover": {"status": "fetched"}}
 
 

@@ -8,7 +8,7 @@ adds only images the entry doesn't have yet and never overrides a cover chosen f
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 
 from sqlalchemy import select
@@ -21,7 +21,7 @@ from mediary.imports.report import ImportReport
 from mediary.imports.spreadsheet.mapper import GameRow, SpreadsheetSpec
 from mediary.imports.spreadsheet.reader import open_workbook
 from mediary.library import protection
-from mediary.library.models import EntrySession
+from mediary.library.models import Entry, EntrySession
 
 SOURCE = "spreadsheet"
 
@@ -34,9 +34,12 @@ def import_covers(
     links: Mapping[str, EntrySession],
     report: ImportReport,
     store: CoverStore | None,
+    *,
+    new_entries: Collection[Entry] = (),
 ) -> None:
     """Link every anchored picture to its row's ENTRY. With no store (a dry run) the mapping is
-    only counted; nothing is written."""
+    only counted; nothing is written. `new_entries` (created by this run) only follow their own
+    protection switch, not the MEDIUM's default (ADR-0027)."""
     row_keys = {(row.sheet, row.row): row.source_key for row in rows}
     defaults = protection.load_defaults(db)
     covers: dict[object, list[Cover]] = defaultdict(list)
@@ -57,7 +60,8 @@ def import_covers(
                     continue
                 linked += 1
                 entry = session.entry
-                if protection.is_protected(entry, defaults):  # PROTECTED (stage 48)
+                fresh = entry in new_entries
+                if protection.is_protected(entry, defaults, new=fresh):  # PROTECTED (stage 48)
                     report.count(f"covers {protection.SKIPPED}")
                     continue
                 if store is None:

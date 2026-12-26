@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { fakeApi, type FakeCall } from '../../shared/api/__fixtures__/fakeApi.ts';
 import {
@@ -14,16 +14,19 @@ import {
 } from './__fixtures__/entry.ts';
 import { makeItem } from '../library/__fixtures__/library.ts';
 import { EntryPage } from './EntryPage.tsx';
+import { OverCapTrimsProvider } from './OverCapTrimsProvider.tsx';
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/entries/e-1']}>
-        <Routes>
-          <Route path="/entries/:entryId" element={<EntryPage />} />
-          <Route path="/library/:medium" element={<p>Library page</p>} />
-        </Routes>
+        <OverCapTrimsProvider>
+          <Routes>
+            <Route path="/entries/:entryId" element={<EntryPage />} />
+            <Route path="/library/:medium" element={<p>Library page</p>} />
+          </Routes>
+        </OverCapTrimsProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -267,7 +270,7 @@ describe('EntryPage', () => {
 
   it('deletes the entry after confirming, then goes to the library', async () => {
     const { calls } = stubApi({
-      'DELETE /api/entries/e-1': new Response(null, { status: 204 }),
+      'DELETE /api/entries/e-1': { over_cap_periods: [] },
     });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Delete entry…' }));
@@ -510,6 +513,67 @@ describe('EntryPage', () => {
     expect(writes(calls)[1]?.body).toEqual({ medium: 'game', session_ids: ['s-top-0'] });
   });
 
+  it('keeps the trim open after deleting an entry that shrank a ❤️ cap (stage 51)', async () => {
+    const { calls } = stubApi({
+      'DELETE /api/entries/e-1': { over_cap_periods: [overCap2024()] },
+      'POST /api/hall-of-fame/period-favourites/p-2024/trim': makeHof(),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete entry…' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete entry' }),
+    );
+
+    expect(await screen.findByText('Library page')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: /❤️ 2024 is over its cap/ });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: '1. Top 0' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 1' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(writes(calls).map((call) => call.path)).toEqual([
+      '/api/entries/e-1',
+      '/api/hall-of-fame/period-favourites/p-2024/trim',
+    ]);
+  });
+
+  it('offers the trim after deleting a session that shrank a ❤️ cap (stage 51)', async () => {
+    const played = makeSession({ id: 's-1', sequence: 0, status: 'finished' });
+    const replay = makeSession({ id: 's-2', sequence: 1, status: 'backlog' });
+    stubApi({
+      'GET /api/entries/e-1': makeEntry({ sessions: [replay, played] }),
+      'DELETE /api/sessions/*': { ...makeEntry(), over_cap_periods: [overCap2024()] },
+    });
+    vi.stubGlobal('confirm', () => true);
+    renderPage();
+    const [first] = await screen.findAllByRole('button', { name: 'Delete' });
+    fireEvent.click(first as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: /❤️ 2024 is over its cap/ })).toBeVisible();
+  });
+
+  it('keeps the session draft and shows the error when a save is refused (stage 51)', async () => {
+    const { calls } = stubApi({
+      'PATCH /api/sessions/*': new Response(
+        JSON.stringify({ detail: 'finish date is before the start date' }),
+        { status: 422, headers: { 'content-type': 'application/json' } },
+      ),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const form = screen.getByRole('form', { name: 'Edit session' });
+    fireEvent.change(within(form).getByRole('textbox', { name: /Thoughts note/ }), {
+      target: { value: 'A long note I do not want to lose' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent(/before the start date/);
+    expect(screen.getByRole('form', { name: 'Edit session' })).toBeInTheDocument();
+    expect(within(form).getByRole('textbox', { name: /Thoughts note/ })).toHaveValue(
+      'A long note I do not want to lose',
+    );
+    expect(writes(calls)).toHaveLength(1);
+  });
+
   it('does not open a trim after a session edit with no list over its cap', async () => {
     const { calls } = stubApi({
       'PATCH /api/sessions/*': { ...makeEntry(), over_cap_periods: [] },
@@ -582,3 +646,16 @@ describe('EntryPage', () => {
     ]);
   });
 });
+
+function overCap2024() {
+  const two = [0, 1].map((i) => ({ ...hofItem(i), session_id: `s-top-${String(i)}` }));
+  return {
+    period_id: 'p-2024',
+    period_name: '2024',
+    message: '❤️ 2024 holds 2, over its cap of 1',
+    reason: 'over_cap',
+    candidates: two,
+    cap: 1,
+    n: 2,
+  };
+}

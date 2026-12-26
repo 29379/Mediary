@@ -231,7 +231,7 @@ class FakePipeline:
     def __init__(self) -> None:
         self.fetched: list[uuid.UUID] = []
 
-    def fetch(self, entry_id: uuid.UUID) -> Any:
+    def fetch(self, entry_id: uuid.UUID, *, new: bool = False) -> Any:
         self.fetched.append(entry_id)
 
         class Result:

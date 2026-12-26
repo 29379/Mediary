@@ -78,6 +78,11 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   const run = (task: () => Promise<EntryOut>) => {
     write.mutate(task);
   };
+  const offerSessionTrims = (session: SessionOut, updated: EntryOut) => {
+    if ('over_cap_periods' in updated) {
+      hof.offerTrims(session.id, (updated as SessionUpdateOut).over_cap_periods);
+    }
+  };
 
   const headerActions: HeaderActions = {
     setPriority: (priority) => {
@@ -119,7 +124,7 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
   };
 
   const sessionActions: SessionActions = {
-    update: (session: SessionOut, body: SessionIn) => {
+    update: (session: SessionOut, body: SessionIn, onDone) => {
       // A PERIOD change can leave a ❤️ list over its cap (stage 49): offer the trim at once.
       write.mutate(
         () =>
@@ -129,8 +134,13 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
           }),
         {
           onSuccess: (updated) => {
-            if ('over_cap_periods' in updated) {
-              hof.offerTrims(session.id, (updated as SessionUpdateOut).over_cap_periods);
+            offerSessionTrims(session, updated);
+            onDone?.(null);
+          },
+          onError: (error) => {
+            if (onDone) {
+              write.reset(); // the editor shows the error next to the kept draft (stage 51)
+              onDone(error);
             }
           },
         },
@@ -148,10 +158,17 @@ function EntryDetail({ entry }: { entry: EntryOut }) {
       run(() => apiRequest('post', '/api/entries/{entry_id}/sessions', { params: entryParams }));
     },
     remove: (session) => {
-      run(() =>
-        apiRequest('delete', '/api/sessions/{session_id}', {
-          params: { session_id: session.id },
-        }),
+      // Losing a played session can shrink a PERIOD's ❤️ cap (stage 51).
+      write.mutate(
+        () =>
+          apiRequest('delete', '/api/sessions/{session_id}', {
+            params: { session_id: session.id },
+          }),
+        {
+          onSuccess: (updated) => {
+            offerSessionTrims(session, updated);
+          },
+        },
       );
     },
     toggleFavourite: (target, isFavourite) => {

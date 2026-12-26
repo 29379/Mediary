@@ -10,6 +10,7 @@ import {
   type Status,
 } from '../../shared/api/client.ts';
 import { LIBRARY_DATA_KEYS, LIBRARY_KEY } from '../../shared/api/queryKeys.ts';
+import { useOfferTrims } from '../entry/overCapTrims.ts';
 import { applyPinOrder } from './pins.ts';
 
 export { LIBRARY_KEY };
@@ -57,34 +58,8 @@ export function useApiTask(keys: readonly (readonly unknown[])[] = [LIBRARY_KEY]
   });
 }
 
-/** The entry's latest SESSION, whose STATUS is the entry's status. */
-async function latestSessionId(entryId: string): Promise<string> {
-  const entry = await apiRequest('get', '/api/entries/{entry_id}', {
-    params: { entry_id: entryId },
-  });
-  const latest = entry.sessions.reduce((a, b) => (b.sequence > a.sequence ? b : a));
-  return latest.id;
-}
-
 /** Which rating an inline star cell edits. */
 export type RatingField = 'quality' | 'enjoyment';
-
-interface SessionRatings {
-  readonly id: string;
-  readonly sequence: number;
-  readonly quality: number | null;
-  readonly enjoyment: number | null;
-}
-
-/**
- * The SESSION whose ratings the library row shows (README §5: the latest rated one), else the
- * latest one. An inline rating edit writes there, so the cell changes what it shows (S13.3).
- */
-export function ratedSessionId(sessions: readonly SessionRatings[]): string | undefined {
-  const bySequence = [...sessions].sort((a, b) => b.sequence - a.sequence);
-  const rated = bySequence.find((s) => s.quality !== null || s.enjoyment !== null);
-  return (rated ?? bySequence[0])?.id;
-}
 
 export interface RowActions {
   readonly setPriority: (item: LibraryItem, priority: number | null) => void;
@@ -95,9 +70,12 @@ export interface RowActions {
   readonly pending: boolean;
 }
 
-/** Inline edits from the table: PRIORITY, STATUS (latest session), PINS. */
+/** Inline edits from the table: PRIORITY, STATUS, ratings, PINS. STATUS and ratings write to
+ * the SESSIONS the row shows (`session_id`, `rated_session_id`: in one PERIOD, that PERIOD's,
+ * ADR-0027); a ❤️ list the edit leaves over its cap is offered for trimming. */
 export function useRowActions() {
   const client = useQueryClient();
+  const offerTrims = useOfferTrims();
   // A row edit also changes the entry page, the HALL OF FAME and the dashboards (S13.11).
   const task = useApiTask(LIBRARY_DATA_KEYS);
   const { mutate } = task;
@@ -117,31 +95,25 @@ export function useRowActions() {
   const setStatus = useCallback(
     (item: LibraryItem, status: Status) => {
       mutate(async () => {
-        const sessionId = await latestSessionId(item.entry_id);
-        return apiRequest('patch', '/api/sessions/{session_id}', {
-          params: { session_id: sessionId },
+        const updated = await apiRequest('patch', '/api/sessions/{session_id}', {
+          params: { session_id: item.session_id },
           body: { status, confirm_split: false },
         });
+        offerTrims(item.medium, updated.over_cap_periods);
+        return updated;
       });
     },
-    [mutate],
+    [mutate, offerTrims],
   );
 
   const setRating = useCallback(
     (item: LibraryItem, field: RatingField, stars: number | null) => {
-      mutate(async () => {
-        const entry = await apiRequest('get', '/api/entries/{entry_id}', {
-          params: { entry_id: item.entry_id },
-        });
-        const sessionId = ratedSessionId(entry.sessions);
-        if (sessionId === undefined) {
-          throw new Error(`${item.title} has no session`);
-        }
-        return apiRequest('patch', '/api/sessions/{session_id}', {
-          params: { session_id: sessionId },
+      mutate(() =>
+        apiRequest('patch', '/api/sessions/{session_id}', {
+          params: { session_id: item.rated_session_id },
           body: { [field]: stars, confirm_split: false },
-        });
-      });
+        }),
+      );
     },
     [mutate],
   );

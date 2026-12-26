@@ -14,6 +14,7 @@ import {
   refreshLibraryData,
   TIDY_SESSIONS_KEY,
 } from '../../shared/api/queryKeys.ts';
+import { useOfferTrims } from '../entry/overCapTrims.ts';
 
 export const REVIEW_KEY = IMPORT_REVIEW_KEY;
 
@@ -54,16 +55,21 @@ export function usePeriods() {
   });
 }
 
-/** Save one tidied session; the library, the dashboards and this list follow. */
+/** Save one tidied session; the library, the dashboards and this list follow. A ❤️ list the
+ * new PERIOD left over its cap is offered for trimming (ADR-0027). */
 export function useSaveSession() {
   const client = useQueryClient();
+  const offerTrims = useOfferTrims();
   return useMutation({
     mutationFn: ({ sessionId, body }: { sessionId: string; body: SessionIn }) =>
       apiRequest('patch', '/api/sessions/{session_id}', {
         params: { session_id: sessionId },
         body,
       }),
-    onSuccess: () => refreshLibraryData(client),
+    onSuccess: (updated) => {
+      offerTrims(updated.work.medium, updated.over_cap_periods);
+      return refreshLibraryData(client);
+    },
     // A row whose session is gone (the entry was deleted elsewhere) leaves on the refetch.
     onError: () => client.invalidateQueries({ queryKey: [...TIDY_SESSIONS_KEY] }),
   });

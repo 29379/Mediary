@@ -74,24 +74,28 @@ def complete_entry(
     progress: Progress | None = None,
     *,
     manual: bool = False,
+    new: bool = False,
 ) -> dict[str, Any]:
     """Enrich the new WORK, then fetch its cover. The result holds both outcomes.
 
     `manual` is the entry page's Enrich / refresh (stage 29): every SOURCE is asked and
     its details replace the stored ones (`enrich_work(..., manual=True)`), and a cover is fetched
-    only when the entry has none."""
+    only when the entry has none. `new` is the completion of an ENTRY that QUICK-ADD or an
+    import has just created: its MEDIUM's protected default doesn't hold it back, only its own
+    switch does (ADR-0027)."""
     with sessions() as db:
-        if protection.entry_is_protected(db, entry_id):  # PROTECTED (stage 48): left alone
+        # PROTECTED (stage 48): left alone
+        if protection.entry_is_protected(db, entry_id, new=new):
             return {"enrichment": None, "cover": None, "protected": True}
     if progress is not None:
         progress(0.0, "metadata")
-    report = enrich_work(sessions, sources, length_source, work_id, manual=manual)
+    report = enrich_work(sessions, sources, length_source, work_id, manual=manual, new=new)
     result: dict[str, Any] = {"enrichment": report.as_result(), "cover": None}
     if manual and _has_cover(sessions, entry_id):
         return result
     if progress is not None:
         progress(0.5, "cover")
-    result["cover"] = pipeline.fetch(entry_id).as_dict()
+    result["cover"] = pipeline.fetch(entry_id, new=new).as_dict()
     return result
 
 
@@ -108,6 +112,7 @@ def run_complete_entry(
     progress: Progress | None = None,
     *,
     manual: bool = False,
+    new: bool = False,
 ) -> dict[str, Any]:
     """`complete_entry` with the WORK's MEDIUM's real SOURCES and one HTTP client for both."""
     with sessions() as db:
@@ -129,4 +134,5 @@ def run_complete_entry(
             entry_id,
             progress,
             manual=manual,
+            new=new,
         )

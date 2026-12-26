@@ -110,3 +110,29 @@ export function sessionPatch(session: SessionOut, draft: SessionDraft): SessionI
 export function newestFirst(sessions: readonly SessionOut[]): SessionOut[] {
   return [...sessions].sort((a, b) => b.sequence - a.sequence);
 }
+
+const PRECISION_RANK: Partial<Record<PreciseDate['precision'], number>> = {
+  day: 3,
+  month: 2,
+  year: 1,
+};
+
+/** A SESSION may not finish before it starts: the dates are compared at the coarser of the two
+ * precisions (start 12/2026 and finish 2026 are in order); an unknown date always is. The same
+ * rule as the server's `dates_in_order`, checked before the form is sent (stage 51). */
+export function datesInOrder(draft: Pick<SessionDraft, 'start' | 'finish'>): boolean {
+  const { start, finish } = draft;
+  if (start.date === null || finish.date === null) {
+    return true;
+  }
+  const coarser = Math.min(
+    PRECISION_RANK[start.precision] ?? 0,
+    PRECISION_RANK[finish.precision] ?? 0,
+  );
+  if (coarser === 0) {
+    return true;
+  }
+  // YYYY-MM-DD: the year, month and day parts, cut to the coarser precision.
+  const length = [0, 4, 7, 10][coarser] ?? 10;
+  return start.date.slice(0, length) <= finish.date.slice(0, length);
+}

@@ -65,9 +65,13 @@ class LibraryItemOut(BaseModel):
     creators: list[str]  # film directors, game developers (`creator_detail`, media.toml)
     parts: int | None  # album tracks, TV episodes (`parts_detail`, media.toml)
     sections: int | None  # TV seasons (`sections_detail`, media.toml)
+    # Stage 51 (ADR-0027): the session the row shows (its STATUS, and in one PERIOD that
+    # PERIOD's latest) and the one an inline rating edit writes to.
+    session_id: uuid.UUID
+    rated_session_id: uuid.UUID
     progress: float | None  # the latest session's PROGRESS (in `progress_unit`, else LENGTH's)
     status: Status
-    quality: float | None  # the representative session's, in stars
+    quality: float | None  # the shown rated session's, in stars
     enjoyment: float | None
     unsplit: bool
     finish_date: date | None
@@ -142,6 +146,8 @@ def get_library(
             creators=list(row.creators),
             parts=row.parts,
             sections=row.sections,
+            session_id=row.session_id,
+            rated_session_id=row.rated_session_id,
             progress=row.progress,
             status=item.status,
             quality=stars(item.quality),

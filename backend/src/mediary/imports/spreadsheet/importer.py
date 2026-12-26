@@ -47,7 +47,7 @@ from mediary.library.rules import (
     queue_replay,
     stars_to_rating,
 )
-from mediary.library.service import period_order, prune_empty_yearly_periods
+from mediary.library.service import period_order
 from mediary.preferences.service import hof_caps, load_preferences, period_cap_for
 
 IMPORTER = "spreadsheet"
@@ -112,6 +112,9 @@ class _Import:
         # PROTECTED entries and DELETED ENTRIES (stage 48, ADR-0023).
         self.defaults = protection.load_defaults(db)
         self.deleted = Deletions.load(db)
+        # ENTRIES this run created: their pictures are imported even under the MEDIUM's
+        # protected default (ADR-0027).
+        self.created: set[Entry] = set()
         self.sheet_periods: dict[str, Period] = {}
         self.spread: dict[str, int] = {}  # source_key → year, for `years` sheets
         self.caps = hof_caps(load_preferences(db), MEDIUM)
@@ -204,6 +207,7 @@ class _Import:
             work = Work(medium=MEDIUM, original_title=group.latest.title)
             entry = new_entry(work)
             self.db.add(entry)
+            self.created.add(entry)
             unused: EntrySession | None = entry.sessions[0]
             self.report.count("works created")
         else:
@@ -365,12 +369,13 @@ def import_spreadsheet(
     for group in groups:
         run.group(group, sheets)
     db.flush()
-    reconcile_favourites(db, report)  # a ❤️ left on a PERIOD its session moved out of
-    prune_empty_yearly_periods(db)  # e.g. a year left with only Backlog rows
+    # A ❤️ left on a PERIOD its session moved out of; then the empty yearly PERIODS (e.g. a
+    # year left with only Backlog rows) are pruned.
+    reconcile_favourites(db, report)
     run.report_over_cap()
     if covers is not None:
         store = None if dry_run else covers
-        import_covers(db, path, spec, rows, run.links, report, store)
+        import_covers(db, path, spec, rows, run.links, report, store, new_entries=run.created)
         db.flush()
     return report
 

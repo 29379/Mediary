@@ -408,7 +408,9 @@ def _complete(
     sessions: sessionmaker[Session], settings: Settings, item: setup.Added
 ) -> Callable[[JobContext], dict[str, Any]]:
     def run(context: JobContext) -> dict[str, Any]:
-        return run_complete_entry(sessions, settings, item.work_id, item.entry_id, context.report)
+        return run_complete_entry(
+            sessions, settings, item.work_id, item.entry_id, context.report, new=True
+        )
 
     return run
 

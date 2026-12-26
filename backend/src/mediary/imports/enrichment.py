@@ -496,6 +496,7 @@ def enrich_work(
     *,
     settings: MatchSettings | None = None,
     manual: bool = False,
+    new: bool = False,
 ) -> ImportReport:
     """Enrich one WORK (after QUICK-ADD). With an ID from a matching SOURCE, those SOURCES'
     details fill the gaps; without one (a manual entry), it is searched like in a full run.
@@ -511,7 +512,8 @@ def enrich_work(
         if row is None:
             report.warn(f"work {work_id} not found")
             return report
-        if protection.work_is_protected(db, work_id):
+        # A `new` WORK (its ENTRY was just created, ADR-0027): only the ENTRY's own switch.
+        if protection.work_is_protected(db, work_id, new=new):
             report.count(protection.SKIPPED)
             report.skipped = 1
             return report
@@ -531,7 +533,7 @@ def enrich_work(
     if manual:
         _refresh_one(sessions, enricher, work, decision, settings, report, has_id=has_id)
     else:
-        _enrich_one(sessions, enricher, work, decision, settings, report, lookup=has_id)
+        _enrich_one(sessions, enricher, work, decision, settings, report, lookup=has_id, new=new)
     return report
 
 
@@ -613,6 +615,7 @@ def _enrich_one(
     report: ImportReport,
     *,
     lookup: bool = False,
+    new: bool = False,
 ) -> None:
     title = work.local.title
     if lookup:
@@ -638,7 +641,7 @@ def _enrich_one(
         if row is None:  # deleted while the job ran
             report.skipped += 1
             return
-        if protection.work_is_protected(db, work.id):  # protected while the job ran
+        if protection.work_is_protected(db, work.id, new=new):  # protected while the job ran
             report.count(protection.SKIPPED)
             report.skipped += 1
             return

@@ -19,7 +19,7 @@ from mediary.hall_of_fame.models import AllTimeItem, PeriodFavourite
 from mediary.library.enums import CopyFormat, Medium, Status
 from mediary.library.media import load_media_settings
 from mediary.library.models import Copy, Entry, EntrySession, Period, WantLine, Work
-from mediary.library.rules import latest_session, representative_ratings
+from mediary.library.rules import latest_session
 from mediary.preferences.service import Preferences, display_title, load_preferences
 from mediary.sorting.policy import (
     Group,
@@ -64,9 +64,11 @@ class RowInfo:
     creators: tuple[str, ...]  # the MEDIUM's creator detail (README §6 columns)
     parts: int | None  # the MEDIUM's parts detail (album tracks, TV episodes)
     sections: int | None  # the MEDIUM's sections detail (TV seasons)
+    session_id: uuid.UUID  # the SESSION whose STATUS the row shows (`shown_sessions`)
+    rated_session_id: uuid.UUID  # the SESSION an inline rating edit writes to
     progress: float | None  # the latest SESSION's PROGRESS
     platform: str | None  # the latest SESSION's PLATFORM, else the COPIES' (`shown_platform`)
-    unsplit: bool  # the representative SESSION is UNSPLIT
+    unsplit: bool  # the rated SESSION shown is UNSPLIT
     unreleased: bool
     note_excerpt: str | None  # the newest THOUGHTS NOTE, shortened
     hidden_from_friends: bool  # VISIBILITY (stage 40)
@@ -93,6 +95,34 @@ def shown_in_period(entry: Entry, period_id: uuid.UUID) -> bool:
         return True
     periods = {session.period_id for session in entry.sessions} - {None}
     return not periods or period_id in periods
+
+
+@dataclass(frozen=True)
+class ShownSessions:
+    """The SESSIONS a library row stands for (ADR-0027, stage 51). In one PERIOD, an ENTRY with
+    a SESSION there is shown by that PERIOD's SESSIONS (Lego Batman: Finished in Childhood,
+    Dropped in 2026); otherwise, and in All periods, by all of them."""
+
+    latest: EntrySession  # gives STATUS (and so the group); inline STATUS edits write here
+    rated: EntrySession | None  # the latest rated one: ratings and UNSPLIT
+    finish_date: date | None  # the newest finish date among them
+
+    @property
+    def rating_target(self) -> EntrySession:
+        """Where an inline rating edit goes: the rated SESSION, else the shown one."""
+        return self.rated or self.latest
+
+
+def shown_sessions(entry: Entry, period_id: uuid.UUID | None) -> ShownSessions:
+    in_period = [s for s in entry.sessions if period_id is not None and s.period_id == period_id]
+    pool = in_period or list(entry.sessions)
+    rated = [s for s in pool if s.quality is not None or s.enjoyment is not None]
+    finished = [s.finish_date for s in pool if s.finish_date is not None]
+    return ShownSessions(
+        latest=latest_session(pool),
+        rated=latest_session(rated) if rated else None,
+        finish_date=max(finished) if finished else None,
+    )
 
 
 def is_period_favourite(
@@ -159,12 +189,17 @@ def _newest_note(sessions: list[EntrySession]) -> str | None:
 
 
 def build_item(
-    entry: Entry, preferences: Preferences, *, all_time: bool, period_favourite: bool
+    entry: Entry,
+    preferences: Preferences,
+    *,
+    all_time: bool,
+    period_favourite: bool,
+    shown: ShownSessions | None = None,
 ) -> SortItem:
+    """`shown` defaults to all SESSIONS (the All periods row)."""
     work = entry.work
-    latest = latest_session(entry.sessions)
-    ratings = representative_ratings(entry)
-    finished = [s.finish_date for s in entry.sessions if s.finish_date is not None]
+    shown = shown or shown_sessions(entry, None)
+    rated = shown.rated
     return SortItem(
         entry_id=entry.id,
         medium=work.medium,
@@ -174,10 +209,10 @@ def build_item(
         length=work.length,
         priority=entry.priority,
         owned=bool(entry.copies),
-        status=latest.status,
-        quality=ratings.quality if ratings else None,
-        enjoyment=ratings.enjoyment if ratings else None,
-        finish_date=max(finished) if finished else None,
+        status=shown.latest.status,
+        quality=rated.quality if rated else None,
+        enjoyment=rated.enjoyment if rated else None,
+        finish_date=shown.finish_date,
         added=entry.created_at,
         all_time=all_time,
         period_favourite=period_favourite,
@@ -242,8 +277,9 @@ def load_library(
     today: date | None = None,
 ) -> Library:
     """The sorted library. With `period_id` only the ENTRIES `shown_in_period` are kept, after
-    sorting, so scores and groups are those of the whole MEDIUM (ADR-0022); only that PERIOD's
-    ❤️ counts for the ❤️ flag (ADR-0026)."""
+    sorting, so scores are those of the whole MEDIUM (ADR-0022); only that PERIOD's ❤️ counts
+    for the ❤️ flag (ADR-0026), and a row's STATUS, ratings and finish date are its SESSIONS'
+    in that PERIOD (`shown_sessions`, ADR-0027)."""
     view = None if view_id is None else views.get_view(db, view_id)
     if view_id is not None and view is None:
         raise PolicyNotFoundError("view not found")
@@ -272,9 +308,14 @@ def load_library(
         query = query.where(Work.medium == medium)
     entries = list(db.scalars(query).unique())
 
-    current_covers = select(Cover.entry_id, Cover.derivative_key).where(
-        Cover.current.is_(True), Cover.rejected.is_(False)
+    current_covers = (
+        select(Cover.entry_id, Cover.derivative_key)
+        .join(Entry, Entry.id == Cover.entry_id)
+        .join(Work, Work.id == Entry.work_id)
+        .where(Cover.current.is_(True), Cover.rejected.is_(False))
     )
+    if medium is not None:  # only the listed MEDIUM's covers (stage 51)
+        current_covers = current_covers.where(Work.medium == medium)
     covers: dict[uuid.UUID, str | None] = dict(db.execute(current_covers).all())
     all_time = set(db.scalars(select(AllTimeItem.entry_id)))
     favourites = favourite_periods(db)
@@ -283,15 +324,17 @@ def load_library(
     rows: dict[uuid.UUID, RowInfo] = {}
     day = today or date.today()
     for entry in entries:
+        # In one PERIOD a row follows that PERIOD's SESSIONS (ADR-0027), before sorting.
+        shown = shown_sessions(entry, period_id)
         item = build_item(
             entry,
             preferences,
             all_time=entry.id in all_time,
             period_favourite=is_period_favourite(entry, favourites, period_id),
+            shown=shown,
         )
         items.append(item)
         latest = latest_session(entry.sessions)
-        ratings = representative_ratings(entry)
         rows[entry.id] = RowInfo(
             work_id=entry.work.id,
             original_title=entry.work.original_title,
@@ -306,9 +349,11 @@ def load_library(
             creators=creators(entry.work),
             parts=parts(entry.work),
             sections=sections(entry.work),
+            session_id=shown.latest.id,
+            rated_session_id=shown.rating_target.id,
             progress=latest.progress,
             platform=shown_platform(entry),
-            unsplit=ratings.session.unsplit if ratings else False,
+            unsplit=shown.rated.unsplit if shown.rated else False,
             unreleased=is_unreleased(item, day),
             note_excerpt=_newest_note(entry.sessions),
             hidden_from_friends=entry.hidden_from_friends,

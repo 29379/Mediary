@@ -364,7 +364,7 @@ def add_to_my_backlog(
 
     def run(context: JobContext) -> dict[str, Any]:
         return quick_add_logic.run_complete_entry(
-            sessions, settings, my_work_id, entry_id, context.report
+            sessions, settings, my_work_id, entry_id, context.report, new=True
         )
 
     return AddToBacklogOut(entry_id=entry_id, job_id=jobs.submit("quick-add", run))

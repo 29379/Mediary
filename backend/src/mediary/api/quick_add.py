@@ -62,7 +62,10 @@ def quick_add(body: QuickAddIn, request: Request, jobs: Jobs) -> QuickAddOut:
         entry_id, work_id = entry.id, entry.work_id
 
     def run(context: JobContext) -> dict[str, Any]:
-        return logic.run_complete_entry(sessions, settings, work_id, entry_id, context.report)
+        # A new ENTRY: its MEDIUM's protected default doesn't hold it back (ADR-0027).
+        return logic.run_complete_entry(
+            sessions, settings, work_id, entry_id, context.report, new=True
+        )
 
     job_id = jobs.submit("quick-add", run)
     with sessions() as db:

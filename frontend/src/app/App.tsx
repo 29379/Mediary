@@ -8,6 +8,7 @@ import { ImportReviewPage } from '../features/import-review/index.ts';
 import { ImportPage } from '../features/imports/index.ts';
 import { LibraryPage } from '../features/library/index.ts';
 import { QuickAddPage } from '../features/quick-add/index.ts';
+import { OverCapTrimsProvider } from '../features/entry/OverCapTrimsProvider.tsx';
 import { PickPartyProvider } from '../features/pick-party/PickPartyContext.tsx';
 import { PlatformsPage, SettingsPage } from '../features/settings/index.ts';
 import { TierListPage, TierListsPage } from '../features/tier-lists/index.ts';
@@ -148,7 +149,9 @@ export function App({ queryClient }: { queryClient?: QueryClient }) {
     <QueryClientProvider client={client}>
       <BrowserRouter>
         <PickPartyProvider>
-          <AppRoutes />
+          <OverCapTrimsProvider>
+            <AppRoutes />
+          </OverCapTrimsProvider>
         </PickPartyProvider>
       </BrowserRouter>
     </QueryClientProvider>

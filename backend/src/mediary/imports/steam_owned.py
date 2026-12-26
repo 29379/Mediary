@@ -470,7 +470,7 @@ def run_steam_import(
 
             def complete(new: NewSteamEntry) -> Mapping[str, Any]:
                 return complete_entry(
-                    sessions, sources, length_source, pipeline, new.work_id, new.entry_id
+                    sessions, sources, length_source, pipeline, new.work_id, new.entry_id, new=True
                 )
 
             complete_new_entries(result, complete, progress)
